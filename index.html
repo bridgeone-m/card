@@ -13365,7 +13365,7 @@ window.SHIN2_ADMIN_VAULT = {"v":1,"it":310000,"s":"LR69gP2hfdC4DCenIz+Grw==","iv
       // 완전히 같은 메커니즘(push/pull/localRev-snapRev 충돌비교/빈 배열 가드)을 그대로
       // 재사용하며, 키 문자열은 데이터 레이어의 SALES_PENDING_LEDGER_KEY 등과 반드시 같아야
       // 한다(다른 <script> 블록이라 직접 참조 불가, 위 CO_KEY 등과 같은 이유로 리터럴 그대로).
-      const SHARED_ARRAY_KEYS = { companies: 'shin2-companies-staging', customerActivities: 'shin2-customer-activities-v1', memos: 'shin2-memos-v1', mailAssets: 'shin2-mail-assets-v1', salesLedger: 'shin2-sales-ledger-v1', salesPendingReview2026: 'shin2-sales-pending-2026-v1', salesCrossYearReview2026: 'shin2-sales-crossyear-review-2026-v1', salesCompanyReview2026: 'shin2-sales-company-review-2026-v1', alertDismissals: 'shin2-task-alerts-dismissed-rows', pourImportRecords: 'shin2-pour-import-records-v1', teamMemo: 'shin2-team-memo-v1' };   // teamMemo — 다가오는 미팅 [메모] 탭(전 직원 공용 메모장, 2026-11)   // §알림 지우기 공유 — 지운 알림 항목 키(모든 컴퓨터 공통)
+      const SHARED_ARRAY_KEYS = { companies: 'shin2-companies-staging', customerActivities: 'shin2-customer-activities-v1', memos: 'shin2-memos-v1', mailAssets: 'shin2-mail-assets-v1', salesLedger: 'shin2-sales-ledger-v1', salesPendingReview2026: 'shin2-sales-pending-2026-v1', salesCrossYearReview2026: 'shin2-sales-crossyear-review-2026-v1', salesCompanyReview2026: 'shin2-sales-company-review-2026-v1', alertDismissals: 'shin2-task-alerts-dismissed-rows', pourImportRecords: 'shin2-pour-import-records-v1', teamMemo: 'shin2-team-memo-v1', aptGeocode: 'shin2-apt-geocode-shared-v1' };   // teamMemo — 다가오는 미팅 [메모] 탭(전 직원 공용 메모장, 2026-11)   // §알림 지우기 공유 — 지운 알림 항목 키(모든 컴퓨터 공통)
       const sharedSyncStarted = {};
       const sharedPushTimers = {};
       const lifecycleSyncLocks = new Set();
@@ -14590,6 +14590,11 @@ window.SHIN2_RECEIVABLES_2024_SNAPSHOT = []; // 2024년 미수금 원본 파일 
   // §공용 메모장(2026-11) — 다가오는 미팅 카드의 [메모] 탭. 전 직원이 같이 쓰는 메모 1장(배열 1칸).
   // 위 Firebase 모듈의 SHARED_ARRAY_KEYS.teamMemo 문자열과 반드시 같아야 한다.
   const TEAM_MEMO_KEY = 'shin2-team-memo-v1';
+  // §시공 아파트 좌표 공유(2026-12) — 아파트 위치 확인 결과를 모든 PC가 함께 쓴다(예전엔 PC마다 따로 1,000곳 넘게 확인).
+  // 위 Firebase 모듈의 SHARED_ARRAY_KEYS.aptGeocode 문자열과 반드시 같아야 한다. 항목: { id:아파트 키, status, lat, lng, matchedName, cachedAt }.
+  const APT_GEO_SHARED_KEY = 'shin2-apt-geocode-shared-v1';
+  function loadAptGeocodeShared(){ return readArr(APT_GEO_SHARED_KEY); }
+  function saveAptGeocodeShared(arr, opts){ return writeArr(APT_GEO_SHARED_KEY, arr, opts); }
   // §업체코드 중복발급 방지 라운드(신규) — 연도별 "마지막 발급 번호" 영구 저장소(§요청 6/7).
   // 위 Firebase 모듈 블록의 COMPANY_CODE_COUNTER_STORAGE_KEY 문자열과 반드시 같아야
   // 한다(§CO_KEY 등과 동일한 이유로 리터럴을 그대로 옮겨 적음, 서로 다른 스크립트 블록).
@@ -14681,7 +14686,7 @@ window.SHIN2_RECEIVABLES_2024_SNAPSHOT = []; // 2024년 미수금 원본 파일 
     try{
       const reg = window.__SHIN2_LOCAL_WRITE_FAILED = window.__SHIN2_LOCAL_WRITE_FAILED || {};
       const names = [key];
-      try{ if(typeof CO_KEY !== 'undefined') names.push(({ [CO_KEY]:'companies', [ACT_KEY]:'customerActivities', [MEMO_KEY]:'memos', [MAIL_ASSETS_KEY]:'mailAssets', 'shin2-team-memo-v1':'teamMemo' })[key]); }catch(e){}
+      try{ if(typeof CO_KEY !== 'undefined') names.push(({ [CO_KEY]:'companies', [ACT_KEY]:'customerActivities', [MEMO_KEY]:'memos', [MAIL_ASSETS_KEY]:'mailAssets', 'shin2-team-memo-v1':'teamMemo', 'shin2-apt-geocode-shared-v1':'aptGeocode' })[key]); }catch(e){}
       names.filter(Boolean).forEach(n=>{ if(ok) delete reg[n]; else reg[n] = Date.now(); });
     }catch(e){}
   }
@@ -14729,7 +14734,7 @@ window.SHIN2_RECEIVABLES_2024_SNAPSHOT = []; // 2024년 미수금 원본 파일 
     // 위 Firebase 모듈 정의). 아직 로그인 전이거나 이 기기에서 최초 병합이 안 끝났으면 함수 내부
     // 가드가 조용히 무시한다 — 로컬 저장
     // 자체는 항상 그대로 이루어진다.
-    const SYNC_NAME_BY_KEY = { [CO_KEY]: 'companies', [ACT_KEY]: 'customerActivities', [MEMO_KEY]: 'memos', [MAIL_ASSETS_KEY]: 'mailAssets', [SALES_LEDGER_KEY]: 'salesLedger', 'shin2-sales-pending-2026-v1': 'salesPendingReview2026', 'shin2-sales-crossyear-review-2026-v1': 'salesCrossYearReview2026', 'shin2-sales-company-review-2026-v1': 'salesCompanyReview2026', 'shin2-pour-import-records-v1': 'pourImportRecords', 'shin2-team-memo-v1': 'teamMemo' };
+    const SYNC_NAME_BY_KEY = { [CO_KEY]: 'companies', [ACT_KEY]: 'customerActivities', [MEMO_KEY]: 'memos', [MAIL_ASSETS_KEY]: 'mailAssets', [SALES_LEDGER_KEY]: 'salesLedger', 'shin2-sales-pending-2026-v1': 'salesPendingReview2026', 'shin2-sales-crossyear-review-2026-v1': 'salesCrossYearReview2026', 'shin2-sales-company-review-2026-v1': 'salesCompanyReview2026', 'shin2-pour-import-records-v1': 'pourImportRecords', 'shin2-team-memo-v1': 'teamMemo', 'shin2-apt-geocode-shared-v1': 'aptGeocode' };
     const syncName = SYNC_NAME_BY_KEY[key];
     markLocalWriteResult(key, true);
     if(syncName){ try{ if(window.SHIN2_CRM_SHARED_SYNC) window.SHIN2_CRM_SHARED_SYNC.push(syncName, arr); }catch(e){} }
@@ -19220,6 +19225,7 @@ window.SHIN2_RECEIVABLES_2024_SNAPSHOT = []; // 2024년 미수금 원본 파일 
     loadDocuments, documentsForCompany, buildDocumentsIndex, addDocument, updateDocumentExtracted, getBlob, getLocalDocFile, renameDocument, setDocumentMemo, setDocumentQaAnswers, setDocumentConsultation, normalizeQuestionnaireRating, QUESTIONNAIRE_RATINGS, markDocumentMaterialsSent, pendingRequestMaterialDocs,
     readConsultReview, setDocumentConsultReview, pendingConsultReviewDocs, markConsultRequestDone,
     CONSULT_REVIEW_RATED, CONSULT_REVIEW_CHOICE, CONSULT_INTEREST_POINTS, setDocumentVerification, deleteDocument, findDocument, migrateDocumentToCloud,
+    loadAptGeocodeShared, saveAptGeocodeShared,
     loadMemos, memosFor, addMemo, updateMemo, deleteMemo, buildMemosIndex, loadTeamMemos, addTeamMemo, updateTeamMemo,
     pendingActivitiesForCompany, tasksForCompany, calendarEventsForCompany, upcomingCalendarEventsForCompany,
     DEAL_STAGES, setDealStage, setAssigneeUserId, addNeed, removeNeed, dismissNeedSuggestion, addSpecialNote, removeSpecialNote, setImportant, suggestNeedFor,
@@ -48934,13 +48940,40 @@ window.SHIN2_CRM_APP_INIT = function(){
   // 건드리지 않는다 — 아파트는 회사 레코드가 아니라 여러 실적을 합친 가상의 그룹이라
   // 애초에 저장할 co가 없다.
   const APT_GEOCODE_CACHE_KEY = 'shin2-apt-geocode-cache-v1';
+  // §시공 아파트 좌표 공유(2026-12) — 좌표는 이제 모든 PC가 함께 쓰는 공유 목록(D.loadAptGeocodeShared, Firebase 동기화)에
+  // 저장한다. 이 PC에 예전부터 있던 개인 캐시(APT_GEOCODE_CACHE_KEY)는 지우지 않고 읽기만 하며, 공유 값이 우선이다.
+  // 개인 캐시에만 있던 좌표는 다음 저장 때 공유 목록에 함께 올라가 다른 PC도 쓰게 된다.
+  let _aptGeoMemo = { shared:null, legacy:null, obj:null };
   function loadAptGeocodeCache(){
-    try{ return JSON.parse(localStorage.getItem(APT_GEOCODE_CACHE_KEY) || '{}') || {}; }
-    catch(err){ return {}; }
+    let legacyRaw = '', sharedRaw = '';
+    try{ legacyRaw = localStorage.getItem(APT_GEOCODE_CACHE_KEY) || ''; sharedRaw = localStorage.getItem('shin2-apt-geocode-shared-v1') || ''; }catch(err){}
+    if(!_aptGeoMemo.obj || _aptGeoMemo.legacy !== legacyRaw || _aptGeoMemo.shared !== sharedRaw){
+      let legacy = {};
+      try{ legacy = JSON.parse(legacyRaw || '{}') || {}; }catch(err){ legacy = {}; }
+      const obj = Object.assign({}, legacy);
+      D.loadAptGeocodeShared().forEach(it=>{
+        if(!it || !it.id) return;
+        const rest = Object.assign({}, it); delete rest.id;
+        obj[it.id] = rest;
+      });
+      _aptGeoMemo = { shared: sharedRaw, legacy: legacyRaw, obj };
+    }
+    return Object.assign({}, _aptGeoMemo.obj);   // 호출한 쪽이 고쳐도 보관본은 그대로
   }
   function saveAptGeocodeCache(cache){
-    try{ localStorage.setItem(APT_GEOCODE_CACHE_KEY, JSON.stringify(cache)); }
-    catch(err){ /* 저장 실패(용량 초과 등)는 무시 — 다음에 다시 검색될 뿐 기능은 안 깨짐 */ }
+    try{
+      const current = new Map(D.loadAptGeocodeShared().filter(it=> it && it.id).map(it=> [it.id, it]));
+      const next = Array.from(current.values());
+      let changed = false;
+      Object.keys(cache).forEach(k=>{
+        const item = Object.assign({ id:k }, cache[k]);
+        const old = current.get(k);
+        if(old && JSON.stringify(old) === JSON.stringify(item)) return;
+        changed = true;
+        if(old) next[next.indexOf(old)] = item; else next.push(item);
+      });
+      if(changed) D.saveAptGeocodeShared(next);   // 바뀐 항목만 서버로 나간다(항목 단위 병합 — 다른 PC가 올린 좌표는 그대로)
+    }catch(err){ /* 저장 실패(용량 초과 등)는 무시 — 다음에 다시 검색될 뿐 기능은 안 깨짐 */ }
   }
   function buildAptEntry(g, cache){
     // 연도·공종·세대수·업체 목록은 그룹이 같으면 바뀌지 않으므로 그룹에 한 번만 계산해 둔다(좌표만 매번 읽는다).
@@ -50218,6 +50251,7 @@ if(!window.__mapxRowDelegated){
     if(!kakao.maps.services || typeof kakao.maps.services.Places !== 'function') return Promise.resolve(false);
     const places = new kakao.maps.services.Places();
     const cache = loadAptGeocodeCache();
+    saveAptGeocodeCache(cache);   // 이 PC 개인 캐시에만 있던 좌표를 공유 목록에 올린다(이미 같으면 아무것도 안 함)
     const pending = entries.filter(e=> !cache[e.key]);
     if(!pending.length) return Promise.resolve(false);
     let changed = false;
@@ -50253,6 +50287,9 @@ if(!window.__mapxRowDelegated){
       function launch(){
         const e = pending[i++];
         active++;
+        // 다른 PC가 그사이 이 아파트의 좌표를 올렸으면 다시 확인하지 않고 그 값을 쓴다
+        const shared = loadAptGeocodeCache()[e.key];
+        if(shared && !cache[e.key]){ cache[e.key] = shared; changed = true; afterOne(); return; }
         const query = [e.region, e.city, e.name].filter(Boolean).join(' ').trim();
         if(!query){
           cache[e.key] = { status:'failed', cachedAt: new Date().toISOString() };
@@ -51184,6 +51221,11 @@ if(!window.__mapxRowDelegated){
   // 목록 화면 자체의 실시간 리렌더링은 이 라운드의 범위가 아니므로 손대지 않는다.
   window.addEventListener('shin2-crm-cloud-update', (e)=>{
     if(e && e.detail && e.detail.key === 'companies') refreshMapIfOpen();
+    // 다른 PC가 아파트 좌표를 올렸으면(공유 좌표) 열려 있는 아파트 지도에 바로 반영 — 잦은 알림은 한 번으로 모은다
+    if(e && e.detail && e.detail.key === 'aptGeocode'){
+      clearTimeout(window.__aptGeoRefreshTimer);
+      window.__aptGeoRefreshTimer = setTimeout(()=>{ if(mapModalOpen && mapActiveTab === 'apartment') refreshAptInfoAndMarkers(); }, 600);
+    }
   });
 
   /* ==========================================================================
