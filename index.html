@@ -11440,6 +11440,8 @@ body:not(.crm-admin-mode) #crmTabB2bKpi, body:not(.crm-admin-mode) #gnavDrawerTa
 html body:not(.crm-admin-mode) #chartBody .agr-stage-btn-row #cesignOpenBtn{ display:none !important; }
 /* 관리자 비밀번호가 설정되면 역할은 로그인 비밀번호로만 정한다(🔒 버튼 숨김) */
 body.crm-admin-vault .crm-admin-mode-btn{ display:none !important; }
+/* 관리자 모드를 켜고 끄는 버튼·관리자 비밀번호 설정은 더 이상 쓰지 않는다 */
+.crm-admin-mode-btn, #crmAdminVaultBtn{ display:none !important; }
 .crm-staff-signout, .crm-staff-signout-item{ display:none !important; }
 body:not(.crm-admin-mode) .crm-staff-signout{ display:inline-flex !important; }
 body:not(.crm-admin-mode) .crm-staff-signout-item{ display:block !important; }
@@ -12848,13 +12850,14 @@ window.SHIN2_ADMIN_VAULT = {"v":1,"it":310000,"s":"LR69gP2hfdC4DCenIz+Grw==","iv
   // 게이트를 통과한 적이 없으면 화면을 열지 않을 뿐이다. 예전 localStorage 키
   // (shin2-crm-unlocked/shin2-crm-gate-passed 등)는 읽지도, 지우지도 않는다.
   const SESSION_GATE_KEY = 'shin2-crm-session-gate';
-  function hasSessionGate(){ try{ return sessionStorage.getItem(SESSION_GATE_KEY) === '1'; }catch(e){ return false; } }
-  function setSessionGate(){ try{ sessionStorage.setItem(SESSION_GATE_KEY, '1'); }catch(e){} }
-  function clearSessionGate(){ try{ sessionStorage.removeItem(SESSION_GATE_KEY); }catch(e){} }
+  // 2026-12 사용자 요청 — 입장 기록을 탭(sessionStorage)이 아니라 이 브라우저(localStorage)에 남긴다.
+  function hasSessionGate(){ try{ return localStorage.getItem(SESSION_GATE_KEY) === '1'; }catch(e){ return false; } }
+  function setSessionGate(){ try{ localStorage.setItem(SESSION_GATE_KEY, '1'); }catch(e){} }
+  function clearSessionGate(){ try{ localStorage.removeItem(SESSION_GATE_KEY); sessionStorage.removeItem(SESSION_GATE_KEY); }catch(e){} }
   window.SHIN2_CRM_CLEAR_SESSION_GATE = clearSessionGate;
   // §매번 비밀번호 라운드(신규) — 직원·관리자 구분을 확실히 하려고, 새로고침·새 탭 등 페이지를 새로 열 때마다
   // 비밀번호를 다시 묻는다(같은 탭 유지 기록을 페이지 시작 때 지움). Firebase 로그인·데이터는 그대로다.
-  clearSessionGate();
+  // → 2026-12 사용자 요청으로 중단: 페이지를 열 때 기록을 지우지 않는다. [로그아웃]·로그인 만료 때만 다시 묻는다.
   // 이 탭에서 사용자가 비밀번호를 직접 입력해 로그인을 시도 중인지(성공 시에만 입장 허용).
   let explicitLoginPending = false;
 
@@ -53339,7 +53342,8 @@ if(!window.__mapxRowDelegated){
       setTimeout(()=> q('shared').focus(), 0);
     }
     const ADMIN_HASH = '51d6665379fd8750f5365013bc32e082c3ffc4c36c004fde8a57080f14ce3bf6';
-    const isAdmin = ()=>{ try{ return localStorage.getItem(ADMIN_KEY) === '1'; }catch(e){ return false; } };
+    // 2026-12 사용자 요청 — 관리자 비밀번호 창을 없앴다. 로그인한 사람은 모두 관리자 화면을 쓴다(직원/관리자 구분 없음).
+    const isAdmin = ()=> true;
     const apply = ()=>{
       const on = isAdmin();
       document.body.classList.toggle('crm-admin-mode', on);
