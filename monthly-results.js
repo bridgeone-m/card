@@ -88,29 +88,25 @@
     document.querySelectorAll('[data-mres-tab]').forEach(function(b){ b.classList.remove('is-active'); });
     if(restore && prevActive) prevActive.forEach(function(b){ b.classList.add('is-active'); });
   }
+  // 2026-12 메인 재배치 — 월말실적정리는 상단 메뉴가 아니라 [부가기능 ▾] 카드에서 연다.
+  function wireAddons(){
+    var btn = document.getElementById("crmAddonMonthly");
+    if(btn && !btn.dataset.wired){ btn.dataset.wired = "1"; btn.addEventListener("click", function(){ closeAddons(); if(!panel()) build(); open(); }); }
+  }
+  function closeAddons(){
+    var p = document.getElementById("crmAddonsPanel"), b = document.getElementById("crmAddonsBtn");
+    if(p) p.hidden = true;
+    if(b) b.setAttribute("aria-expanded", "false");
+  }
   function install(){
-    var nav = document.getElementById('crmTopTabs');
-    if(!nav || document.getElementById('crmTabMonthlyResults')) return;
-    var btn = document.createElement('button');
-    btn.type = 'button'; btn.className = 'top-tab'; btn.id = 'crmTabMonthlyResults'; btn.dataset.mresTab = '1';
-    btn.textContent = LABEL;
-    btn.addEventListener('click', function(){ if(!panel()) build(); open(); });
-    nav.appendChild(btn);
-    var drawer = document.querySelector('.gnav-drawer-menu');
-    if(drawer){
-      var item = document.createElement('button');
-      item.type = 'button'; item.className = 'gnav-drawer-item'; item.id = 'gnavDrawerTabMonthlyResults'; item.dataset.mresTab = '1';
-      item.textContent = LABEL;
-      item.addEventListener('click', function(){ var c = document.getElementById('gnavDrawerCloseBtn'); if(c) c.click(); if(!panel()) build(); open(); });
-      drawer.appendChild(item);
-    }
+    wireAddons();
     // 다른 탭·메뉴를 누르면 닫는다(그 탭의 원래 동작은 그대로 실행된다).
-    document.addEventListener('click', function(e){
-      var t = e.target.closest && e.target.closest('#crmTopTabs .top-tab,.gnav-drawer-menu .gnav-drawer-item');
+    document.addEventListener("click", function(e){
+      var t = e.target.closest && e.target.closest("#crmTopTabs .top-tab,.gnav-drawer-menu .gnav-drawer-item");
       if(t && !t.dataset.mresTab) close(false);
     }, true);
-    window.addEventListener('resize', function(){ var el = panel(); if(el && !el.classList.contains('is-off')) place(el); });
+    window.addEventListener("resize", function(){ var el = panel(); if(el && !el.classList.contains("is-off")) place(el); });
   }
-  window.MonthlyResultsTab = { open: open, close: close, feedWorkbook: feedWorkbook };
+  window.MonthlyResultsTab = { open: open, close: close, feedWorkbook: feedWorkbook, closeAddons: closeAddons };
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install); else install();
 })();

@@ -1,0 +1,63 @@
+/* 부가기능 ▾ 버튼 · 카드형 드롭다운 — 남색 헤더 오른쪽, 내보내기 버튼 옆 */
+.addons-wrap{ position:relative; flex:none; }
+.addons-btn{
+  display:inline-flex; align-items:center; gap:6px; height:36px; padding:0 14px;
+  border:1px solid #1B4480; border-radius:9px; background:#1B4480; color:#fff;
+  font:inherit; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap;
+}
+.addons-btn:hover, .addons-btn.is-open{ background:#163A6E; border-color:#163A6E; }
+.addons-btn:focus-visible{ outline:2px solid #9DB8E0; outline-offset:2px; }
+.addons-caret{ font-size:11px; opacity:.85; transition:transform .15s ease; }
+.addons-btn.is-open .addons-caret{ transform:rotate(180deg); }
+
+.addons-panel{
+  position:absolute; top:calc(100% + 8px); right:0; z-index:1200;
+  width:300px; max-width:calc(100vw - 24px); padding:8px;
+  background:#fff; border:1px solid #E1E8F1; border-radius:14px;
+  box-shadow:0 14px 34px rgba(13,29,58,.16);
+  display:flex; flex-direction:column; gap:6px;
+}
+.addons-panel[hidden]{ display:none; }
+.addons-card{
+  display:flex; align-items:center; gap:12px; width:100%; min-height:64px; padding:10px 12px;
+  border:1px solid #E9EEF5; border-radius:11px; background:#fff; color:#13243E;
+  font:inherit; text-align:left; cursor:pointer;
+}
+.addons-card:hover{ background:#F4F8FD; border-color:#CFDDF0; }
+.addons-card:focus-visible{ outline:2px solid #1B4480; outline-offset:1px; }
+.addons-ico{
+  flex:none; width:36px; height:36px; border-radius:10px; display:grid; place-items:center;
+}
+.addons-ico-map{ background:#E6EEFB; color:#1B4480; }
+.addons-ico-chart{ background:#E7F5EE; color:#1E7B4A; }
+.addons-text{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.addons-text b{ font-size:14px; font-weight:800; color:#13243E; }
+.addons-text small{ font-size:12px; color:#66758D; line-height:1.35; }
+.addons-chev{ flex:none; font-size:20px; color:#9AA8BC; }
+
+/* 좁은 화면: 패널을 화면 폭에 맞춘다 */
+@media (max-width:640px){
+  .addons-panel{ right:-8px; }
+}
+
+/* ── 메인 재배치(2026-12): 지도 제거 → 고객 목록 확대, 다가오는 미팅은 우측 세로 열 ── */
+@media (min-width: 1101px){
+  html body[data-crm-view="listView"] #listView:not([style*="none"]){ display:grid !important; grid-template-columns:minmax(0,1fr) 340px; gap:16px; align-items:start; }
+  html body #listView > #mapDistributionModalRoot,
+  html body #listView > #crmMobileMapToggle{ display:none !important; }
+  html body #listView > .crm-main-grid{ grid-column:1; grid-row:1; min-width:0; }
+  html body #listView > #crmUpcomingMeetings{ grid-column:2; grid-row:1; align-self:stretch; min-height:0; margin:0 !important; max-height:none; }
+  html body #listView > .crm-main-grid{ grid-template-columns:minmax(0,1fr) !important; }
+  html body #listView .crm-main-grid .crm-list-col{ grid-column:1 !important; }
+  html body #listView .crm-main-grid .crm-kpi-cell{ grid-column:1 !important; }
+}
+@media (max-width: 1100px){
+  #listView > #crmUpcomingMeetings{ margin-top:12px; }
+}
+
+/* 좁은 화면: 지도 열이 사라졌으므로 메인 그리드를 한 열로 펼친다 */
+@media (max-width: 1100px){
+  html body #listView .crm-main-grid{ grid-template-columns:minmax(0,1fr) !important; }
+  html body #listView .crm-main-grid .crm-kpi-cell,
+  html body #listView .crm-main-grid .crm-list-col{ grid-column:1 !important; }
+}

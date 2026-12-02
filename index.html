@@ -11125,7 +11125,7 @@ body.crm-mapdock #mapDistributionModalRoot .map-docked .map-modal-filters > .map
 /* ==========================================================================
    §모바일 최적화(신규) — 640px 이하 전용. PC 화면에는 적용되지 않는다.
    ========================================================================== */
-.crm-mobile-map-toggle{ display:none; }
+.crm-mobile-map-toggle{ display:none !important; }
 @media (max-width: 640px){
   /* ---- 지도: 기본 접힘, [지도 보기]로 펼침 ---- */
   .crm-mobile-map-toggle{
@@ -11542,6 +11542,7 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
 <link rel="stylesheet" href="design-refresh.css">
 <link rel="stylesheet" href="company-contacts.css">
 <link rel="stylesheet" href="monthly-results.css">
+<link rel="stylesheet" href="addons-menu.css">
 <script src="company-contacts.js"></script>
 <!-- §지도 분포 라운드(신규): 카카오맵 JavaScript 키 설정 — firebaseConfig.js와 완전히
      같은 패턴(파일이 없어도 onerror로 조용히 넘어가고, 지도 분포 팝업만 "설정 필요"
@@ -11684,6 +11685,21 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
         </div>
       </div>
       <button type="button" class="gnav-tool-btn" id="crmMouPdfBtn">내보내기</button>
+      <div class="addons-wrap" id="crmAddonsWrap">
+        <button type="button" class="addons-btn" id="crmAddonsBtn" aria-haspopup="true" aria-expanded="false">부가기능 <span class="addons-caret" aria-hidden="true">▾</span></button>
+        <div class="addons-panel" id="crmAddonsPanel" role="menu" hidden>
+          <button type="button" class="addons-card" id="crmAddonMap" role="menuitem">
+            <span class="addons-ico addons-ico-map" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg></span>
+            <span class="addons-text"><b>협력사 지도</b><small>지역별 협력사 분포 및 현황 조회</small></span>
+            <span class="addons-chev" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="addons-card" id="crmAddonMonthly" role="menuitem">
+            <span class="addons-ico addons-ico-chart" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="12" width="3.5" height="8" rx="1"/><rect x="10.25" y="8" width="3.5" height="12" rx="1"/><rect x="16.5" y="4" width="3.5" height="16" rx="1"/></svg></span>
+            <span class="addons-text"><b>월말실적정리</b><small>월별 실적 집계 및 관리</small></span>
+            <span class="addons-chev" aria-hidden="true">›</span>
+          </button>
+        </div>
+      </div>
       <button type="button" class="gnav-tool-btn crm-staff-signout" id="crmStaffSignOutBtn">로그아웃</button>
       <button type="button" class="gnav-hamburger" id="gnavMenuBtn" aria-expanded="false" aria-controls="gnavDrawer" aria-label="메뉴 열기">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
@@ -23161,8 +23177,7 @@ window.SHIN2_CRM_APP_INIT = function(){
       ensureSalesActionShell(wrap);
       renderCrmMiniMapAlarm();
     }
-    try{ mountMapDistributionInline(); }
-    catch(err){ console.warn('왼쪽 지도 패널 마운트 실패:', err); }
+    // 2026-12 메인 재배치 — 상시 지도 패널은 더 이상 마운트하지 않는다. 협력사 지도는 [부가기능 ▾ › 협력사 지도] 팝업으로 연다.
     try{ setupMapExpandToggle(); }
     catch(err){ console.warn('지도 크게 보기 연결 실패:', err); }
     scheduleUpcomingMeetingsRender();
@@ -48312,6 +48327,7 @@ window.SHIN2_CRM_APP_INIT = function(){
     const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     console.log('[MAP-PERF] ' + label + ' +' + (now - _mapPerfT0).toFixed(1) + 'ms' + (extra ? ' ' + extra : ''));
   }
+  window.SHIN2_OPEN_MAP_POPUP = function(){ try{ if(!mapModalOpen) openMapDistributionModal(); }catch(err){ console.warn('협력사 지도 열기 실패:', err); } };
   function openMapDistributionModal(){
     if(mapModalOpen) return; // 이미 열려있으면 다시 열지 않음(중복 방지)
     _mapPerfT0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
@@ -50220,10 +50236,13 @@ if(!window.__mapxRowDelegated){
         saveAptGeocodeCache(cache);
         if(typeof onBatch === 'function'){ try{ onBatch(); }catch(err){ console.warn('아파트 지도 중간 갱신 실패:', err); } }
       }
+      // 지도를 중간 중간 다시 그리는 것은 15건 이상 모였고 마지막 갱신 후 1.5초가 지났을 때만 한다
+      // (동시에 확인하면 15건이 금방 모여, 개수만 기준이면 화면을 너무 자주 다시 그려 오히려 느려진다).
+      let lastFlushAt = Date.now();
       function afterOne(){
         active--;
         sinceFlush++;
-        if(sinceFlush >= 15){ sinceFlush = 0; flush(); }
+        if(sinceFlush >= 15 && Date.now() - lastFlushAt >= 1500){ sinceFlush = 0; lastFlushAt = Date.now(); flush(); }
         setTimeout(pump, 80); // 기존 회사 지오코딩과 동일한 스로틀(§8 요청 폭주 방지)
       }
       function pump(){
@@ -54374,5 +54393,6 @@ else { window.addEventListener('shin2-crm-gate-passed', window.SHIN2_CRM_APP_INI
 <script src="b2b-kpi-tab.js"></script>
 <script src="website-cleanup-ui.js"></script>
 <script src="monthly-results.js"></script>
+<script src="addons-menu.js"></script>
 </body>
 </html>
