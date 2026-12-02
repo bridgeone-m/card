@@ -11436,6 +11436,8 @@ body:not(.crm-admin-mode) #cesignHistory,
 body:not(.crm-admin-mode) #cesignOverlay{ display:none !important; }
 /* §B2B KPI 탭 관리자 전용(2026-11) */
 body:not(.crm-admin-mode) #crmTabB2bKpi, body:not(.crm-admin-mode) #gnavDrawerTabB2bKpi, body:not(.crm-admin-mode) #b2bKpiView, body:not(.crm-admin-mode) #b2bKpiModal{ display:none !important; }
+/* 2026-12 임시 숨김(사용자 요청) — B2B KPI 탭·화면. 다시 보이려면 아래 한 줄을 지우면 된다. */
+#crmTabB2bKpi, #gnavDrawerTabB2bKpi, #b2bKpiView, #b2bKpiModal{ display:none !important; }
 /* design-refresh.css의 버튼 모양 규칙(html body #chartBody .agr-stage-btn-row #cesignOpenBtn, display !important)보다 우선 */
 html body:not(.crm-admin-mode) #chartBody .agr-stage-btn-row #cesignOpenBtn{ display:none !important; }
 /* 관리자 비밀번호가 설정되면 역할은 로그인 비밀번호로만 정한다(🔒 버튼 숨김) */
