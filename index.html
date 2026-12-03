@@ -11592,6 +11592,10 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
       <svg class="gate-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></svg>
       <input type="password" id="gatePasswordInput" class="gate-input" placeholder="비밀번호" autocomplete="current-password" aria-label="비밀번호" />
     </div>
+    <label class="gate-autologin" style="display:flex;align-items:center;gap:8px;margin:10px 0 4px;font-size:13px;color:#4a5a72;cursor:pointer;user-select:none;">
+      <input type="checkbox" id="gateAutoLoginChk" checked style="width:16px;height:16px;margin:0;" />
+      <span>이 PC에서 자동로그인 (체크 해제 시 페이지를 열 때마다 비밀번호를 묻습니다)</span>
+    </label>
     <div class="gate-error" id="gateError" style="display:none;"></div>
     <button type="button" id="gateEnterBtn" class="gate-enter-btn">로그인</button>
     <div class="gate-admin-note">※ 고객 등록·수정·삭제는 관리자 모드에서만 변경 가능합니다.</div>
@@ -12959,7 +12963,9 @@ window.SHIN2_ADMIN_VAULT = {"v":1,"it":310000,"s":"LR69gP2hfdC4DCenIz+Grw==","iv
   });
   function enterApp(){
     explicitLoginPending = false;
-    setSessionGate();
+    // 자동로그인 체크 시에만 이 PC에 입장 기록을 남긴다(해제하면 다음 페이지 열기 때 다시 묻는다)
+    const autoChk = document.getElementById('gateAutoLoginChk');
+    if(!autoChk || autoChk.checked) setSessionGate(); else clearSessionGate();
     showApp();
   }
   // 이미 Firebase에 같은 계정으로 로그인돼 있는 상태에서 비밀번호를 다시 넣으면
@@ -53467,8 +53473,9 @@ if(!window.__mapxRowDelegated){
       setTimeout(()=> q('shared').focus(), 0);
     }
     const ADMIN_HASH = '51d6665379fd8750f5365013bc32e082c3ffc4c36c004fde8a57080f14ce3bf6';
-    // 2026-12 사용자 요청 — 관리자 비밀번호 창을 없앴다. 로그인한 사람은 모두 관리자 화면을 쓴다(직원/관리자 구분 없음).
-    const isAdmin = ()=> true;
+    // 역할 구분: 관리자 비밀번호로 로그인하면 SHIN2_SET_LOGIN_ROLE('admin')이 이 플래그를 켜고,
+    // 직원 비밀번호로 로그인하면 꺼진다. 플래그가 켜진 화면만 관리자 화면을 쓴다.
+    const isAdmin = ()=> { try{ return localStorage.getItem(ADMIN_KEY) === '1'; }catch(e){ return false; } };
     const apply = ()=>{
       const on = isAdmin();
       document.body.classList.toggle('crm-admin-mode', on);
