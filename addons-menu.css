@@ -43,7 +43,6 @@
 /* ── 메인 재배치(2026-12): 지도 제거 → 고객 목록 확대, 다가오는 미팅은 우측 세로 열 ── */
 @media (min-width: 1101px){
   html body[data-crm-view="listView"] #listView:not([style*="none"]){ display:grid !important; grid-template-columns:minmax(0,1fr) 340px; gap:16px; align-items:start; }
-  html body #listView > #mapDistributionModalRoot,
   html body #listView > #crmMobileMapToggle{ display:none !important; }
   html body #listView > .crm-main-grid{ grid-column:1; grid-row:1; min-width:0; }
   html body #listView > #crmUpcomingMeetings{ grid-column:2; grid-row:1; align-self:stretch; min-height:0; margin:0 !important; max-height:none; }
