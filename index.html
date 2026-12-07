@@ -27452,6 +27452,8 @@ window.SHIN2_CRM_APP_INIT = function(){
     // §질문지 언제든 보기(2026-11, 사용자 요청 「협약이 이루어지면 질문지를 볼 수가 없다」) — 질문서 파일이 있으면
     // 단계(협약 완료 포함)·탭과 상관없이 헤더에 [질문지 보기]를 둔다. 여는 화면은 기존 질문지 상담 기록 그대로.
     const headQDoc = D.documentsForCompany(co.id, 'questionnaire')[0] || null;
+    // 구글폼 응답이 있으면 헤더에서 바로 판단표를 연다(1차 미팅 때 팀장님이 바로 보실 수 있게).
+    const gfHeadResp = (window.SHIN2_GOOGLE_FORM_RESPONSES && window.SHIN2_GOOGLE_FORM_RESPONSES[co.id]) || co.googleFormResponse || null;
     wrap.innerHTML = `
       <div class="cdash2-header">
         <div class="cdash2-header-left">
@@ -27463,6 +27465,7 @@ window.SHIN2_CRM_APP_INIT = function(){
               <span class="cdash2-tag${isDone ? ' is-done' : ''} is-by-name">${esc(stageText)}</span>
               <div class="cdash2-deal-summary">${esc(dealSummary)}${relationsInline ? ' · ' + esc(relationsInline) : ''}</div>
               ${headQDoc ? `<button type="button" class="cdet-head-q-btn" id="chartHeadQuestionnaireBtn" data-head-questionnaire="${esc(headQDoc.id)}" title="${esc(headQDoc.fileName || headQDoc.originalFileName || '질문서')}">${agrIcon('doc')}질문지 보기</button>` : ''}
+              ${gfHeadResp ? `<button type="button" class="cdet-head-q-btn" id="chartHeadGoogleFormBtn" title="구글폼 질문서 응답과 판단 결과">${agrIcon('doc')}구글폼 답변 보기</button>` : ''}
             </div>
             <!-- §통합 고객 상세 팝업 라운드 §1 "업체명 + 담당자/연락처/이메일 등 핵심정보" —
                  예전 협약 진행관리 팝업 상단(.agr-top-info)이 보여주던 바로 그 세 가지를
@@ -27490,6 +27493,8 @@ window.SHIN2_CRM_APP_INIT = function(){
     document.getElementById('chartCloseBtn').addEventListener('click', closeChart);
     const headQBtn = document.getElementById('chartHeadQuestionnaireBtn');
     if(headQBtn) headQBtn.addEventListener('click', ()=> openQuestionnaireSession(co.id, headQBtn.getAttribute('data-head-questionnaire')));
+    const gfBtn = document.getElementById('chartHeadGoogleFormBtn');
+    if(gfBtn) gfBtn.addEventListener('click', ()=> openGoogleFormAnswersModal(co.id));
     if(showMapBackBtn){
       const backBtn = document.getElementById('chartMapBackBtn');
       if(backBtn) backBtn.addEventListener('click', closeChart);
@@ -37312,6 +37317,27 @@ window.SHIN2_CRM_APP_INIT = function(){
       return `요청 ${fmtDate(doc.requestMaterialRequestedAt)}${doc.requestMaterialRequestedBy ? ' · ' + doc.requestMaterialRequestedBy : ''}`;
     }
     return '내용을 적으면 자동으로 발송대기가 됩니다';
+  }
+  // 구글폼 질문서 응답과 판단 결과를 팝업으로 연다(헤더 [구글폼 답변 보기]). 읽기 전용.
+  function openGoogleFormAnswersModal(companyId){
+    const co = D.findCompany(companyId);
+    if(!co || !window.QuestionnaireReview) return;
+    const resp = (window.SHIN2_GOOGLE_FORM_RESPONSES && window.SHIN2_GOOGLE_FORM_RESPONSES[co.id]) || co.googleFormResponse || null;
+    let root = document.getElementById('gfAnswersRoot');
+    if(!root){ root = document.createElement('div'); root.id = 'gfAnswersRoot'; document.body.appendChild(root); }
+    root.innerHTML = `
+      <div class="pi-overlay" id="gfAnswersOverlay" style="z-index:10030;">
+        <div class="pi-panel" role="dialog" aria-modal="true" aria-label="구글폼 답변">
+          <div class="pi-head">
+            <div class="pi-title">구글폼 답변 — ${esc(co.name)}</div>
+            <button type="button" class="chart-close-btn" id="gfAnswersClose" aria-label="닫기">&times;</button>
+          </div>
+          <div class="pi-body">${window.QuestionnaireReview.buildPanelHtml(resp, esc)}</div>
+        </div>
+      </div>`;
+    const close = ()=> { root.innerHTML = ''; };
+    document.getElementById('gfAnswersClose').addEventListener('click', close);
+    document.getElementById('gfAnswersOverlay').addEventListener('click', (e)=>{ if(e.target.id === 'gfAnswersOverlay') close(); });
   }
   function openQuestionnaireSession(companyId, docId){
     const co = D.findCompany(companyId);
