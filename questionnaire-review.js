@@ -151,9 +151,21 @@
     return { chosen: Object.keys(best).map(function (k) { return best[k]; }), duplicates: duplicates };
   }
 
+
+  /* 저장된 질문서 메일 템플릿을 읽을 때 PDF 안내 문구를 구글폼 안내로 바꾼다. Firebase 에 저장된 값은 그대로 두고 읽는 시점에만 변환. */
+  var OLD_MAIL_SENTENCE = '첨부된 질문서를 확인하신 후 작성하여 회신 부탁드립니다.';
+  var NEW_MAIL_SENTENCE = '아래 구글폼 링크에서 질문서를 작성하여 회신 부탁드립니다.';
+  function migrateQuestionnaireMailTemplate(tpl) {
+    if (!tpl || typeof tpl !== 'object') return tpl;
+    var out = Object.assign({}, tpl);
+    if (typeof out.bodyTemplate === 'string') out.bodyTemplate = out.bodyTemplate.split(OLD_MAIL_SENTENCE).join(NEW_MAIL_SENTENCE);
+    out.attachmentDocType = null;
+    return out;
+  }
+
   var api = { MIN_CAPITAL_BAND: MIN_CAPITAL_BAND, CATEGORY: CATEGORY, CATEGORY_LABEL: CATEGORY_LABEL,
     matchResponseToCompany: matchResponseToCompany, buildReviewRows: buildReviewRows, judge: judge,
-    planImport: planImport, buildPanelHtml: buildPanelHtml, parseImportText: parseImportText, latestPerCompany: latestPerCompany };
+    planImport: planImport, buildPanelHtml: buildPanelHtml, parseImportText: parseImportText, latestPerCompany: latestPerCompany, migrateQuestionnaireMailTemplate: migrateQuestionnaireMailTemplate };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.QuestionnaireReview = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -122,3 +122,15 @@ test('같은 업체 응답이 여러 건이면 가장 늦은 응답만 선택, �
   assert.equal(r.chosen[0].response.submittedAt, '2026-12-05T00:00:00Z');
   assert.equal(r.duplicates.length, 2);
 });
+
+test('저장된 질문서 메일 템플릿: PDF 문구는 구글폼 안내로 변환, PDF 첨부 종류 해제, 나머지 문구 유지', () => {
+  const t = Q.migrateQuestionnaireMailTemplate({
+    subjectTemplate: '[POUR] {업체명}', enabled: true, attachmentDocType: 'questionnaire',
+    bodyTemplate: '안녕하세요.\n\n첨부된 질문서를 확인하신 후 작성하여 회신 부탁드립니다.\n문의 주세요.'
+  });
+  assert.match(t.bodyTemplate, /아래 구글폼 링크에서 질문서를 작성하여 회신 부탁드립니다\./);
+  assert.doesNotMatch(t.bodyTemplate, /첨부된 질문서/);
+  assert.equal(t.attachmentDocType, null);
+  assert.equal(t.subjectTemplate, '[POUR] {업체명}');
+  assert.match(t.bodyTemplate, /문의 주세요\./);
+});

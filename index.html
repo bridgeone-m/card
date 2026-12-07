@@ -15023,6 +15023,8 @@ window.SHIN2_RECEIVABLES_2024_SNAPSHOT = []; // 2024년 미수금 원본 파일 
       if(stored.subjectTemplate) templates.firstMeeting.subjectTemplate = stored.subjectTemplate;
       if(stored.bodyTemplate) templates.firstMeeting.bodyTemplate = stored.bodyTemplate;
     }
+    // 2026-12: 저장된 질문서 템플릿의 'PDF 첨부' 안내 문구를 구글폼 안내로 읽는 시점에 바꾼다(Firebase 저장값은 그대로).
+    if(templates.questionnaire && window.QuestionnaireReview) templates.questionnaire = window.QuestionnaireReview.migrateQuestionnaireMailTemplate(templates.questionnaire);
     merged.mailTemplates = templates;
     return merged;
   }
