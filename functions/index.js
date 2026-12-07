@@ -79,3 +79,27 @@ exports.contractApi = onRequest(Object.assign({ invoker: 'public' }, OPTIONS), a
 exports.contractReconcile = onSchedule(Object.assign({ schedule: 'every 6 hours', timeZone: 'Asia/Seoul' }, OPTIONS), async () => {
   await build().service.reconcile();
 });
+
+// 구글폼 질문서 응답 수신 (Apps Script onFormSubmit → 이 함수). 기존 contractApi 와 비밀값·설정을 공유하지 않는다.
+// 토큰은 Secret Manager 의 QUESTIONNAIRE_INGEST_TOKEN 에만 둔다. 소스코드·GitHub 에 값을 넣지 않는다.
+const { createQuestionnaireIngest } = require('./src/questionnaireIngest');
+const QUESTIONNAIRE_INGEST_TOKEN = defineSecret('QUESTIONNAIRE_INGEST_TOKEN');
+const QUESTIONNAIRE_OWNER_UID = defineString('QUESTIONNAIRE_OWNER_UID', { default: '' });
+const INGEST_OPTIONS = { region: 'asia-northeast3', secrets: [QUESTIONNAIRE_INGEST_TOKEN], maxInstances: 2, memory: '256MiB', timeoutSeconds: 60 };
+let ingestHandler = null;
+function buildIngest() {
+  if (ingestHandler) return ingestHandler;
+  if (!admin.apps.length) admin.initializeApp({ storageBucket: 'pour-dashboard.firebasestorage.app' });
+  const db = admin.firestore();
+  db.settings({ ignoreUndefinedProperties: true });
+  ingestHandler = createQuestionnaireIngest({
+    store: createFirestoreStore(db),
+    ownerUid: QUESTIONNAIRE_OWNER_UID.value(),
+    token: QUESTIONNAIRE_INGEST_TOKEN.value(),
+  });
+  return ingestHandler;
+}
+exports.questionnaireIngest = onRequest(Object.assign({ invoker: 'public' }, INGEST_OPTIONS), async (req, res) => {
+  const out = await buildIngest()({ method: req.method, headers: req.headers, body: req.body || {} });
+  res.status(out.status).json(out.body);
+});
