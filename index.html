@@ -11599,6 +11599,13 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
   .chart-panel .cdet-kv-v{ font-size:13.5px !important; white-space:normal !important; }
   .chart-panel .agr-stage-row{ padding:10px 0 !important; }
 }
+/* 고객 상세 오른쪽 패널 — 선택자를 한 단계 더 구체화해 다른 규칙이 덮지 못하게 한다 (데스크톱 901px 이상) */
+@media (min-width: 901px){
+  html body #chartOverlay.chart-overlay{ display:flex !important; position:fixed !important; inset:0 !important; justify-content:flex-end !important; align-items:stretch !important; padding:0 !important; }
+  html body #chartOverlay.chart-overlay > .chart-panel{ width:min(640px, 56vw) !important; min-width:0 !important; max-width:640px !important; height:100vh !important; max-height:100vh !important; margin:0 !important; border-radius:0 !important; border:0 !important; }
+  html body #chartOverlay #chartTabBar .cdash2-tabbar{ display:grid !important; grid-template-columns:repeat(5, minmax(0,1fr)) !important; overflow:visible !important; }
+  html body #chartOverlay #chartBody{ overflow-y:auto !important; }
+}
 </style>
 </head>
 <body>
