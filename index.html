@@ -35737,6 +35737,16 @@ window.SHIN2_CRM_APP_INIT = function(){
   function agrStageMailBtnHtml(action){
     return `<button type="button" class="agr-date-chip is-mail" data-agr-do="${esc(action)}" title="메일 보내기" aria-label="메일 보내기">${agrIcon('mail')}<span class="agr-date-chip-add">메일</span></button>`;
   }
+  // 질문서 행 — 구글폼 바로 발송. 확인 창을 한 번 거친 뒤, 질문서 메일 작성 화면의 기존 발송 절차
+  // (주소·설정 검사 포함)를 그대로 실행한다. 새 발송 경로를 따로 만들지 않는다.
+  function agrGoogleFormDirectBtnHtml(){
+    return `<button type="button" class="agr-date-chip is-mail" data-agr-do="send-questionnaire-direct" title="구글폼 질문서를 바로 발송" aria-label="구글폼 질문서를 바로 발송"><span class="agr-date-chip-add">구글폼 발송</span></button>`;
+  }
+  function sendQuestionnaireDirect(co){
+    if(!window.confirm(`${co.name}에 구글폼 질문서 메일을 바로 발송합니다.\n\n계속할까요?`)) return;
+    openMailComposeModal(co.id, 'questionnaire');
+    setTimeout(()=>{ const b = document.getElementById('mailComposeSendBtn'); if(b && !b.disabled) b.click(); }, 150);
+  }
   // §요청 [3] "다음 해야 할 일" — 미완료 단계 중 첫 번째를 그대로 안내 문구로 쓴다(새 판정
   // 아님, 위 rows의 순서/완료여부만 본다).
   function agreementNextActionText(rows){
@@ -38097,7 +38107,7 @@ window.SHIN2_CRM_APP_INIT = function(){
               ${g.key === 'meeting1' ? agrMeetingRowHtml(g, 1)
                 : g.key === 'meeting2' ? agrMeetingRowHtml(g, 2)
                 : g.subRows.map(sr=> agrStageDateChipHtml(sr, g.subRows.length > 1, sr.label.replace('질문서 ', ''))).join('')
-                  + (g.key === 'questionnaire' ? agrQuestionnaireAttachHtml(co.id) + agrStageMailBtnHtml('mail-questionnaire')
+                  + (g.key === 'questionnaire' ? agrQuestionnaireAttachHtml(co.id) + agrGoogleFormDirectBtnHtml() + agrStageMailBtnHtml('mail-questionnaire')
                     : g.key === 'mouDone' ? (agrStageMailBtnHtml('mail-mou-docs') + agrMouManualChipHtml(co)) : '')}
             </div>
           </div>`).join('')}
@@ -38144,6 +38154,7 @@ window.SHIN2_CRM_APP_INIT = function(){
     body.querySelectorAll('[data-agr-do]').forEach(btn=> btn.addEventListener('click', ()=>{
       const action = btn.getAttribute('data-agr-do');
       if(action === 'mail-questionnaire') openMailComposeModal(co.id, 'questionnaire');
+      if(action === 'send-questionnaire-direct') sendQuestionnaireDirect(co);
       // §미팅 메일 예정일 가드 제거 라운드(신규) — "진행 단계" 카드의 메일 버튼
       // (mail-m1-stage / mail-m2-stage).
       //
