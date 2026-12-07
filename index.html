@@ -10175,6 +10175,8 @@ body.crm-fixed-view #crmFilterRow.is-dropdown > .crm-status-dd{ height:auto !imp
 .crm-status-dd-item-count{ font-size:12px; font-weight:700; color:#7C8BA1; font-variant-numeric:tabular-nums; }
 .crm-status-dd-item.is-active .crm-status-dd-item-count{ color:#1B4480; }
 .crm-status-dd-item.is-trash{ margin-top:4px; border-top:1px solid #F1F4F8; border-radius:0 0 8px 8px; color:#64748B; }
+/* §거래 방식 필터(신규) — 기존 드롭다운 안의 구분선(선납 위에 한 줄). 항목 자체는 기존 스타일 그대로 */
+.crm-status-dd-item.is-group-start{ margin-top:4px; border-top:1px solid #F1F4F8; border-radius:0 0 8px 8px; }
 /* 검색 행 — 드롭다운 · 검색창 · 정렬이 한 줄, 검색창이 남는 폭을 가진다 */
 #listView .list-search-row{ display:flex !important; align-items:center; gap:8px !important; flex-wrap:nowrap; }
 #listView .list-search-row > .search-box{ flex:1 1 auto; min-width:0; }
@@ -21604,7 +21606,8 @@ window.SHIN2_CRM_APP_INIT = function(){
   // 판정 조건은 완전히 동일해야 하므로 새 로직을 만들지 않고 matchesFilter 안에서
   // key==='nonPartnerRevenue' 분기를 그대로 재호출(아래)한다.
   const FILTER_DEFS = [
-    ['all','전체'], ['agreementInProgress','협약 진행'], ['dealHold','보류'], ['dealDeclined','미진행'], ['mouDone','MOU체결'], ['newMou','신규'], ['newPartner','신규 협약사'], ['agreementTerminated','협약 종료'], ['subsidiary','이전 상호'], ['trendUp','최근흐름 상승세'], ['nonPartnerRevenue','실적있음·MOU미체결'], ['revenueNoMou','실적 있음 · MOU 미체결']
+    ['all','전체'], ['agreementInProgress','협약 진행'], ['dealHold','보류'], ['dealDeclined','미진행'], ['mouDone','MOU체결'], ['newMou','신규'], ['newPartner','신규 협약사'], ['agreementTerminated','협약 종료'], ['subsidiary','이전 상호'], ['trendUp','최근흐름 상승세'], ['nonPartnerRevenue','실적있음·MOU미체결'], ['revenueNoMou','실적 있음 · MOU 미체결'],
+    ['prepay','선납'], ['guarantee','보증보험'], ['noPayTerms','거래 방식 미등록']
   ];
   // §업체 삭제(휴지통) 라운드(신규) — "삭제된 업체" 탭은 위 FILTER_DEFS와 별도로 둔다.
   // 이유: filterCounts[key]는 companies(=D.loadActiveCompanies(), 삭제된 업체가 이미
@@ -21741,6 +21744,11 @@ window.SHIN2_CRM_APP_INIT = function(){
     // 위 'nonPartnerRevenue'와 완전히 동일해야 한다는 요청이라 새 로직을 만들지 않고
     // 그대로 재호출한다(키만 다르다 — 화면 렌더링 경로를 분리하기 위한 용도).
     if(key === 'revenueNoMou') return matchesFilter(co, progress, 'nonPartnerRevenue', relationIndex);
+    // §거래 방식 필터(신규) — 카드 협약진행 탭에서 저장한 co.payTerms.type 만 본다(저장 안 된 선택은 제외).
+    // 선납/보증보험은 type 하나에 한 값만 저장되므로 두 필터가 겹치는 업체는 없다. 미등록 = 저장된 거래 방식 없음.
+    if(key === 'prepay') { const pt = getPayTerms(co); return !!pt && pt.type === 'prepay'; }
+    if(key === 'guarantee') { const pt = getPayTerms(co); return !!pt && pt.type === 'guarantee'; }
+    if(key === 'noPayTerms') return !getPayTerms(co);
     if(key === 'inProgress') return progress.hasAny; // §지도분포 필터(MAP_FILTER_DEFS) 등 다른 화면이 여전히 참조 — 의미 유지
     // §고객관리 탭 3개 재구성 라운드 → §MOU체결 기준 재정정 라운드: 처음엔 "순수하게 MOU
     // 단계 체결완료만"(partnerStatus 리스트 등재는 안 봄)으로 만들었는데, 사용자가 실제
@@ -22191,7 +22199,7 @@ window.SHIN2_CRM_APP_INIT = function(){
        표현만 바뀐다. 삭제업체는 쓰레기통 아이콘과 같은 filterKey 'trash' 경로. chipHtml은
        다른 곳에서 쓸 수 있게 남겨 둔다. */
     void chipHtml;
-    const DROPDOWN_DEFS = MAIN_PILL_DEFS.concat([['trash','삭제업체']]);
+    const DROPDOWN_DEFS = MAIN_PILL_DEFS.concat([['prepay','선납'],['guarantee','보증보험'],['noPayTerms','거래 방식 미등록'],['trash','삭제업체']]);
     const countOf = key=> key === 'trash' ? (counts.trash || 0) : pillCount(key, counts);
     const labelOf = key=> key === 'all' ? '전체 업체' : ((DROPDOWN_DEFS.find(d=> d[0] === key) || [key, ''])[1] || '전체 업체');
     const curKey = DROPDOWN_DEFS.some(d=> d[0] === filterKey) ? filterKey : 'all';
@@ -22210,7 +22218,7 @@ window.SHIN2_CRM_APP_INIT = function(){
         </button>
         <div class="crm-status-dd-menu" id="crmStatusDdMenu" role="listbox" hidden>
           ${DROPDOWN_DEFS.map(([key,label])=> `
-            <button type="button" class="crm-status-dd-item${key===curKey?' is-active':''}${key==='trash'?' is-trash':''}" role="option" aria-selected="${key===curKey?'true':'false'}" data-filter="${esc(key)}">
+            <button type="button" class="crm-status-dd-item${key===curKey?' is-active':''}${key==='trash'?' is-trash':''}${key==='prepay'?' is-group-start':''}" role="option" aria-selected="${key===curKey?'true':'false'}" data-filter="${esc(key)}">
               <span class="crm-status-dd-check" aria-hidden="true">${key===curKey?'✓':''}</span>
               <span class="crm-status-dd-item-label">${esc(key === 'all' ? '전체 업체' : label)}</span>
               <span class="crm-status-dd-item-count">${esc(String(countOf(key)))}</span>
