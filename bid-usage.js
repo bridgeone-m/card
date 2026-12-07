@@ -100,6 +100,45 @@
     return out;
   }
 
+  /* 비교 기준 (담당자 확정 전 기본값, 건수 기준). 숫자를 바꾸면 여기만 고친다.
+   타공법 건수 ÷ POUR 건수: 1.5 이상 → 많음, 0.67 이하 → 적음, 그 사이 → 평균. */
+  var RATIO_MORE = 1.5;
+  var RATIO_LESS = 0.67;
+
+  /* 분석_협력사종합 탭 CSV → 정규화한 업체명별 건수 {pour, other, mixed} */
+  function parseSummary(text) {
+    var rows = parseCsv(text);
+    var h = -1;
+    for (var i = 0; i < rows.length; i++) {
+      if (String(rows[i][0] || '').trim() === '협력사명') { h = i; break; }
+    }
+    var map = {};
+    if (h < 0) return { ok: false, error: 'header_not_found', map: map };
+    var head = rows[h].map(function (x) { return String(x || '').trim(); });
+    var col = function (name) { return head.indexOf(name); };
+    var cP = col('POUR단독 건'), cO = col('타공법단독 건'), cM = col('복수 건');
+    for (var r = h + 1; r < rows.length; r++) {
+      var line = rows[r];
+      var key = normalizeName(line[0]);
+      if (!key) continue;
+      var m = map[key] || (map[key] = { pour: 0, other: 0, mixed: 0 });
+      m.pour += toNumber(line[cP]);
+      m.other += toNumber(line[cO]);
+      m.mixed += toNumber(line[cM]);
+    }
+    return { ok: true, map: map };
+  }
+
+  /* POUR 건수와 타공법 건수로 "많음/적음/평균/실적 없음"을 정한다. */
+  function compareLabel(pour, other) {
+    if (!pour && !other) return { key: 'none', label: '실적 없음' };
+    if (!pour) return { key: 'more', label: '많음' };
+    var ratio = other / pour;
+    if (ratio >= RATIO_MORE) return { key: 'more', label: '많음' };
+    if (ratio <= RATIO_LESS) return { key: 'less', label: '적음' };
+    return { key: 'avg', label: '평균' };
+  }
+
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -133,12 +172,20 @@
       '</div>';
     var body = u.other.length ? table(u.other) : '<div class="bu-empty">확인된 타공법 낙찰 기록이 없습니다.</div>';
     var note = '<div class="bu-note">공법이 "미확인"인 ' + u.unknown.length + '건은 공고문이 연결되지 않아 판단할 수 없습니다. 없음이 아니라 확인되지 않음입니다.</div>';
+    var cmp = '';
+    if (o.compare) {
+      var c = o.compare; // {label, key, pour, other}
+      cmp = '<div class="bu-compare is-' + esc(c.key) + '"><b>타공법 이용 ' + esc(c.label) + '</b>' +
+        '<span class="bu-cmp-sub">우리 POUR ' + c.pour + '건 · 타공법 ' + c.other + '건</span></div>' +
+        '<div class="bu-note">집계가 아직 일부만 모인 상태입니다. 0건은 실적 없음이 확정된 것이 아닙니다.</div>';
+    }
     return '<div class="bu-sec"><div class="bu-title">타공법 이용 현황 <span class="bu-sub">(시트 기준, 최근순)</span></div>' +
-      summary + body + note + '</div>';
+      cmp + summary + body + note + '</div>';
   }
 
-  var api = { COL: COL, parseCsv: parseCsv, toObjects: toObjects, normalizeName: normalizeName,
-    classifyMethod: classifyMethod, usageForPartner: usageForPartner, buildSectionHtml: buildSectionHtml };
+  var api = { COL: COL, RATIO_MORE: RATIO_MORE, RATIO_LESS: RATIO_LESS, parseCsv: parseCsv, toObjects: toObjects,
+    normalizeName: normalizeName, classifyMethod: classifyMethod, usageForPartner: usageForPartner,
+    parseSummary: parseSummary, compareLabel: compareLabel, buildSectionHtml: buildSectionHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.BidUsage = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

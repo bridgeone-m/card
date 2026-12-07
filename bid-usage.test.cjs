@@ -67,3 +67,32 @@ test('HTML: 값은 이스케이프되고 미확인은 없음이 아니라는 안
   assert.ok(!html.includes('<b>위험</b>'));
   assert.ok(html.includes('확인되지 않음'));
 });
+
+test('비교 기준: 타공법/POUR 비율 1.5 이상 → 많음, 0.67 이하 → 적음, 사이 → 평균', () => {
+  assert.strictEqual(B.compareLabel(10, 15).label, '많음');
+  assert.strictEqual(B.compareLabel(10, 30).label, '많음');
+  assert.strictEqual(B.compareLabel(10, 7).label, '평균');
+  assert.strictEqual(B.compareLabel(10, 6).label, '적음');
+  assert.strictEqual(B.compareLabel(10, 0).label, '적음');
+  assert.strictEqual(B.compareLabel(0, 3).label, '많음');
+  assert.strictEqual(B.compareLabel(0, 0).label, '실적 없음');
+});
+
+test('분석_협력사종합: 정규화한 이름별로 POUR·타공법 건수를 읽는다', () => {
+  const csv = '협력사명,명단구분,입찰낙찰 건,입찰낙찰 금액,POUR단독 건,POUR단독 금액,타공법단독 건,타공법단독 금액,복수 건,복수 금액\n' +
+    '"㈜수안건설",MOU명부,17,"3,034,300,000",4,"1,092,200,000",3,"702,500,000",2,"506,700,000"\n' +
+    '(주)수안건설,MOU명부,0,0,1,0,2,0,0,0';
+  const s = B.parseSummary(csv);
+  assert.strictEqual(s.ok, true);
+  const m = s.map[B.normalizeName('수안건설')];
+  assert.strictEqual(m.pour, 5);
+  assert.strictEqual(m.other, 5);
+  assert.strictEqual(m.mixed, 2);
+});
+
+test('비교 표시: 라벨과 건수가 HTML에 나온다', () => {
+  const items = [{ '협력사명': 'X', '공고일': '2026-01-01', '현장명': 'S', '공종': '재도장', '낙찰금액': '100000000', '공고상 공법구분': '타공법 단독', '명단구분': 'MOU명부' }];
+  const html = B.buildSectionHtml(B.usageForPartner(items, 'X'), { compare: { key: 'more', label: '많음', pour: 2, other: 5 } });
+  assert.ok(html.includes('타공법 이용 많음'));
+  assert.ok(html.includes('우리 POUR 2건 · 타공법 5건'));
+});

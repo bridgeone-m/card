@@ -11633,6 +11633,13 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
   html body #chartOverlay .bu-num{ white-space:nowrap; font-variant-numeric:tabular-nums; }
   html body #chartOverlay .bu-note{ font-size:11.5px; color:#8A97AA; margin-top:6px; }
   html body #chartOverlay .bu-empty{ font-size:12.5px; color:#8A97AA; padding:6px 0; }
+  html body #chartOverlay .bu-compare{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; padding:10px 12px; border-radius:10px; margin-bottom:8px; background:#F1F5F9; }
+  html body #chartOverlay .bu-compare b{ font-size:15px; font-weight:800; color:#0F2B57; }
+  html body #chartOverlay .bu-compare .bu-cmp-sub{ font-size:12.5px; color:#4A5D7A; font-weight:600; }
+  html body #chartOverlay .bu-compare.is-more{ background:#FFF4E0; }
+  html body #chartOverlay .bu-compare.is-more b{ color:#8A5300; }
+  html body #chartOverlay .bu-compare.is-less{ background:#E7F5EE; }
+  html body #chartOverlay .bu-compare.is-less b{ color:#2F7D5B; }
 }
 </style>
 </head>
@@ -35895,6 +35902,18 @@ window.SHIN2_CRM_APP_INIT = function(){
   // 읽기 전용. 10분 동안은 같은 자료를 다시 받지 않는다(메모리 캐시).
   const BID_SHEET_CSV = 'https://docs.google.com/spreadsheets/d/1uYftf05-dZ0VS3tPzvEV-G0fukcc8QFShXkbKMzRQ4U/export?format=csv&gid=262244349';
   let bidUsageCache = null;
+  // 분석_협력사종합 탭: 업체별 POUR단독·타공법단독 건수 (비교 라벨용, 같은 10분 캐시 규칙)
+  const BID_SUMMARY_CSV = 'https://docs.google.com/spreadsheets/d/1uYftf05-dZ0VS3tPzvEV-G0fukcc8QFShXkbKMzRQ4U/gviz/tq?tqx=out:csv&sheet=%EB%B6%84%EC%84%9D_%ED%98%91%EB%A0%A5%EC%82%AC%EC%A2%85%ED%95%A9';
+  let bidSummaryCache = null;
+  async function getSummaryCached(){
+    if(bidSummaryCache && Date.now() - bidSummaryCache.at <= 10 * 60 * 1000) return bidSummaryCache.parsed;
+    const res = await fetch(BID_SUMMARY_CSV, { cache: 'no-store' });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const parsed = window.BidUsage.parseSummary(await res.text());
+    if(!parsed.ok) throw new Error(parsed.error);
+    bidSummaryCache = { at: Date.now(), parsed: parsed };
+    return parsed;
+  }
   async function getBidItemsCached(){
     if(bidUsageCache && Date.now() - bidUsageCache.at <= 10 * 60 * 1000) return bidUsageCache.items;
     const res = await fetch(BID_SHEET_CSV, { cache: 'no-store' });
@@ -35933,10 +35952,15 @@ window.SHIN2_CRM_APP_INIT = function(){
     const companyId = co.id;
     wrap.innerHTML = window.BidUsage.buildSectionHtml(null, { loading: true });
     try{
-      const items = await getBidItemsCached();
+      const BU = window.BidUsage;
+      const [items, summary] = await Promise.all([getBidItemsCached(), getSummaryCached().catch(()=> null)]);
       const cur = document.getElementById('agrBidUsage');
       if(!cur || currentCompanyId !== companyId) return; // 다른 업체로 바뀌었으면 그리지 않는다
-      cur.innerHTML = window.BidUsage.buildSectionHtml(window.BidUsage.usageForPartner(items, co.name));
+      // 비교 라벨: 우리 POUR 건수 vs 타공법 건수 (분석_협력사종합 기준). 업체를 못 찾으면 라벨 없이 목록만 보인다.
+      const sm = summary && summary.map ? summary.map[BU.normalizeName(co.name)] : null;
+      const cmp = sm ? BU.compareLabel(sm.pour, sm.other) : null;
+      const compare = cmp ? { key: cmp.key, label: cmp.label, pour: sm.pour, other: sm.other } : null;
+      cur.innerHTML = BU.buildSectionHtml(BU.usageForPartner(items, co.name), { compare: compare });
     }catch(e){
       const cur = document.getElementById('agrBidUsage');
       if(cur) cur.innerHTML = window.BidUsage.buildSectionHtml(null, { error: String((e && e.message) || e) });
