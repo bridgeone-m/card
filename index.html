@@ -11619,6 +11619,20 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
   html body #chartOverlay .agr-led-item{ display:inline-flex; align-items:baseline; gap:5px; font-size:12.5px; }
   html body #chartOverlay .agr-led-k{ color:#5B6B82; font-weight:600; }
   html body #chartOverlay .agr-led-v{ color:#0F2B57; font-weight:800; font-variant-numeric:tabular-nums; }
+  /* 타공법 이용 현황 블록 */
+  html body #chartOverlay .bu-sec{ margin-top:12px; padding:12px; border:1px solid #DCE5F0; border-radius:12px; background:#FFFFFF; }
+  html body #chartOverlay .bu-title{ font-size:14px; font-weight:800; color:#0F2B57; margin-bottom:8px; }
+  html body #chartOverlay .bu-sub{ font-size:11.5px; font-weight:600; color:#8A97AA; }
+  html body #chartOverlay .bu-summary{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+  html body #chartOverlay .bu-chip{ font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; background:#F1F5F9; color:#4A5D7A; }
+  html body #chartOverlay .bu-chip.is-other{ background:#FFF4E0; color:#8A5300; }
+  html body #chartOverlay .bu-chip.is-pour{ background:#E7F5EE; color:#2F7D5B; }
+  html body #chartOverlay .bu-table{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  html body #chartOverlay .bu-table th, html body #chartOverlay .bu-table td{ padding:6px; border-top:1px solid #E6ECF3; text-align:left; vertical-align:top; }
+  html body #chartOverlay .bu-table th{ color:#5B6B82; font-weight:700; background:#F8FAFC; }
+  html body #chartOverlay .bu-num{ white-space:nowrap; font-variant-numeric:tabular-nums; }
+  html body #chartOverlay .bu-note{ font-size:11.5px; color:#8A97AA; margin-top:6px; }
+  html body #chartOverlay .bu-empty{ font-size:12.5px; color:#8A97AA; padding:6px 0; }
 }
 </style>
 </head>
@@ -21555,6 +21569,9 @@ window.SHIN2_CRM_APP_INIT = function(){
   // 세 값 모두 렌더 시점에 메모리에서만 들고 있고, 별도로 저장하지 않는다(새로고침하면
   // 기본값 "전체/POUR 실적순/1페이지"로 돌아간다 — 스펙 §3 기본 정렬 유지).
   let filterKey = 'all';
+  // 목록 KPI "타공법 이용" — 낙찰 시트(분석_낙찰상세)에서 타공법 낙찰 기록이 있는 업체 집합.
+  // state: idle → loading → done | error. 실패하면 이번 화면에서는 다시 시도하지 않는다.
+  var otherMethodKeys = null, otherMethodCrmCount = null, otherMethodState = 'idle';
   // §정렬 드롭다운 정리 라운드: 기본 정렬을 "전체 실적순"(pour, co.pourTrackRecords
   // 상태값 기준 — 더 이상 드롭다운에 없음)에서 "총 실적순"(yearPour, 메인 컬럼과 동일한
   // fresh-match 소스)으로 바꿨다 — 드롭다운 첫 옵션과 실제 초기 정렬이 일치하게 한다.
@@ -21827,6 +21844,7 @@ window.SHIN2_CRM_APP_INIT = function(){
     // (renderDeletedCompaniesTab)로 처리하므로 이 함수를 거치는 companies에는 애초에
     // 삭제된 업체가 없다(D.loadActiveCompanies() 기준). 그래도 방어적으로 명시한다.
     if(key === 'deleted') return false;
+    if(key === 'otherMethod') return !!(otherMethodKeys && window.BidUsage && otherMethodKeys.has(window.BidUsage.normalizeName(co.name)));
     if(key === 'partner') return isConfirmedPartner(co, progress);
     if(key === 'receivable'){
       const receivable = D.getCompanyReceivable(co);
@@ -22671,6 +22689,8 @@ window.SHIN2_CRM_APP_INIT = function(){
       // 새로 추가하거나 없는 카드를 삭제하지 않는다(§요청 3 "새 KPI 발명 금지").
       { key:'all', label:'전체 업체', value: counts.all || 0, cls:'', sub:'' },
       { key:'mouDone', label:'MOU 체결', value: counts.mouDone || 0, cls:'', sub: counts.all ? `전체 ${counts.all}곳 중` : '' },
+      // 타공법 이용 — 낙찰 시트 기준. 값이 아직 없으면 '…'. 누르면 타공법 낙찰 기록이 있는 업체만 보인다.
+      { key:'otherMethod', label:'타공법 이용', value: otherMethodCrmCount == null ? '…' : otherMethodCrmCount, cls:'is-other', sub:'낙찰 시트 기준' },
       // §KPI 4장 라운드(신규) — "상승 업체" 카드만 상단에서 뺐다(사용자 요청). counts.trendUp
       // 집계와 matchesFilter의 'trendUp' 분기는 그대로 두었다 — 숫자를 만드는 쪽은 한 줄도
       // 안 건드렸고, 이 카드가 유일한 진입점이었던 터라 목록에서 그 필터로 들어가는 길만
@@ -22694,6 +22714,8 @@ window.SHIN2_CRM_APP_INIT = function(){
         <span class="kpi-item-label">${esc(it.label)}</span>
         ${it.sub ? `<span class="kpi-item-sub">${esc(it.sub)}</span>` : ''}
       </button>`).join('');
+    // 처음 목록을 그릴 때 한 번만 낙찰 시트를 읽는다(실패하면 다시 시도하지 않음).
+    if(otherMethodState === 'idle') loadOtherMethodIndex();
     wrap.querySelectorAll('[data-kpi]').forEach(btn=> btn.addEventListener('click', ()=>{
       const key = btn.getAttribute('data-kpi');
       // 5번째 카드만 필터가 아니라 팝오버다 — filterKey를 건드리지 않는다(같은 값을 가진
@@ -35869,6 +35891,57 @@ window.SHIN2_CRM_APP_INIT = function(){
     return `<div class="agr-stage-ledger">${items.map(([k,v])=>
       `<span class="agr-led-item"><span class="agr-led-k">${esc(k)}</span><span class="agr-led-v">${esc(v)}</span></span>`).join('')}</div>`;
   }
+  // 타공법 이용 현황 — 구글 시트 "분석_낙찰상세" 탭을 CSV로 읽어 이 업체 건만 보여준다.
+  // 읽기 전용. 10분 동안은 같은 자료를 다시 받지 않는다(메모리 캐시).
+  const BID_SHEET_CSV = 'https://docs.google.com/spreadsheets/d/1uYftf05-dZ0VS3tPzvEV-G0fukcc8QFShXkbKMzRQ4U/export?format=csv&gid=262244349';
+  let bidUsageCache = null;
+  async function getBidItemsCached(){
+    if(bidUsageCache && Date.now() - bidUsageCache.at <= 10 * 60 * 1000) return bidUsageCache.items;
+    const res = await fetch(BID_SHEET_CSV, { cache: 'no-store' });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const parsed = window.BidUsage.toObjects(window.BidUsage.parseCsv(await res.text()));
+    if(!parsed.ok) throw new Error(parsed.error);
+    bidUsageCache = { at: Date.now(), items: parsed.items };
+    return parsed.items;
+  }
+  // 목록 KPI "타공법 이용"용 색인: 타공법 낙찰 기록이 있는 업체 키 집합 + CRM 업체 중 해당 수.
+  async function loadOtherMethodIndex(){
+    if(!window.BidUsage || otherMethodState === 'loading') return;
+    otherMethodState = 'loading';
+    try{
+      const BU = window.BidUsage;
+      const items = await getBidItemsCached();
+      const keys = new Set();
+      items.forEach(it=>{
+        if(BU.classifyMethod(it[BU.COL.method]) !== 'OTHER') return;
+        const k = BU.normalizeName(it[BU.COL.partner]);
+        if(k) keys.add(k);
+      });
+      otherMethodKeys = keys;
+      otherMethodCrmCount = D.loadActiveCompanies().filter(co=> keys.has(BU.normalizeName(co.name))).length;
+      otherMethodState = 'done';
+    }catch(e){
+      otherMethodState = 'error';
+    }
+    // 목록이 지금 보이는 중일 때만 다시 그린다(다른 화면에서 부르면 그 화면을 건드리지 않는다).
+    const lv = document.getElementById('listView');
+    if(lv && isCrmViewShown(lv)) renderList();
+  }
+  async function loadBidUsageInto(co){
+    const wrap = document.getElementById('agrBidUsage');
+    if(!wrap || !window.BidUsage || !co) return;
+    const companyId = co.id;
+    wrap.innerHTML = window.BidUsage.buildSectionHtml(null, { loading: true });
+    try{
+      const items = await getBidItemsCached();
+      const cur = document.getElementById('agrBidUsage');
+      if(!cur || currentCompanyId !== companyId) return; // 다른 업체로 바뀌었으면 그리지 않는다
+      cur.innerHTML = window.BidUsage.buildSectionHtml(window.BidUsage.usageForPartner(items, co.name));
+    }catch(e){
+      const cur = document.getElementById('agrBidUsage');
+      if(cur) cur.innerHTML = window.BidUsage.buildSectionHtml(null, { error: String((e && e.message) || e) });
+    }
+  }
   function agrCompactStatusText(g, co){
     const sub = g.subRows || [];
     const first = sub[0] && sub[0].row;
@@ -38254,10 +38327,12 @@ window.SHIN2_CRM_APP_INIT = function(){
         </div>
         <div id="agrGoogleFormReview"></div>
       </div>
+      <div id="agrBidUsage"></div>
       ${agrPayTermsHtml(co)}
       ${agrDealHoldHtml(co)}
       <div class="agr-stage-btn-row">${extraActionsHtml}<button type="button" class="cesign-open-btn" id="cesignOpenBtn">계약서 2종 준비</button></div>
     `;
+    loadBidUsageInto(co);
     // §계약서 버튼 이동(2026-11) — 하단 고정 영역에 있던 [계약서 2종 준비]를 메일 버튼 줄 끝에 둔다(동작은 그대로).
     const cesignBtn = body.querySelector('#cesignOpenBtn');
     if(cesignBtn) cesignBtn.addEventListener('click', ()=>{ if(!window.crmAdminOk('계약서 발송')) return; if(window.SHIN2_CONTRACT_ESIGN) window.SHIN2_CONTRACT_ESIGN.open(co); });
@@ -54700,6 +54775,7 @@ else { window.addEventListener('shin2-crm-gate-passed', window.SHIN2_CRM_APP_INI
 .co-form-row3:has(> #crmNewF_contactName){ grid-template-columns:repeat(2,minmax(0,1fr)); }
 </style>
 <script src="questionnaire-review.js"></script>
+<script src="bid-usage.js"></script>
 <script src="contract-esign.js"></script>
 <script src="b2b-kpi-calc.js"></script>
 <script src="b2b-kpi-store.js"></script>

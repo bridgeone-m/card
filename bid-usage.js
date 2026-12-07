@@ -1,0 +1,144 @@
+/* 협력사 타공법 이용 현황 (순수 함수, UI 와 분리)
+ * 데이터: 구글 시트 "분석_낙찰상세" 탭 CSV (읽기 전용, 호출측이 가져옴).
+ * - 협력사명은 표기가 달라질 수 있어(㈜ / (주) / 주식회사 / 공백) 정규화한 뒤 비교한다.
+ * - 공법은 "공고상 공법구분" 열로 나눈다. "실제 적용 공법"은 대부분 미확인이라 쓰지 않는다.
+ * - 원본 데이터는 바꾸지 않는다. 결과는 새 객체로 돌려준다. */
+(function (root) {
+  'use strict';
+
+  var COL = {
+    bidNo: '입찰번호', partner: '협력사명', list: '명단구분', site: '현장명', noticeDate: '공고일',
+    amount: '낙찰금액', work: '공종', method: '공고상 공법구분', siteName: '공고명'
+  };
+
+  /* RFC 4180 수준의 CSV 파서: 따옴표 안의 쉼표·줄바꿈·"" 이스케이프를 처리한다. */
+  function parseCsv(text) {
+    var rows = [], row = [], field = '', i = 0, inQ = false;
+    var s = String(text || '');
+    if (s.charCodeAt(0) === 0xFEFF) s = s.slice(1);
+    while (i < s.length) {
+      var ch = s[i];
+      if (inQ) {
+        if (ch === '"') {
+          if (s[i + 1] === '"') { field += '"'; i += 2; continue; }
+          inQ = false; i++; continue;
+        }
+        field += ch; i++; continue;
+      }
+      if (ch === '"') { inQ = true; i++; continue; }
+      if (ch === ',') { row.push(field); field = ''; i++; continue; }
+      if (ch === '\r') { i++; continue; }
+      if (ch === '\n') { row.push(field); rows.push(row); row = []; field = ''; i++; continue; }
+      field += ch; i++;
+    }
+    if (field !== '' || row.length) { row.push(field); rows.push(row); }
+    return rows;
+  }
+
+  /* 머리글 행을 찾아 객체 배열로 바꾼다. 첫 칸이 '입찰번호'인 행을 머리글로 본다. */
+  function toObjects(rows) {
+    var h = -1;
+    for (var i = 0; i < rows.length; i++) {
+      if (String(rows[i][0] || '').trim() === COL.bidNo) { h = i; break; }
+    }
+    if (h < 0) return { ok: false, error: 'header_not_found', items: [] };
+    var headers = rows[h].map(function (x) { return String(x || '').trim(); });
+    var items = [];
+    for (var r = h + 1; r < rows.length; r++) {
+      var line = rows[r];
+      if (!line.some(function (c) { return String(c || '').trim() !== ''; })) continue;
+      var o = {};
+      headers.forEach(function (k, c) { if (k) o[k] = line[c] == null ? '' : String(line[c]).trim(); });
+      items.push(o);
+    }
+    return { ok: true, items: items };
+  }
+
+  /* 회사명 정규화: 공백·괄호 표기·주식회사 표기를 없애고 소문자로 맞춘다. */
+  function normalizeName(name) {
+    return String(name || '')
+      .replace(/\s+/g, '')
+      .replace(/\(주\)|㈜|주식회사|\(유\)|유한회사/g, '')
+      .replace(/[()]/g, '')
+      .toLowerCase();
+  }
+
+  /* 공고상 공법구분 → 분류. 판정 순서: 타공법 > 복수 > POUR > 미확인 */
+  function classifyMethod(text) {
+    var t = String(text || '');
+    if (/타/.test(t)) return 'OTHER'; // "타공법 단독", "복수: POUR+타(...)" 모두 타공법 이용이 있는 건
+    if (/복수/.test(t)) return 'MIXED';
+    if (/POUR/i.test(t) && !/미확인/.test(t)) return 'POUR';
+    return 'UNKNOWN';
+  }
+
+  function toNumber(v) {
+    var n = Number(String(v || '').replace(/[,\s원]/g, ''));
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  /* 협력사 한 곳의 이용 현황. 최근 공고일 순으로 정렬한다. */
+  function usageForPartner(items, companyName) {
+    var key = normalizeName(companyName);
+    var out = { key: key, total: 0, other: [], mixed: [], pour: [], unknown: [], otherAmount: 0 };
+    if (!key) return out;
+    (items || []).forEach(function (it) {
+      if (normalizeName(it[COL.partner]) !== key) return;
+      out.total++;
+      var rec = {
+        noticeDate: it[COL.noticeDate] || '', site: it[COL.site] || '', work: it[COL.work] || '',
+        amount: toNumber(it[COL.amount]), method: it[COL.method] || '', list: it[COL.list] || ''
+      };
+      var c = classifyMethod(rec.method);
+      if (c === 'OTHER') { out.other.push(rec); out.otherAmount += rec.amount; }
+      else if (c === 'MIXED') out.mixed.push(rec);
+      else if (c === 'POUR') out.pour.push(rec);
+      else out.unknown.push(rec);
+    });
+    var byDateDesc = function (a, b) { return String(b.noticeDate).localeCompare(String(a.noticeDate)); };
+    out.other.sort(byDateDesc); out.mixed.sort(byDateDesc); out.pour.sort(byDateDesc); out.unknown.sort(byDateDesc);
+    return out;
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  /* 협약진행 탭에 넣을 HTML. 데이터가 없으면 안내 문구만 낸다. */
+  function buildSectionHtml(u, opts) {
+    var o = opts || {};
+    if (o.loading) return '<div class="bu-sec"><div class="bu-title">타공법 이용 현황</div><div class="bu-empty">불러오는 중…</div></div>';
+    if (o.error) return '<div class="bu-sec"><div class="bu-title">타공법 이용 현황</div><div class="bu-empty">낙찰 자료를 불러오지 못했습니다 (' + esc(o.error) + ')</div></div>';
+    if (!u || u.total === 0) {
+      return '<div class="bu-sec"><div class="bu-title">타공법 이용 현황</div><div class="bu-empty">낙찰 기록에서 이 업체를 찾지 못했습니다. 업체명 표기를 확인하세요.</div></div>';
+    }
+    var money = function (n) { return n ? (n / 100000000).toFixed(2).replace(/\.?0+$/, '') + '억' : '0원'; };
+    var rowsHtml = function (list) {
+      return list.slice(0, 20).map(function (r) {
+        return '<tr><td>' + esc(r.noticeDate) + '</td><td>' + esc(r.site) + '</td><td>' + esc(r.work) +
+          '</td><td class="bu-num">' + esc(money(r.amount)) + '</td><td>' + esc(r.method) + '</td></tr>';
+      }).join('');
+    };
+    var table = function (list) {
+      return '<table class="bu-table"><thead><tr><th>공고일</th><th>현장명</th><th>공종</th><th>낙찰금액</th><th>공고상 공법</th></tr></thead><tbody>' +
+        rowsHtml(list) + '</tbody></table>' + (list.length > 20 ? '<div class="bu-note">최근 20건만 표시</div>' : '');
+    };
+    var summary = '<div class="bu-summary">' +
+      '<span class="bu-chip is-other">타공법 ' + u.other.length + '건</span>' +
+      '<span class="bu-chip is-mixed">복수 ' + u.mixed.length + '건</span>' +
+      '<span class="bu-chip is-pour">POUR ' + u.pour.length + '건</span>' +
+      '<span class="bu-chip is-unknown">미확인 ' + u.unknown.length + '건</span>' +
+      '</div>';
+    var body = u.other.length ? table(u.other) : '<div class="bu-empty">확인된 타공법 낙찰 기록이 없습니다.</div>';
+    var note = '<div class="bu-note">공법이 "미확인"인 ' + u.unknown.length + '건은 공고문이 연결되지 않아 판단할 수 없습니다. 없음이 아니라 확인되지 않음입니다.</div>';
+    return '<div class="bu-sec"><div class="bu-title">타공법 이용 현황 <span class="bu-sub">(시트 기준, 최근순)</span></div>' +
+      summary + body + note + '</div>';
+  }
+
+  var api = { COL: COL, parseCsv: parseCsv, toObjects: toObjects, normalizeName: normalizeName,
+    classifyMethod: classifyMethod, usageForPartner: usageForPartner, buildSectionHtml: buildSectionHtml };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.BidUsage = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
