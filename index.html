@@ -29836,6 +29836,19 @@ window.SHIN2_CRM_APP_INIT = function(){
   // 표로 보여준다. 새 저장소를 만들지 않는다 — 이 함수는 순수 계산(읽기)만 한다. 라벨이
   // "X"이거나 비어있으면(원본에 값이 없다는 뜻) 해당 항목을 만들지 않는다(§2/§20 없는 정보를
   // 만들어내지 않음). "미팅"과 "MOU"는 type 값을 다르게 유지해 구분한다(§21). ----
+  // 질문서 회신일 — 수동 회신 날짜(nm.qReplyLabel)가 있으면 그것을 쓰고, 없으면 구글폼 응답이
+  // 들어온 날(submittedAt)을 회신일로 본다. 구글폼 응답이 와도 "질문서 회신"이 완료로 바뀌도록 하는 단일 기준.
+  function questionnaireReplyLabelFor(co, nm){
+    if(nm && nm.qReplyLabel) return nm.qReplyLabel;
+    const auto = (co && co.id && window.SHIN2_GOOGLE_FORM_RESPONSES) ? window.SHIN2_GOOGLE_FORM_RESPONSES[co.id] : null;
+    const resp = auto || (co && co.googleFormResponse) || null;
+    const t = resp && resp.submittedAt;
+    if(!t) return null;
+    const d = new Date(t);
+    if(isNaN(d.getTime())) return null;
+    const p2 = n=> String(n).padStart(2,'0');
+    return d.getFullYear() + '.' + p2(d.getMonth()+1) + '.' + p2(d.getDate());
+  }
   function parsePartnerDateLabel(label){
     if(!label || label === 'X') return null;
     const m = String(label).match(/(\d{2,4})[.\-](\d{1,2})[.\-](\d{1,2})/);
@@ -30438,7 +30451,7 @@ window.SHIN2_CRM_APP_INIT = function(){
       return { state: p.ts <= now ? 'done' : 'scheduled', dateDisplay: p.display, ts: p.ts };
     }
     const q = (()=>{
-      const reply = parsePartnerDateLabel(nm.qReplyLabel);
+      const reply = parsePartnerDateLabel(questionnaireReplyLabelFor(co, nm));
       if(reply) return { state:'done', dateDisplay: reply.display, ts: reply.ts };
       const sent = parsePartnerDateLabel(nm.qSentLabel);
       if(sent) return { state:'waiting', dateDisplay: sent.display, ts: sent.ts }; // 발송만 되고 회신 대기
@@ -31330,7 +31343,7 @@ window.SHIN2_CRM_APP_INIT = function(){
     const corrections=(co.partnerDashboard || {}).stageCorrections || {};
     const reply=corrections.qReply;
     // qSend may mark the generic question stage done: it is not a reply confirmation.
-    const replied=reply ? reply.status==='done' : !!(parsePartnerDateLabel(nm.qReplyLabel) || nm.qReplyDone || nm.qReplySkipped);
+    const replied=reply ? reply.status==='done' : !!(parsePartnerDateLabel(questionnaireReplyLabelFor(co, nm)) || nm.qReplyDone || nm.qReplySkipped);
     if(replied) return null;
     const stages=Object.fromEntries(progress.stages.map(stage=>[stage.key,stage]));
     if(stages.mou.state==='done') return null;
@@ -35330,7 +35343,7 @@ window.SHIN2_CRM_APP_INIT = function(){
     const byKey = {}; progress.stages.forEach(s=> byKey[s.key] = s);
     // §질문서 발송 상태 연결 — 동기화 발송일이 없으면 CRM 발송 성공 기록(엔진과 같은 기준).
     const qSentP = parsePartnerDateLabel(nm.qSentLabel) || parsePartnerDateLabel(questionnaireMailSentLabel(co));
-    const qReplyP = parsePartnerDateLabel(nm.qReplyLabel);
+    const qReplyP = parsePartnerDateLabel(questionnaireReplyLabelFor(co, nm));
     const postMailInfo = mailAlreadySentInfo(co, 'postSecondMeeting');
     const isMouDone = isConfirmedPartner(co, progress);
     const mouDateLabel = resolvePartnerAgreementDate(co);
