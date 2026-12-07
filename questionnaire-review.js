@@ -117,15 +117,26 @@
         '<div class="qtab-sec-empty">질문서 미응답</div></div>';
     }
     var j = judge(resp);
+    // 판단 글자에 따라 색을 나눈다(부적격·불가 = 빨강, 확인 필요·보류 = 주황, 충족·보유 = 초록).
+    function tone(v) {
+      v = String(v || '');
+      if (/불가|미달|부적격|없음|미보유/.test(v)) return 'is-bad';
+      if (/필요|보류|부족|확인/.test(v)) return 'is-warn';
+      return 'is-ok';
+    }
     var rows = j.rows.map(function (x) {
-      return '<tr><td>' + e(x.label) + '</td><td>' + e(x.answer) + '</td><td>' + e(x.verdict) +
-        (x.fixed ? '' : ' <span class="qtab-sec-empty">(잠정)</span>') + '</td></tr>';
+      return '<tr><th scope="row">' + e(x.label) + '</th>' +
+        '<td class="qrv-answer">' + e(x.answer) + '</td>' +
+        '<td><span class="qrv-badge ' + tone(x.verdict) + '">' + e(x.verdict) + '</span>' +
+        (x.fixed ? '' : '<span class="qrv-prov">잠정</span>') + '</td></tr>';
     }).join('');
-    return '<div class="qtab-sec"><div class="qtab-sec-label">구글폼 질문서 분석</div>' +
-      '<table class="qtab-review-table"><thead><tr><th>평가 항목</th><th>업체 답변</th><th>판단</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-      '<div class="qtab-review-total"><b>종합 판단:</b> ' + e(j.label) + '</div>' +
-      '<div class="qtab-review-reason">' + j.reasons.map(function (x) { return e(x); }).join(' · ') + '</div>' +
-      '<div class="qtab-review-note">' + e(j.provisionalNotice) + '</div></div>';
+    var reasons = j.reasons.map(function (x) { return '<li>' + e(x) + '</li>'; }).join('');
+    return '<div class="qtab-sec qrv">' +
+      '<div class="qtab-sec-label">구글폼 질문서 분석</div>' +
+      '<table class="qrv-table"><thead><tr><th>평가 항목</th><th>업체 답변</th><th>판단</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="qrv-total ' + tone(j.label) + '"><span class="qrv-total-key">종합 판단:</span><span class="qrv-total-val">' + e(j.label) + '</span></div>' +
+      (reasons ? '<ul class="qrv-reasons">' + reasons + '</ul>' : '') +
+      '<div class="qrv-note">' + e(j.provisionalNotice) + '</div></div>';
   }
 
 
