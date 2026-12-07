@@ -7473,6 +7473,16 @@ html.modal-scroll-lock, body.modal-scroll-lock{
 /* 질문지가 없으면 #cdashQuestionnaireCard가 빈 div로 남는다 — 선이 두 줄 겹치지 않게 */
 .qtab-card > div:empty{ display:none; }
 .qtab-sec{ padding:12px 14px; }
+/* 구글폼 답변 — 오른쪽 미리보기 패널(상세 화면을 가리지 않도록 옆에 붙는다) */
+.gf-drawer-overlay{ position:fixed; inset:0; z-index:10030; background:transparent; pointer-events:none; }
+.gf-drawer{
+  position:absolute; top:0; right:0; height:100%; width:min(440px,94vw); overflow:auto; pointer-events:auto;
+  background:#fff; box-shadow:-10px 0 28px rgba(13,29,58,.16); border-left:1px solid #E1E8F1;
+  display:flex; flex-direction:column;
+}
+.gf-drawer .pi-head{ position:sticky; top:0; z-index:1; background:#fff; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:14px 16px; border-bottom:1px solid #EEF2F7; }
+.gf-drawer .pi-title{ font-size:14px; font-weight:800; color:#1F2D42; }
+.gf-drawer .pi-body{ padding:12px 16px 20px; }
 /* 구글폼 질문서 분석 표(questionnaire-review.js buildPanelHtml) */
 .qrv{ padding:14px 16px; }
 .qrv .qtab-sec-label{ font-size:12.5px; margin-bottom:10px; }
@@ -37326,8 +37336,8 @@ window.SHIN2_CRM_APP_INIT = function(){
     let root = document.getElementById('gfAnswersRoot');
     if(!root){ root = document.createElement('div'); root.id = 'gfAnswersRoot'; document.body.appendChild(root); }
     root.innerHTML = `
-      <div class="pi-overlay" id="gfAnswersOverlay" style="z-index:10030;">
-        <div class="pi-panel" role="dialog" aria-modal="true" aria-label="구글폼 답변">
+      <div class="gf-drawer-overlay" id="gfAnswersOverlay">
+        <div class="gf-drawer" role="dialog" aria-modal="true" aria-label="구글폼 답변">
           <div class="pi-head">
             <div class="pi-title">구글폼 답변 — ${esc(co.name)}</div>
             <button type="button" class="chart-close-btn" id="gfAnswersClose" aria-label="닫기">&times;</button>
