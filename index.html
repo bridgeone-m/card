@@ -11605,6 +11605,20 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
   html body #chartOverlay.chart-overlay > .chart-panel{ width:min(640px, 56vw) !important; min-width:0 !important; max-width:640px !important; height:100vh !important; max-height:100vh !important; margin:0 !important; border-radius:0 !important; border:0 !important; }
   html body #chartOverlay #chartTabBar .cdash2-tabbar{ display:grid !important; grid-template-columns:repeat(5, minmax(0,1fr)) !important; overflow:visible !important; }
   html body #chartOverlay #chartBody{ overflow-y:auto !important; }
+  /* 크기 정리: 헤더·탭·본문 글자 크기를 한 단계씩 맞춘다 */
+  html body #chartOverlay #chartCoNameTitle{ font-size:18px !important; line-height:1.3 !important; }
+  html body #chartOverlay #chartHeader .cdet-head-contact{ font-size:12px !important; }
+  html body #chartOverlay #chartHeader .cdet-head-contact b{ font-size:13.5px !important; }
+  html body #chartOverlay #chartTabBar .cdash2-tab{ font-size:13.5px !important; }
+  html body #chartOverlay .agr-section-title{ font-size:15px !important; font-weight:800 !important; color:#0F2B57 !important; }
+  html body #chartOverlay .agr-stage-row-label{ font-size:14px !important; font-weight:800 !important; color:#13243E !important; }
+  html body #chartOverlay .agr-stage-row-status{ font-size:12.5px !important; color:#5B6B82 !important; }
+  html body #chartOverlay .agr-stage-row{ padding:12px 0 !important; border-top:1px solid #E6ECF3 !important; }
+  html body #chartOverlay .agr-stage-row.is-done .agr-stage-row-label{ color:#2F7D5B !important; }
+  html body #chartOverlay .agr-stage-ledger{ display:flex !important; flex-wrap:wrap; gap:4px 12px; margin-top:6px; }
+  html body #chartOverlay .agr-led-item{ display:inline-flex; align-items:baseline; gap:5px; font-size:12.5px; }
+  html body #chartOverlay .agr-led-k{ color:#5B6B82; font-weight:600; }
+  html body #chartOverlay .agr-led-v{ color:#0F2B57; font-weight:800; font-variant-numeric:tabular-nums; }
 }
 </style>
 </head>
@@ -35825,6 +35839,36 @@ window.SHIN2_CRM_APP_INIT = function(){
   // §협약 진행관리 compact 패널 라운드(신규) — 단계 한 줄에 붙는 상태 문구.
   // 판정은 전혀 새로 하지 않는다: buildAgreementDisplayGroups가 이미 만들어 둔 subRows의
   // done/dateText/timeText를 읽어 문자열로 잇기만 한다(표시 전용).
+  // 날짜 종류를 이름표와 함께 한 줄에 펼친다 — 메일 발송일(CRM 발송 기록), 미팅 예정·완료일,
+  // 회신일을 서로 다른 항목으로 보여줘서 "보낸 날짜"와 "미팅한 날짜"가 섞이지 않게 한다.
+  // 값은 전부 기존 저장값을 읽기만 한다(새 판정·새 저장 없음).
+  function agrLatestMailSentLabel(co, types){
+    const ts = [];
+    (types || []).forEach(t=> mailLogForType(co, t).forEach(l=>{
+      if(!l || l.status !== 'sent' || !l.sentAt) return;
+      const v = new Date(l.sentAt).getTime();
+      if(Number.isFinite(v)) ts.push(v);
+    }));
+    return ts.length ? fmtMailSentDate(Math.max(...ts)) : '';
+  }
+  function agrStageLedgerHtml(g, co){
+    const MAIL_TYPES = { questionnaire:['questionnaire'], meeting1:['firstMeeting'], meeting2:['secondMeetingRequest','postSecondMeeting'], mouDone:['documentRequest'] };
+    const sub = g.subRows || [];
+    const dt = r=> (r && r.dateText && r.dateText !== '—') ? r.dateText : '';
+    const items = [];
+    const sent = agrLatestMailSentLabel(co, MAIL_TYPES[g.key]);
+    if(g.key === 'questionnaire'){
+      if(sent) items.push(['메일 발송', sent]);
+      else if(dt(sub[0] && sub[0].row)) items.push(['발송일(직접 입력)', dt(sub[0].row)]);
+      if(dt(sub[sub.length-1] && sub[sub.length-1].row)) items.push(['회신일', dt(sub[sub.length-1].row)]);
+    } else {
+      if(sent) items.push(['메일 발송', sent]);
+      sub.forEach(sr=>{ const d = dt(sr.row); if(d) items.push([sr.label.replace(/^질문서 /,''), d]); });
+    }
+    if(!items.length) return '';
+    return `<div class="agr-stage-ledger">${items.map(([k,v])=>
+      `<span class="agr-led-item"><span class="agr-led-k">${esc(k)}</span><span class="agr-led-v">${esc(v)}</span></span>`).join('')}</div>`;
+  }
   function agrCompactStatusText(g, co){
     const sub = g.subRows || [];
     const first = sub[0] && sub[0].row;
@@ -38191,6 +38235,7 @@ window.SHIN2_CRM_APP_INIT = function(){
             <div class="agr-stage-row-main">
               <div class="agr-stage-row-label">${esc(g.label)}</div>
               <div class="agr-stage-row-status">${esc(agrCompactStatusText(g, co))}</div>
+              ${agrStageLedgerHtml(g, co)}
             </div>
             <div class="agr-stage-row-actions">
               ${g.key === 'meeting1' ? agrMeetingRowHtml(g, 1)
