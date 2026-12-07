@@ -105,6 +105,19 @@ test('분석_협력사종합: 금액도 함께 읽는다', () => {
   assert.strictEqual(m.otherAmt, 702500000);
 });
 
+test('타공법 현장 목록: 최근순, 합계, 이스케이프, 빈 목록 안내', () => {
+  const items = [
+    { '협력사명': 'X', '공고일': '2026-01-01', '현장명': '<b>옛</b>', '공종': '재도장', '낙찰금액': '100000000', '공고상 공법구분': '타공법 단독', '명단구분': 'MOU명부' },
+    { '협력사명': 'X', '공고일': '2026-02-01', '현장명': '새현장', '공종': '방수', '낙찰금액': '200000000', '공고상 공법구분': '복수: POUR+타', '명단구분': 'MOU명부' }
+  ];
+  const html = B.buildOtherSitesHtml(B.usageForPartner(items, 'X'));
+  assert.ok(!html.includes('<b>옛</b>'));
+  assert.ok(html.indexOf('새현장') < html.indexOf('&lt;b&gt;옛'));
+  assert.ok(html.includes('타공법 2건'));
+  assert.ok(html.includes('3억'));
+  assert.ok(B.buildOtherSitesHtml(B.usageForPartner([], 'X')).includes('확인된 타공법'));
+});
+
 test('업체별 비교 표: 업체명 이스케이프, 비교 라벨 표시, 빈 목록 안내', () => {
   const html = B.buildCompareTableHtml([{ name: '<i>X</i>', pour: 2, pourAmt: 200000000, other: 5, otherAmt: 500000000, key: 'more', label: '많음' }]);
   assert.ok(!html.includes('<i>X</i>'));

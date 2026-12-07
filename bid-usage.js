@@ -200,10 +200,26 @@
       body + '</tbody></table>';
   }
 
+  /* 타공법 낙찰 현장 목록 (토탈창 팝업용). u: usageForPartner 결과. 최근순, 전부 표시. */
+  function buildOtherSitesHtml(u) {
+    var money = function (n) { return n ? (n / 100000000).toFixed(2).replace(/\.?0+$/, '') + '억' : '0원'; };
+    if (!u || !u.other || !u.other.length) {
+      return '<div class="bu-empty">확인된 타공법 낙찰 기록이 없습니다.</div>';
+    }
+    var rows = u.other.map(function (r) {
+      return '<tr><td>' + esc(r.noticeDate) + '</td><td>' + esc(r.site) + '</td><td>' + esc(r.work) +
+        '</td><td class="bu-num">' + esc(money(r.amount)) + '</td><td>' + esc(r.list) + '</td><td>' + esc(r.method) + '</td></tr>';
+    }).join('');
+    return '<div class="bu-summary"><span class="bu-chip is-other">타공법 ' + u.other.length + '건</span>' +
+      '<span class="bu-chip is-unknown">낙찰 합계 ' + esc(money(u.otherAmount)) + '</span></div>' +
+      '<table class="bu-table"><thead><tr><th>공고일</th><th>현장명</th><th>공종</th><th>낙찰금액</th><th>명단</th><th>공고상 공법</th></tr></thead><tbody>' +
+      rows + '</tbody></table>';
+  }
+
   var api = { COL: COL, RATIO_MORE: RATIO_MORE, RATIO_LESS: RATIO_LESS, parseCsv: parseCsv, toObjects: toObjects,
     normalizeName: normalizeName, classifyMethod: classifyMethod, usageForPartner: usageForPartner,
     parseSummary: parseSummary, compareLabel: compareLabel, buildSectionHtml: buildSectionHtml,
-    buildCompareTableHtml: buildCompareTableHtml };
+    buildCompareTableHtml: buildCompareTableHtml, buildOtherSitesHtml: buildOtherSitesHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.BidUsage = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -11634,6 +11634,23 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
   html body .om-chip.is-avg{ background:#EEF3FB; color:#1B4480; }
   html body .om-ratio{ font-size:11px; color:#5B6B82; font-variant-numeric:tabular-nums; }
   html body .om-empty{ font-size:12px; color:#8A97AA; }
+  html body .om-other-btn{ all:unset; cursor:pointer; font-size:11px; color:#5B6B82; font-variant-numeric:tabular-nums; text-decoration:underline; text-underline-offset:2px; }
+  html body .om-other-btn:hover{ color:#0F2B57; }
+  html body .om-other-btn:focus-visible{ outline:2px solid #1B4480; outline-offset:2px; border-radius:3px; }
+  html body .om-sites-bg{ position:fixed; inset:0; z-index:10050; background:rgba(13,29,58,.45); display:flex; align-items:center; justify-content:center; padding:16px; }
+  html body .om-sites-box{ width:min(760px,100%); max-height:82vh; display:flex; flex-direction:column; background:#fff; border-radius:14px; box-shadow:0 18px 48px rgba(13,29,58,.3); overflow:hidden; }
+  html body .om-sites-hd{ flex:none; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px; border-bottom:1px solid #E1E8F2; color:#0F2B57; }
+  html body .om-sites-hd b{ font-size:15px; font-weight:800; }
+  html body .om-sites-x{ flex:none; width:32px; height:32px; border:1px solid #DCE3EE; background:#fff; border-radius:8px; font-size:18px; cursor:pointer; color:#0F2B57; }
+  html body .om-sites-body{ padding:14px 18px 18px; overflow:auto; color:#1B2A41; font-size:12.5px; }
+  html body .om-sites-body .bu-summary{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  html body .om-sites-body .bu-chip{ font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; background:#F1F5F9; color:#4A5D7A; display:inline-block; }
+  html body .om-sites-body .bu-chip.is-other{ background:#FFF4E0; color:#8A5300; }
+  html body .om-sites-body .bu-table{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  html body .om-sites-body .bu-table th, html body .om-sites-body .bu-table td{ padding:6px; border-top:1px solid #E6ECF3; text-align:left; vertical-align:top; }
+  html body .om-sites-body .bu-table th{ color:#5B6B82; font-weight:700; background:#F8FAFC; }
+  html body .om-sites-body .bu-num{ white-space:nowrap; font-variant-numeric:tabular-nums; }
+  html body .om-sites-body .bu-empty{ font-size:12.5px; color:#8A97AA; padding:6px 0; }
   /* 타공법 이용 현황 블록 */
   html body #chartOverlay .bu-sec{ margin-top:12px; padding:12px; border:1px solid #DCE5F0; border-radius:12px; background:#FFFFFF; }
   html body #chartOverlay .bu-title{ font-size:14px; font-weight:800; color:#0F2B57; margin-bottom:8px; }
@@ -36012,8 +36029,47 @@ window.SHIN2_CRM_APP_INIT = function(){
     const pourPct = Math.round(m.pour / tot * 100);
     const c = window.BidUsage.compareLabel(m.pour, m.other);
     return '<span class="om-cell"><span class="om-chip is-' + c.key + '">' + c.label + '</span>' +
-      '<span class="om-ratio">POUR ' + pourPct + '% · 타공 ' + (100 - pourPct) + '%</span></span>';
+      '<span class="om-ratio">POUR ' + pourPct + '% · <button type="button" class="om-other-btn" data-om-other-co="' + encodeURIComponent(String(co.id)) + '">타공 ' + (100 - pourPct) + '%</button></span></span>';
   }
+  // 토탈창 "타공 N%" 누르면: 이 업체가 타공법으로 낙찰받은 현장 목록을 팝업으로 보여준다 (시트 기준, 읽기 전용).
+  function omSitesEsc(e){ if(e.key === 'Escape') closeOtherSitesPop(); }
+  function closeOtherSitesPop(){
+    const bg = document.getElementById('omSitesBg');
+    if(bg) bg.remove();
+    document.removeEventListener('keydown', omSitesEsc, true);
+  }
+  async function openOtherSitesPop(coId){
+    if(!window.BidUsage) return;
+    const co = D.loadActiveCompanies().find(c=> String(c.id) === String(coId));
+    if(!co) return;
+    closeOtherSitesPop();
+    const bg = document.createElement('div');
+    bg.id = 'omSitesBg';
+    bg.className = 'om-sites-bg';
+    bg.innerHTML = '<div class="om-sites-box" role="dialog" aria-modal="true" aria-label="타공법 낙찰 현장">' +
+      '<div class="om-sites-hd"><b></b><button type="button" class="om-sites-x" aria-label="닫기">×</button></div>' +
+      '<div class="om-sites-body"><div class="bu-empty">불러오는 중…</div></div></div>';
+    bg.querySelector('.om-sites-hd b').textContent = co.name + ' · 타공법 낙찰 현장';
+    document.body.appendChild(bg);
+    bg.addEventListener('click', e=>{ if(e.target === bg) closeOtherSitesPop(); });
+    bg.querySelector('.om-sites-x').addEventListener('click', closeOtherSitesPop);
+    document.addEventListener('keydown', omSitesEsc, true);
+    try{
+      const items = await getBidItemsCached();
+      if(document.getElementById('omSitesBg') !== bg) return;
+      bg.querySelector('.om-sites-body').innerHTML = window.BidUsage.buildOtherSitesHtml(window.BidUsage.usageForPartner(items, co.name));
+    }catch(err){
+      if(document.getElementById('omSitesBg') !== bg) return;
+      bg.querySelector('.om-sites-body').innerHTML = '<div class="bu-empty">낙찰 자료를 불러오지 못했습니다. 잠시 뒤 다시 눌러 주세요.</div>';
+    }
+  }
+  // 캡처 단계에서 잡아 행 클릭(업체 상세 열기)으로 넘어가지 않게 한다.
+  document.addEventListener('click', e=>{
+    const btn = e.target && e.target.closest ? e.target.closest('[data-om-other-co]') : null;
+    if(!btn) return;
+    e.preventDefault(); e.stopPropagation();
+    openOtherSitesPop(decodeURIComponent(btn.getAttribute('data-om-other-co') || ''));
+  }, true);
   // 목록 KPI "타공법 이용"용 색인: 타공법 낙찰 기록이 있는 업체 키 집합 + CRM 업체 중 해당 수.
   async function loadOtherMethodIndex(){
     if(!window.BidUsage || otherMethodState === 'loading') return;
