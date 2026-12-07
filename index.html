@@ -13703,6 +13703,22 @@ window.SHIN2_ADMIN_VAULT = {"v":1,"it":310000,"s":"LR69gP2hfdC4DCenIz+Grw==","iv
           publishCleanup(snap.exists() ? snap.data() : {value:[],localRev:0});
         }, err=> console.warn('[CRM/Firebase] 홈페이지 정리 알림 구독 실패', err));
       }
+      /* 구글폼 질문서 응답 실시간 구독 (users/{uid}/shin2/googleFormResponses). 업체 객체와 분리된 문서를 읽는다.
+         수신 API 가 새 응답을 저장하면 열려 있는 질문서 패널이 자동으로 다시 그려진다. 읽기 전용. */
+      let gfResponsesUnsubscribe = null;
+      function startGoogleFormResponsesSync(){
+        if(gfResponsesUnsubscribe){ try{ gfResponsesUnsubscribe(); }catch(e){} gfResponsesUnsubscribe = null; }
+        window.SHIN2_GOOGLE_FORM_RESPONSES = {};
+        if(!currentUid) return;
+        gfResponsesUnsubscribe = onSnapshot(doc(db, 'users', currentUid, 'shin2', 'googleFormResponses'), snap=>{
+          const data = snap.exists() ? (snap.data().value || {}) : {};
+          window.SHIN2_GOOGLE_FORM_RESPONSES = data.byCompany || {};
+          window.dispatchEvent(new CustomEvent('shin2-google-form-responses'));
+        }, err=> console.warn('[CRM/Firebase] 구글폼 응답 구독 실패', err));
+      }
+      window.addEventListener('shin2-google-form-responses', ()=>{
+        if(window.SHIN2_GF_LAST_CO && typeof renderGoogleFormReview === 'function') renderGoogleFormReview(window.SHIN2_GF_LAST_CO);
+      });
       const cleanupBusy = new Set();
       window.SHIN2_WEBSITE_CLEANUP_SAVE = async command=>{
         if(!currentUid) throw new Error('로그인이 필요합니다.');
@@ -14192,6 +14208,7 @@ window.SHIN2_ADMIN_VAULT = {"v":1,"it":310000,"s":"LR69gP2hfdC4DCenIz+Grw==","iv
         currentUid = user ? user.uid : null;
         if(!user) window.SHIN2_CONTRACT_AUTH.signOutSender().catch(()=>{});
         startWebsiteCleanupSync();
+        startGoogleFormResponsesSync();
         window.dispatchEvent(new CustomEvent('shin2-crm-firebase-ready'));
         // §클라우드 파일 저장 문제 해결 라운드: customerDocuments는 v2의 tasks/memos/todos
         // 같은 "개인 데이터"가 아니라 처음부터 회사 공용 서류함이다(§4 "사용자별 파일이
@@ -44095,6 +44112,7 @@ window.SHIN2_CRM_APP_INIT = function(){
   function importQuestionnaireResponses(text){
     const QR = window.QuestionnaireReview;
     const parsed = QR.parseImportText(text);
+    // 수동 가져오기는 예외 상황용 백업 경로입니다. 자동 연동 응답(googleFormResponses)이 우선 표시됩니다.
     if(!parsed.ok) return parsed;
     const plan = QR.planImport(parsed.items, loadCompanies());
     const lp = QR.latestPerCompany(plan);
@@ -44106,7 +44124,11 @@ window.SHIN2_CRM_APP_INIT = function(){
   function renderGoogleFormReview(co){
     const wrap = document.getElementById('cdashGoogleFormReview');
     if(!wrap || !window.QuestionnaireReview) return;
-    wrap.innerHTML = window.QuestionnaireReview.buildPanelHtml((co && co.googleFormResponse) || null, esc)
+    window.SHIN2_GF_LAST_CO = co || null;
+    // 우선순위: 자동 연동 응답(googleFormResponses, 업체 id 기준) → 예전 수동 가져오기 값(co.googleFormResponse). 두 저장소는 서로 덮어쓰지 않는다.
+    const auto = (co && co.id && window.SHIN2_GOOGLE_FORM_RESPONSES) ? window.SHIN2_GOOGLE_FORM_RESPONSES[co.id] : null;
+    const resp = auto || (co && co.googleFormResponse) || null;
+    wrap.innerHTML = window.QuestionnaireReview.buildPanelHtml(resp, esc)
       + '<div class="qtab-sec"><label class="co-text-action">구글폼 응답 가져오기 (JSON 파일 선택)'
       + '<input type="file" accept="application/json,.json" id="gfReviewImportFile" style="display:none"></label></div>';
     const inp = wrap.querySelector('#gfReviewImportFile');
