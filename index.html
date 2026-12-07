@@ -14963,8 +14963,8 @@ window.SHIN2_RECEIVABLES_2024_SNAPSHOT = []; // 2024년 미수금 원본 파일 
     questionnaire: {
       enabled: true,
       subjectTemplate: '[POUR] {업체명} 협력 검토 질문서 전달드립니다',
-      bodyTemplate: '안녕하세요, {업체명} {담당자}님.\n\nPOUR 협력 검토를 위한 질문서를 전달드립니다.\n\n첨부된 질문서를 확인하신 후 작성하여 회신 부탁드립니다.\n작성 중 문의사항이 있으시면 편하게 연락해 주세요.\n\n감사합니다.\n{보내는사람}',
-      attachmentDocType: 'questionnaire', videoUrl: '', updatedAt: null
+      bodyTemplate: '안녕하세요, {업체명} {담당자}님.\n\nPOUR 협력 검토를 위한 질문서를 전달드립니다.\n\n아래 구글폼 링크에서 질문서를 작성하여 회신 부탁드립니다.\n작성 중 문의사항이 있으시면 편하게 연락해 주세요.\n\n감사합니다.\n{보내는사람}',
+      attachmentDocType: null, videoUrl: '', updatedAt: null
     },
     // firstMeeting 기본값은 아래 loadMailSettings에서 기존 flat subjectTemplate/bodyTemplate가
     // 있으면 그 값으로 대체된다(§8 호환) — 여기 기본값은 flat 값도 전혀 없는 최초 설치
@@ -27245,6 +27245,7 @@ window.SHIN2_CRM_APP_INIT = function(){
             <div class="cdet-panel" data-cdet-panel="questionnaire">
               <div class="cdet-stack">
                 <div class="qtab-card">
+                  <div id="cdashGoogleFormReview"></div>
                   <div id="cdashQuestionnaireWork"></div>
                   <div id="cdashQuestionnaireCard"></div>
                   <div class="qtab-sec" id="cdashMaterialsBlock"></div>
@@ -27278,6 +27279,7 @@ window.SHIN2_CRM_APP_INIT = function(){
     renderPourResultsCard(co);
     renderMemoPreviewCard(co);
     renderRequestedMaterialsSection(co);
+    renderGoogleFormReview(co);
     // §통합 팝업 정리 라운드(신규) — 고객 인사이트: 질문지 상담 탭에서 쓰고 기본정보 탭에서 읽는다.
     renderInsightNoteEditor(co);
     renderInsightNoteSummary(co);
@@ -34459,13 +34461,16 @@ window.SHIN2_CRM_APP_INIT = function(){
     // 방어적으로만 빈 객체를 둔다(잘못된 mailType으로 불렸을 때 렌더 자체가 죽지 않도록).
     const tpl = (s.mailTemplates && s.mailTemplates[mailType]) || { subjectTemplate:'', bodyTemplate:'', enabled:true };
     const { alreadySent, last: lastSent } = mailAlreadySentInfo(co, mailType);
-    const attachDoc = resolveMailAttachmentDoc(co, tpl);
-    const docTypeLabel = tpl.attachmentDocType ? (DOC_TYPES.find(d=> d[0]===tpl.attachmentDocType) || [,tpl.attachmentDocType])[1] : null;
+    // 질문서 메일은 PDF 대신 구글폼 링크를 본문에 넣는다(2026-12 변경). 업체 서류함·공통 발송자료 첨부는 쓰지 않는다.
+    const isQuestionnaireMail = mailType === 'questionnaire';
+    const QUESTIONNAIRE_FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSe4cZFQqC2rGLzbVmseBtLUDgAmqCe6R7M0gRYViqFwpobRlg/viewform';
+    const attachDoc = isQuestionnaireMail ? null : resolveMailAttachmentDoc(co, tpl);
+    const docTypeLabel = (tpl.attachmentDocType && !isQuestionnaireMail) ? (DOC_TYPES.find(d=> d[0]===tpl.attachmentDocType) || [,tpl.attachmentDocType])[1] : null;
     // §첨부파일(공통 발송자료) 라운드(신규) — 업체별 서류함(attachDoc, 위)과 완전히
     // 분리된 "공통 발송자료"(메일 설정 탭에서 템플릿별로 등록). 실제 이메일 첨부가
     // 아니라 다운로드/시청 링크로만 보낸다(§확정: sendForm 재구조화 없이 진행).
     const mailAsset = D.getMailAsset(mailType);
-    const commonDoc = mailAsset && mailAsset.attachmentDoc;
+    const commonDoc = isQuestionnaireMail ? null : (mailAsset && mailAsset.attachmentDoc);
     const commonVideo = mailAsset && mailAsset.video;
     // §"모든 메일에 이 이미지를 꼭 첨부" 라운드(신규) — 템플릿 종류와 무관하게 항상
     // 포함된다(사용자 확정: 예외 없음). 여기서는 표시만 하고, 실제 삽입은 doSend에서
@@ -34480,7 +34485,8 @@ window.SHIN2_CRM_APP_INIT = function(){
     // 템플릿은 본문이 "첨부된 질문서를 확인해주세요" 문구를 전제하므로, 공통 자료도
     // 업체별 서류함 자료도 전혀 없으면 발송 자체를 막는다(다른 3종은 첨부가 필수라고
     // 명시되지 않아 막지 않음 — 새 규칙을 지어내지 않고 요청 문구 그대로만 반영).
-    const questionnaireBlocked = mailType === 'questionnaire' && !commonDoc && !attachDoc;
+    // 2026-12 변경: 질문서 메일은 PDF 필수 첨부 조건을 해제(구글폼 링크로 대체). 다른 메일은 기존과 같음.
+    const questionnaireBlocked = false;
     // §요청 [5]: 서류 요청 메일은 미등록/재요청 서류 목록을 자동으로 본문에 채운다
     // (opts.requestedDocLabels — 협약 진행관리 팝업 쪽에서 사용자가 고른 서류명 배열을
     // 그대로 넘겨준다, 여기서 새로 판정하지 않음).
@@ -34553,7 +34559,8 @@ window.SHIN2_CRM_APP_INIT = function(){
               ` : (!commonDoc ? `<div class="mail-compose-attach-row is-missing">${esc(docTypeLabel)}(업체 서류함) — 자료 설정 필요(서류함에 아직 업로드된 파일이 없습니다)</div>` : '')) : ''}
               ${commonVideo ? `<div class="mail-compose-attach-row">공통 동영상 · ${esc(commonVideo.fileName)} — 이메일 첨부가 아닌 시청 링크로 본문에 자동 포함되어 발송됩니다.</div>` : (tpl.videoUrl ? `<div class="mail-compose-attach-row">동영상 링크 포함됨 — 본문 끝에 자동 삽입</div>` : '')}
               ${globalImg ? `<div class="mail-compose-attach-row">전체 공통 이미지 · ${esc(globalImg.fileName)} — 모든 메일에 자동 포함되는 이미지입니다(본문 끝에 삽입, 이 메일에서 뺄 수 없음).</div>` : ''}
-              ${!commonDoc && !docTypeLabel && !commonVideo && !tpl.videoUrl && !globalImg ? `<div class="mail-compose-attach-row is-missing">이 템플릿에는 설정된 첨부자료가 없습니다</div>` : ''}
+              ${isQuestionnaireMail ? `<div class="mail-compose-attach-row">구글폼 질문서 작성 링크 — PDF 첨부 없이 본문에 자동 포함되어 발송됩니다.</div>` : ''}
+              ${!commonDoc && !docTypeLabel && !commonVideo && !tpl.videoUrl && !globalImg && !isQuestionnaireMail ? `<div class="mail-compose-attach-row is-missing">이 템플릿에는 설정된 첨부자료가 없습니다</div>` : ''}
               ${questionnaireBlocked ? `<div class="mail-compose-warn">필수 질문서 파일이 없습니다 — 메일 설정 탭에서 공통 발송자료를 먼저 등록하거나, 업체 서류함에 질문서를 올려주세요. 등록 전까지는 발송할 수 없습니다.</div>` : ''}
             </div>
             <div class="co-form-field">
@@ -34699,6 +34706,7 @@ window.SHIN2_CRM_APP_INIT = function(){
       const items = [];
       const urlAt = (i)=> mailNoticeSafeUrl(links && links[i] && links[i].url);
       let i = 0;
+      if(isQuestionnaireMail){ items.push({ name: '구글폼 질문서 작성', url: urlAt(i) }); i++; }
       if(commonDoc){ items.push({ name: String(commonDoc.fileName || '첨부파일').trim(), url: urlAt(i) }); i++; }
       if(commonVideo){ items.push({ name: String(commonVideo.fileName || '동영상').trim(), url: urlAt(i) }); i++; }
       return items.filter(it=> it.name);
@@ -34860,6 +34868,8 @@ window.SHIN2_CRM_APP_INIT = function(){
       // 보내지 않고 원인을 표시한다(§요청 "링크 접근이 불가능하면 발송 전에 차단").
       let emailAttempted = false;
       const linkFetches = [];
+      // 질문서 메일: 구글폼 링크를 첨부 링크 목록의 맨 앞에 넣는다(buildMailAttachmentNoticeItems 와 같은 순서)
+      if(isQuestionnaireMail) linkFetches.push(Promise.resolve({ label: '구글폼 질문서 작성', url: QUESTIONNAIRE_FORM_URL }));
       // §메일 발송 속도 라운드 — 같은 파일이면 링크도 같으므로 세션 캐시를 먼저 본다
       // (mailAssetUrlCached). 첨부가 없으면 배열이 비어 Storage 호출 자체가 일어나지 않는다.
       if(commonDoc) linkFetches.push(mailAssetUrlCached(commonDoc).then(url=> ({ label: commonDoc.fileName + ' 다운로드', url })));
@@ -44077,6 +44087,12 @@ window.SHIN2_CRM_APP_INIT = function(){
   // 발송완료)은 [수정] 모드와 무관하게 항상 가능하고(일상 조작), 항목 추가/삭제만 이 영역의
   // [수정]에서 가능하다. renderChart()가 매번 D.extractRequestedMaterialsFromActivities를
   // 먼저 호출해두므로 전화기록에서 자동 추출된 항목도 여기 함께 보인다. ----
+  /* 구글폼 질문서 분석 결과를 기존 질문서 패널 상단에 표시 (별도 탭 없음). 응답이 없으면 '질문서 미응답'. */
+  function renderGoogleFormReview(co){
+    const wrap = document.getElementById('cdashGoogleFormReview');
+    if(!wrap || !window.QuestionnaireReview) return;
+    wrap.innerHTML = window.QuestionnaireReview.buildPanelHtml((co && co.googleFormResponse) || null, esc);
+  }
   function renderRequestedMaterialsSection(co){
     const wrap = document.getElementById('cdashMaterialsBlock');
     if(!wrap) return;
@@ -54438,6 +54454,7 @@ else { window.addEventListener('shin2-crm-gate-passed', window.SHIN2_CRM_APP_INI
 #agreementPopupBody .agr-stage-row-actions{ gap:6px !important; }
 .co-form-row3:has(> #crmNewF_contactName){ grid-template-columns:repeat(2,minmax(0,1fr)); }
 </style>
+<script src="questionnaire-review.js"></script>
 <script src="contract-esign.js"></script>
 <script src="b2b-kpi-calc.js"></script>
 <script src="b2b-kpi-store.js"></script>
