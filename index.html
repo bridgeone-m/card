@@ -11619,6 +11619,20 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
   html body #chartOverlay .agr-led-item{ display:inline-flex; align-items:baseline; gap:5px; font-size:12.5px; }
   html body #chartOverlay .agr-led-k{ color:#5B6B82; font-weight:600; }
   html body #chartOverlay .agr-led-v{ color:#0F2B57; font-weight:800; font-variant-numeric:tabular-nums; }
+  /* 토탈창 · 4개 KPI 한 줄 · 타공법 비율 칸 */
+  html body .kpi-strip{ display:grid !important; grid-template-columns:repeat(4, minmax(0,1fr)) !important; gap:8px !important; }
+  html body .kpi-strip .kpi-item{ min-width:0 !important; width:auto !important; }
+  html body .crm-list-col .co-table-head:has(> .col-otherm), html body .crm-list-col .co-row:has(> .col-otherm){
+    grid-template-columns: minmax(0,22fr) minmax(0,17fr) minmax(0,14fr) minmax(0,14fr) minmax(0,10fr) minmax(0,10fr) minmax(0,13fr) !important;
+  }
+  html body .crm-list-col .col-otherm{ min-width:0; font-size:12px; text-align:left; }
+  html body .om-cell{ display:inline-flex; flex-direction:column; gap:2px; align-items:flex-start; }
+  html body .om-chip{ font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:999px; background:#F1F5F9; color:#4A5D7A; }
+  html body .om-chip.is-more{ background:#FFF4E0; color:#8A5300; }
+  html body .om-chip.is-less{ background:#E7F5EE; color:#2F7D5B; }
+  html body .om-chip.is-avg{ background:#EEF3FB; color:#1B4480; }
+  html body .om-ratio{ font-size:11px; color:#5B6B82; font-variant-numeric:tabular-nums; }
+  html body .om-empty{ font-size:12px; color:#8A97AA; }
   /* 타공법 이용 현황 블록 */
   html body #chartOverlay .bu-sec{ margin-top:12px; padding:12px; border:1px solid #DCE5F0; border-radius:12px; background:#FFFFFF; }
   html body #chartOverlay .bu-title{ font-size:14px; font-weight:800; color:#0F2B57; margin-bottom:8px; }
@@ -11988,6 +12002,7 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
           <div class="col-request">최근 요청<button type="button" class="col-help-btn" data-col-help="request" aria-label="최근 요청 설명 보기" aria-expanded="false" aria-controls="colHelpPop">i</button></div>
           <div class="col-trend">최근 흐름<button type="button" class="col-help-btn" data-col-help="trend" aria-label="최근 흐름 설명 보기" aria-expanded="false" aria-controls="colHelpPop">i</button></div>
           <div class="col-contrib">실적-매출<button type="button" class="col-help-btn" data-col-help="contrib" aria-label="실적-매출 설명 보기" aria-expanded="false" aria-controls="colHelpPop">i</button></div>
+          <div class="col-otherm">타공법 비율</div>
         </div>
         <div class="co-list" id="crmList"></div>
         <div class="list-pagination" id="crmPagination"></div>
@@ -21597,6 +21612,7 @@ window.SHIN2_CRM_APP_INIT = function(){
   // 목록 KPI "타공법 이용" — 낙찰 시트(분석_낙찰상세)에서 타공법 낙찰 기록이 있는 업체 집합.
   // state: idle → loading → done | error. 실패하면 이번 화면에서는 다시 시도하지 않는다.
   var otherMethodKeys = null, otherMethodCrmCount = null, otherMethodState = 'idle';
+  var otherSummaryMap = null; // 분석_협력사종합 업체별 건수 (토탈창 "타공법 비율" 칸용)
   // §정렬 드롭다운 정리 라운드: 기본 정렬을 "전체 실적순"(pour, co.pourTrackRecords
   // 상태값 기준 — 더 이상 드롭다운에 없음)에서 "총 실적순"(yearPour, 메인 컬럼과 동일한
   // fresh-match 소스)으로 바꿨다 — 드롭다운 첫 옵션과 실제 초기 정렬이 일치하게 한다.
@@ -21758,7 +21774,8 @@ window.SHIN2_CRM_APP_INIT = function(){
   // key==='nonPartnerRevenue' 분기를 그대로 재호출(아래)한다.
   const FILTER_DEFS = [
     ['all','전체'], ['agreementInProgress','협약 진행'], ['dealHold','보류'], ['dealDeclined','미진행'], ['mouDone','MOU체결'], ['newMou','신규'], ['newPartner','신규 협약사'], ['agreementTerminated','협약 종료'], ['subsidiary','이전 상호'], ['trendUp','최근흐름 상승세'], ['nonPartnerRevenue','실적있음·MOU미체결'], ['revenueNoMou','실적 있음 · MOU 미체결'],
-    ['prepay','선납'], ['guarantee','보증보험'], ['noPayTerms','거래 방식 미등록']
+    ['prepay','선납'], ['guarantee','보증보험'], ['noPayTerms','거래 방식 미등록'],
+    ['otherMethod','타공법 이용'], ['risingTop5','실적 상승 TOP 5']
   ];
   // §업체 삭제(휴지통) 라운드(신규) — "삭제된 업체" 탭은 위 FILTER_DEFS와 별도로 둔다.
   // 이유: filterCounts[key]는 companies(=D.loadActiveCompanies(), 삭제된 업체가 이미
@@ -21870,6 +21887,7 @@ window.SHIN2_CRM_APP_INIT = function(){
     // 삭제된 업체가 없다(D.loadActiveCompanies() 기준). 그래도 방어적으로 명시한다.
     if(key === 'deleted') return false;
     if(key === 'otherMethod') return !!(otherMethodKeys && window.BidUsage && otherMethodKeys.has(window.BidUsage.normalizeName(co.name)));
+    if(key === 'risingTop5') return !!(lastRisingTop5 && lastRisingTop5.available && lastRisingTop5.items.some(it=> String(it.co.id) === String(co.id)));
     if(key === 'partner') return isConfirmedPartner(co, progress);
     if(key === 'receivable'){
       const receivable = D.getCompanyReceivable(co);
@@ -22351,7 +22369,7 @@ window.SHIN2_CRM_APP_INIT = function(){
        표현만 바뀐다. 삭제업체는 쓰레기통 아이콘과 같은 filterKey 'trash' 경로. chipHtml은
        다른 곳에서 쓸 수 있게 남겨 둔다. */
     void chipHtml;
-    const DROPDOWN_DEFS = MAIN_PILL_DEFS.concat([['prepay','선납'],['guarantee','보증보험'],['noPayTerms','거래 방식 미등록'],['trash','삭제업체']]);
+    const DROPDOWN_DEFS = MAIN_PILL_DEFS.concat([['prepay','선납'],['guarantee','보증보험'],['noPayTerms','거래 방식 미등록'],['trash','삭제업체'],['otherMethod','타공법 이용'],['risingTop5','실적 상승 TOP 5']]);
     const countOf = key=> key === 'trash' ? (counts.trash || 0) : pillCount(key, counts);
     const labelOf = key=> key === 'all' ? '전체 업체' : ((DROPDOWN_DEFS.find(d=> d[0] === key) || [key, ''])[1] || '전체 업체');
     const curKey = DROPDOWN_DEFS.some(d=> d[0] === filterKey) ? filterKey : 'all';
@@ -22745,17 +22763,7 @@ window.SHIN2_CRM_APP_INIT = function(){
       const key = btn.getAttribute('data-kpi');
       // 5번째 카드만 필터가 아니라 팝오버다 — filterKey를 건드리지 않는다(같은 값을 가진
       // 목록 필터가 없어서, 예전처럼 filterKey에 넣으면 목록이 0건이 된다).
-      if(key === 'risingTop5'){
-        if(btn.classList.contains('is-open')) closeRisingTop5Popover();
-        else openRisingTop5Popover(btn);
-        return;
-      }
-      // "타공법 이용" 카드 — 목록 필터 대신 타공법 비교 화면을 열고, 타공법 낙찰 기록이 있는 업체만 보여 준다.
-      if(key === 'otherMethod'){
-        closeRisingTop5Popover();
-        showBidCompareTab({ only: 'other' });
-        return;
-      }
+      // 실적 상승 TOP 5 카드도 이제 목록을 그 업체들로 거른다(팝오버 대신).
       closeRisingTop5Popover();
       filterKey = key;
       currentPage = 1;
@@ -24919,6 +24927,7 @@ window.SHIN2_CRM_APP_INIT = function(){
              감싸던 wrapper(.col-contrib-trend, 2줄 세로 배치)만 칸 2개로 나눴다. -->
         <div class="col-trend">${trendHtml}</div>
         <div class="col-contrib">${contribHtml}</div>
+        <div class="col-otherm">${otherMethodCellHtml(co)}</div>
         <!-- §단계 진행상황 이전 라운드: 이 컬럼은 목록에서 뺐다(업무관리 화면으로 이전,
              stageStepperHtml 변수/buildStageStepperHtml 함수는 그대로 계산돼 있다 —
              §"데이터 제거가 아니라 숨김" 관례 그대로). -->
@@ -35993,13 +36002,26 @@ window.SHIN2_CRM_APP_INIT = function(){
     bidUsageCache = { at: Date.now(), items: parsed.items };
     return parsed.items;
   }
+  // 토탈창 "타공법 비율" 칸: POUR 비율 · 타공 비율과 비교 라벨. 자료가 아직 없으면 '…', 읽기 실패면 '—'.
+  function otherMethodCellHtml(co){
+    if(otherMethodState === 'error') return '<span class="om-empty">—</span>';
+    if(!otherSummaryMap || !window.BidUsage) return '<span class="om-empty">…</span>';
+    const m = otherSummaryMap[window.BidUsage.normalizeName(co.name)];
+    if(!m || (!m.pour && !m.other)) return '<span class="om-empty">실적 없음</span>';
+    const tot = m.pour + m.other;
+    const pourPct = Math.round(m.pour / tot * 100);
+    const c = window.BidUsage.compareLabel(m.pour, m.other);
+    return '<span class="om-cell"><span class="om-chip is-' + c.key + '">' + c.label + '</span>' +
+      '<span class="om-ratio">POUR ' + pourPct + '% · 타공 ' + (100 - pourPct) + '%</span></span>';
+  }
   // 목록 KPI "타공법 이용"용 색인: 타공법 낙찰 기록이 있는 업체 키 집합 + CRM 업체 중 해당 수.
   async function loadOtherMethodIndex(){
     if(!window.BidUsage || otherMethodState === 'loading') return;
     otherMethodState = 'loading';
     try{
       const BU = window.BidUsage;
-      const items = await getBidItemsCached();
+      const [items, summary] = await Promise.all([getBidItemsCached(), getSummaryCached()]);
+      otherSummaryMap = summary.map;
       const keys = new Set();
       items.forEach(it=>{
         if(BU.classifyMethod(it[BU.COL.method]) !== 'OTHER') return;
