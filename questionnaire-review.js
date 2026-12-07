@@ -22,7 +22,7 @@
   function matchResponseToCompany(resp, companies) {
     var no = digits(resp && resp.biz_no);
     if (no.length !== 10) return { status: 'invalid', companyId: null, candidates: [] };
-    var hits = (companies || []).filter(function (c) { return digits(c.bizNo || c.biz_no) === no; });
+    var hits = (companies || []).filter(function (c) { return digits(c.bizRegNo || c.bizNo || c.biz_no) === no; });
     if (hits.length === 1) return { status: 'matched', companyId: hits[0].id, candidates: [hits[0].id] };
     if (hits.length === 0) return { status: 'new', companyId: null, candidates: [] };
     return { status: 'ambiguous', companyId: null, candidates: hits.map(function (c) { return c.id; }) };

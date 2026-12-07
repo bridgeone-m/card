@@ -134,3 +134,10 @@ test('저장된 질문서 메일 템플릿: PDF 문구는 구글폼 안내로 �
   assert.equal(t.subjectTemplate, '[POUR] {업체명}');
   assert.match(t.bodyTemplate, /문의 주세요\./);
 });
+
+test('카드 업체 객체의 사업자번호 필드(bizRegNo)로도 매칭', () => {
+  const cos = [{ id: 'A', bizRegNo: '123-456-7890' }];
+  const m = Q.matchResponseToCompany({ biz_no: '1234567890' }, cos);
+  assert.equal(m.status, 'matched');
+  assert.equal(m.companyId, 'A');
+});
