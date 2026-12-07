@@ -2,6 +2,23 @@
   "functions": {
     "source": "functions",
     "runtime": "nodejs22",
-    "ignore": ["node_modules", ".git", "*.log", "test", "dev", "scripts", ".env*"]
+    "ignore": [
+      "node_modules",
+      ".git",
+      "*.log",
+      "test",
+      "dev",
+      "scripts",
+      ".env*"
+    ]
+  },
+  "emulators": {
+    "firestore": {
+      "port": 8080
+    },
+    "ui": {
+      "enabled": false
+    },
+    "singleProjectMode": true
   }
 }

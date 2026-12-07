@@ -97,10 +97,10 @@ test('같은 제출 재전송은 한 번만 처리', async () => {
 test('같은 업체의 더 오래된 응답은 덮어쓰지 않음', async () => {
   const store = fakeStore({ [companiesPath]: { value: companies } });
   const h = make(store);
-  await h({ method: 'POST', headers, body: payload({ submissionId: 'S-new', submittedAt: '2026-12-05T00:00:00Z', ceo: 'new' }) });
-  const old = await h({ method: 'POST', headers, body: payload({ submissionId: 'S-old', submittedAt: '2026-12-01T00:00:00Z', ceo: 'old' }) });
+  await h({ method: 'POST', headers, body: payload({ submissionId: 'S-new', submittedAt: '2026-12-05T00:00:00Z', m_role: 'c' }) });
+  const old = await h({ method: 'POST', headers, body: payload({ submissionId: 'S-old', submittedAt: '2026-12-01T00:00:00Z', m_role: 'b' }) });
   assert.equal(old.body.result, 'older_ignored');
-  assert.equal(store.docs[responsesPath].value.byCompany.co1.ceo, 'new');
+  assert.equal(store.docs[responsesPath].value.byCompany.co1.m_role, 'c');
 });
 
 test('허용되지 않은 필드는 저장하지 않음', async () => {
@@ -108,7 +108,7 @@ test('허용되지 않은 필드는 저장하지 않음', async () => {
   assert.equal(r.ok, true);
   assert.equal(r.value.admin_note, undefined);
   assert.equal(r.value.role, undefined);
-  assert.equal(r.value.ceo, '대표');
+  assert.equal(r.value.ceo, undefined, '대표자명은 저장하지 않음');
 });
 
 test('응답 본문에는 개인정보 없이 결과 코드만 돌려줌', async () => {

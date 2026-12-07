@@ -11,7 +11,7 @@ const crypto = require('crypto');
 
 // 구글폼 질문서 항목 키(05_Apps_Script_Code.gs 의 FORM_SPEC 과 동일해야 한다). 변경 시 두 곳을 함께 고친다.
 const ALLOWED_KEYS = [
-  'biz_name', 'biz_no', 'ceo', 'address', 'contact_person', 'phone', 'email', 'fax',
+  'biz_name', 'biz_no',  // 연락처·대표자·주소·이메일·팩스는 분석에 쓰지 않으므로 저장하지 않는다(개인정보 최소화)
   'biz_type', 'jongmok', 'license', 'corp_type', 'founded', 'capital_band', 'capital_exact', 'source_channel',
   'rev_prev', 'rev_plan', 'main_region', 'apt_exp_yn', 'apt_prime_2y', 'apt_sub_2y', 'apt_direct_2y',
   'contract_mode', 'mgmt_sales', 'council_sales', 'kapt_part', 'kapt_win', 'main_target', 'trade_main', 'prime_sub_exp',
