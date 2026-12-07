@@ -13710,7 +13710,7 @@ window.SHIN2_ADMIN_VAULT = {"v":1,"it":310000,"s":"LR69gP2hfdC4DCenIz+Grw==","iv
         if(gfResponsesUnsubscribe){ try{ gfResponsesUnsubscribe(); }catch(e){} gfResponsesUnsubscribe = null; }
         window.SHIN2_GOOGLE_FORM_RESPONSES = {};
         if(!currentUid) return;
-        gfResponsesUnsubscribe = onSnapshot(doc(db, 'users', currentUid, 'shin2', 'googleFormResponses'), snap=>{
+        gfResponsesUnsubscribe = onSnapshot(doc(db, 'users', currentUid, 'shin2', 'shin2-google-form-responses-v1'), snap=>{
           const data = snap.exists() ? (snap.data().value || {}) : {};
           window.SHIN2_GOOGLE_FORM_RESPONSES = data.byCompany || {};
           window.dispatchEvent(new CustomEvent('shin2-google-form-responses'));
