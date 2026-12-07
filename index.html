@@ -38421,12 +38421,10 @@ window.SHIN2_CRM_APP_INIT = function(){
         </div>
         <div id="agrGoogleFormReview"></div>
       </div>
-      <div id="agrBidUsage"></div>
       ${agrPayTermsHtml(co)}
       ${agrDealHoldHtml(co)}
       <div class="agr-stage-btn-row">${extraActionsHtml}<button type="button" class="cesign-open-btn" id="cesignOpenBtn">계약서 2종 준비</button></div>
     `;
-    loadBidUsageInto(co);
     // §계약서 버튼 이동(2026-11) — 하단 고정 영역에 있던 [계약서 2종 준비]를 메일 버튼 줄 끝에 둔다(동작은 그대로).
     const cesignBtn = body.querySelector('#cesignOpenBtn');
     if(cesignBtn) cesignBtn.addEventListener('click', ()=>{ if(!window.crmAdminOk('계약서 발송')) return; if(window.SHIN2_CONTRACT_ESIGN) window.SHIN2_CONTRACT_ESIGN.open(co); });
