@@ -96,3 +96,19 @@ test('비교 표시: 라벨과 건수가 HTML에 나온다', () => {
   assert.ok(html.includes('타공법 이용 많음'));
   assert.ok(html.includes('우리 POUR 2건 · 타공법 5건'));
 });
+
+test('분석_협력사종합: 금액도 함께 읽는다', () => {
+  const csv = '협력사명,명단구분,입찰낙찰 건,입찰낙찰 금액,POUR단독 건,POUR단독 금액,타공법단독 건,타공법단독 금액,복수 건,복수 금액\n' +
+    '수안건설,MOU명부,17,0,4,"1,092,200,000",3,"702,500,000",0,0';
+  const m = B.parseSummary(csv).map[B.normalizeName('수안건설')];
+  assert.strictEqual(m.pourAmt, 1092200000);
+  assert.strictEqual(m.otherAmt, 702500000);
+});
+
+test('업체별 비교 표: 업체명 이스케이프, 비교 라벨 표시, 빈 목록 안내', () => {
+  const html = B.buildCompareTableHtml([{ name: '<i>X</i>', pour: 2, pourAmt: 200000000, other: 5, otherAmt: 500000000, key: 'more', label: '많음' }]);
+  assert.ok(!html.includes('<i>X</i>'));
+  assert.ok(html.includes('많음'));
+  assert.ok(html.includes('2건'));
+  assert.ok(B.buildCompareTableHtml([]).includes('표시할 업체가 없습니다'));
+});

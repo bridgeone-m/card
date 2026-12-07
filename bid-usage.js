@@ -117,14 +117,17 @@
     var head = rows[h].map(function (x) { return String(x || '').trim(); });
     var col = function (name) { return head.indexOf(name); };
     var cP = col('POUR단독 건'), cO = col('타공법단독 건'), cM = col('복수 건');
+    var cPA = col('POUR단독 금액'), cOA = col('타공법단독 금액');
     for (var r = h + 1; r < rows.length; r++) {
       var line = rows[r];
       var key = normalizeName(line[0]);
       if (!key) continue;
-      var m = map[key] || (map[key] = { pour: 0, other: 0, mixed: 0 });
+      var m = map[key] || (map[key] = { pour: 0, other: 0, mixed: 0, pourAmt: 0, otherAmt: 0 });
       m.pour += toNumber(line[cP]);
       m.other += toNumber(line[cO]);
       m.mixed += toNumber(line[cM]);
+      m.pourAmt += toNumber(line[cPA]);
+      m.otherAmt += toNumber(line[cOA]);
     }
     return { ok: true, map: map };
   }
@@ -183,9 +186,24 @@
       cmp + summary + body + note + '</div>';
   }
 
+  /* 업체별 비교 표. rows: [{name, pour, pourAmt, other, otherAmt, key, label}] (호출측이 만든 값) */
+  function buildCompareTableHtml(rows) {
+    var money = function (n) { return n ? (n / 100000000).toFixed(2).replace(/\.?0+$/, '') + '억' : '0원'; };
+    if (!rows || !rows.length) return '<div class="bu-empty">표시할 업체가 없습니다.</div>';
+    var body = rows.map(function (r) {
+      return '<tr><td>' + esc(r.name) + '</td>' +
+        '<td class="bu-num">' + r.pour + '건 · ' + esc(money(r.pourAmt)) + '</td>' +
+        '<td class="bu-num">' + r.other + '건 · ' + esc(money(r.otherAmt)) + '</td>' +
+        '<td><span class="bu-chip is-' + esc(r.key) + '">' + esc(r.label) + '</span></td></tr>';
+    }).join('');
+    return '<table class="bu-table bu-cmp-table"><thead><tr><th>업체명</th><th>우리 POUR 시공실적</th><th>타공법 실적</th><th>비교</th></tr></thead><tbody>' +
+      body + '</tbody></table>';
+  }
+
   var api = { COL: COL, RATIO_MORE: RATIO_MORE, RATIO_LESS: RATIO_LESS, parseCsv: parseCsv, toObjects: toObjects,
     normalizeName: normalizeName, classifyMethod: classifyMethod, usageForPartner: usageForPartner,
-    parseSummary: parseSummary, compareLabel: compareLabel, buildSectionHtml: buildSectionHtml };
+    parseSummary: parseSummary, compareLabel: compareLabel, buildSectionHtml: buildSectionHtml,
+    buildCompareTableHtml: buildCompareTableHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.BidUsage = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
