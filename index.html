@@ -51265,7 +51265,8 @@ if(!window.__mapxRowDelegated){
     // co.code 데이터/발급 로직 자체는 전혀 안 건드렸다).
     { key:'internal', label:'내부용', desc:'사내 보관용 전체 정보', fileLabel:'내부용', landscape:true,
       // §내보내기 2차 — 비고(note) 열은 요청으로 내보내기에서 뺐다(고객 데이터의 비고 값은 그대로).
-      columns:['no','region','name','repName','bizRegNo','address','phone','fax','email','mouDate','capital'] },
+      // 고유번호(B2B 전용번호, code)는 체크 항목이며 기본은 꺼 둔다 — 필요할 때만 체크해서 함께 내보낸다.
+      columns:['no','region','name','code','repName','bizRegNo','address','phone','fax','email','mouDate','capital'] },
     // §사용자 확인(신규) — 외부 발송용도 업체코드 컬럼 제거 요청.
     { key:'external', label:'외부 발송용', desc:'MOU 체결 업체 · 외부 공유용 최소 정보', fileLabel:'외부용', landscape:false,
       columns:['no','region','name','repName','address','phone'] }
@@ -51511,11 +51512,11 @@ if(!window.__mapxRowDelegated){
   // "표시되는 컬럼들의 가중치 합"으로 정규화해서 %로 넣으므로, 값이 전부 비어 아래
   // pdfExportVisibleColumns가 빼버린 컬럼이 있어도 남은 컬럼이 지면을 꽉 채운다.
   const PDF_EXPORT_COLUMN_WEIGHT = {
-    no:0.40, region:0.74, name:2.00, repName:1.00, bizRegNo:1.18, address:3.70,
+    no:0.40, region:0.74, name:2.00, code:1.10, repName:1.00, bizRegNo:1.18, address:3.70,
     phone:1.26, fax:1.18, email:1.85, mouDate:0.98, capital:1.00, note:1.45
   };
   const PDF_EXPORT_COLUMN_CLASS = {
-    no:'pdf-c-no', region:'pdf-c-region', name:'pdf-c-name', repName:'pdf-c-rep',
+    no:'pdf-c-no', region:'pdf-c-region', name:'pdf-c-name', code:'pdf-c-tnum', repName:'pdf-c-rep',
     bizRegNo:'pdf-c-tnum', address:'pdf-c-addr', phone:'pdf-c-tnum', fax:'pdf-c-tnum',
     email:'pdf-c-email', mouDate:'pdf-c-tnum', capital:'pdf-c-num', note:'pdf-c-note'
   };
@@ -52538,7 +52539,7 @@ if(!window.__mapxRowDelegated){
   function openPdfExportModal(){
     // §내보내기 화면 개편 라운드 — 처음 열 때·다시 열 때 모두 외부 발송용. 내부용은 사용자가 직접 바꿀 때만.
     pdfExportState = { type:'external', regions:new Set(), search:'', cats:new Set(['mouDone']),
-      cols: new Set(pdfExportTypeColumns('internal').filter(c=> !PDF_INTERNAL_ALWAYS_COLS.includes(c))),
+      cols: new Set(pdfExportTypeColumns('internal').filter(c=> !PDF_INTERNAL_ALWAYS_COLS.includes(c) && c !== 'code')),
       extCols: new Set(pdfExportTypeColumns('external').filter(c=> c !== 'name')) };
     pdfExportPreviewPage = 0;
     pdfExportPreviewZoom = 1;
