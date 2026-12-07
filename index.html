@@ -35960,7 +35960,7 @@ window.SHIN2_CRM_APP_INIT = function(){
   const BID_SHEET_CSV = 'https://docs.google.com/spreadsheets/d/1uYftf05-dZ0VS3tPzvEV-G0fukcc8QFShXkbKMzRQ4U/export?format=csv&gid=262244349';
   let bidUsageCache = null;
   // 분석_협력사종합 탭: 업체별 POUR단독·타공법단독 건수 (비교 라벨용, 같은 10분 캐시 규칙)
-  const BID_SUMMARY_CSV = 'https://docs.google.com/spreadsheets/d/1uYftf05-dZ0VS3tPzvEV-G0fukcc8QFShXkbKMzRQ4U/gviz/tq?tqx=out:csv&sheet=%EB%B6%84%EC%84%9D_%ED%98%91%EB%A0%A5%EC%82%AC%EC%A2%85%ED%95%A9';
+  const BID_SUMMARY_CSV = 'https://docs.google.com/spreadsheets/d/1uYftf05-dZ0VS3tPzvEV-G0fukcc8QFShXkbKMzRQ4U/export?format=csv&gid=291077393';
   let bidSummaryCache = null;
   async function getSummaryCached(){
     if(bidSummaryCache && Date.now() - bidSummaryCache.at <= 10 * 60 * 1000) return bidSummaryCache.parsed;
