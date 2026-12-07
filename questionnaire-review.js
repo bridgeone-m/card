@@ -128,9 +128,32 @@
       '<div class="qtab-review-note">' + e(j.provisionalNotice) + '</div></div>';
   }
 
+
+  /* 가져오기 파일 파싱: JSON 배열만 허용. 형식이 틀리면 ok:false 와 사유를 돌려주고 아무것도 저장하지 않는다. */
+  function parseImportText(text) {
+    var data;
+    try { data = JSON.parse(String(text || '')); } catch (e) { return { ok: false, error: 'JSON 형식이 아닙니다' }; }
+    if (!Array.isArray(data)) return { ok: false, error: '응답 목록(배열)이 아닙니다' };
+    var bad = data.filter(function (x) { return !x || typeof x !== 'object' || Array.isArray(x); });
+    if (bad.length) return { ok: false, error: '객체가 아닌 항목이 ' + bad.length + '건 있습니다' };
+    return { ok: true, items: data };
+  }
+
+  /* 같은 업체에 응답이 여러 건이면 발송 시각(submittedAt)이 가장 늦은 한 건만 남긴다. 나머지는 duplicates 로 보고. */
+  function latestPerCompany(plan) {
+    var best = {}, duplicates = [];
+    (plan.matched || []).forEach(function (m) {
+      var k = m.companyId, cur = best[k];
+      if (!cur) { best[k] = m; return; }
+      if (String(m.response.submittedAt || '') > String(cur.response.submittedAt || '')) { duplicates.push(cur); best[k] = m; }
+      else { duplicates.push(m); }
+    });
+    return { chosen: Object.keys(best).map(function (k) { return best[k]; }), duplicates: duplicates };
+  }
+
   var api = { MIN_CAPITAL_BAND: MIN_CAPITAL_BAND, CATEGORY: CATEGORY, CATEGORY_LABEL: CATEGORY_LABEL,
     matchResponseToCompany: matchResponseToCompany, buildReviewRows: buildReviewRows, judge: judge,
-    planImport: planImport, buildPanelHtml: buildPanelHtml };
+    planImport: planImport, buildPanelHtml: buildPanelHtml, parseImportText: parseImportText, latestPerCompany: latestPerCompany };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.QuestionnaireReview = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

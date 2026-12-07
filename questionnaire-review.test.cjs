@@ -100,3 +100,25 @@ test('패널 HTML: 응답 없으면 질문서 미응답, 있으면 항목표와 
   assert.match(html, /종합 판단:/);
   assert.match(html, /잠정/);
 });
+
+test('가져오기 파일: JSON 배열만 허용, 형식 오류는 저장 없이 사유 반환', () => {
+  assert.equal(Q.parseImportText('not json').ok, false);
+  assert.equal(Q.parseImportText('{"a":1}').ok, false);
+  assert.equal(Q.parseImportText('[1,2]').ok, false);
+  const ok = Q.parseImportText('[{"biz_no":"1234567890"}]');
+  assert.equal(ok.ok, true);
+  assert.equal(ok.items.length, 1);
+});
+
+test('같은 업체 응답이 여러 건이면 가장 늦은 응답만 선택, 나머지는 중복으로 보고', () => {
+  const cos = [{ id: 'A', bizNo: '1234567890' }];
+  const plan = Q.planImport([
+    { ...base(), submittedAt: '2026-12-01T00:00:00Z' },
+    { ...base(), submittedAt: '2026-12-05T00:00:00Z' },
+    { ...base(), submittedAt: '2026-12-03T00:00:00Z' }
+  ], cos);
+  const r = Q.latestPerCompany(plan);
+  assert.equal(r.chosen.length, 1);
+  assert.equal(r.chosen[0].response.submittedAt, '2026-12-05T00:00:00Z');
+  assert.equal(r.duplicates.length, 2);
+});

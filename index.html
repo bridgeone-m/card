@@ -44088,10 +44088,36 @@ window.SHIN2_CRM_APP_INIT = function(){
   // [수정]에서 가능하다. renderChart()가 매번 D.extractRequestedMaterialsFromActivities를
   // 먼저 호출해두므로 전화기록에서 자동 추출된 항목도 여기 함께 보인다. ----
   /* 구글폼 질문서 분석 결과를 기존 질문서 패널 상단에 표시 (별도 탭 없음). 응답이 없으면 '질문서 미응답'. */
+  /* 내보낸 응답 JSON 을 가져온다. 사업자번호가 정확히 1개 업체와 맞을 때만 그 업체의 googleFormResponse 필드만 저장한다.
+     미매칭은 자동 신규 등록하지 않고, 중복·모호 매칭은 저장하지 않는다. 다른 고객정보는 건드리지 않는다. */
+  function importQuestionnaireResponses(text){
+    const QR = window.QuestionnaireReview;
+    const parsed = QR.parseImportText(text);
+    if(!parsed.ok) return parsed;
+    const plan = QR.planImport(parsed.items, loadCompanies());
+    const lp = QR.latestPerCompany(plan);
+    const importedAt = new Date().toISOString();
+    lp.chosen.forEach(m=> updateCompany(m.companyId, { googleFormResponse: Object.assign({}, m.response, { importedAt }) }));
+    return { ok:true, saved: lp.chosen.length, duplicates: lp.duplicates.length,
+      unmatched: plan.unmatched.length, ambiguous: plan.ambiguous.length, invalid: plan.invalid.length };
+  }
   function renderGoogleFormReview(co){
     const wrap = document.getElementById('cdashGoogleFormReview');
     if(!wrap || !window.QuestionnaireReview) return;
-    wrap.innerHTML = window.QuestionnaireReview.buildPanelHtml((co && co.googleFormResponse) || null, esc);
+    wrap.innerHTML = window.QuestionnaireReview.buildPanelHtml((co && co.googleFormResponse) || null, esc)
+      + '<div class="qtab-sec"><label class="co-text-action">구글폼 응답 가져오기 (JSON 파일 선택)'
+      + '<input type="file" accept="application/json,.json" id="gfReviewImportFile" style="display:none"></label></div>';
+    const inp = wrap.querySelector('#gfReviewImportFile');
+    if(inp) inp.addEventListener('change', async ev=>{
+      const f = ev.target.files && ev.target.files[0];
+      if(!f) return;
+      const res = importQuestionnaireResponses(await f.text());
+      alert(res.ok
+        ? '가져오기 완료: 저장 ' + res.saved + '건, 중복 제외 ' + res.duplicates + '건, 미매칭 ' + res.unmatched + '건(자동 등록 안 함), 모호 매칭 ' + res.ambiguous + '건(저장 안 함), 형식 오류 ' + res.invalid + '건'
+        : '가져오기 실패: ' + res.error);
+      const fresh = co && co.id ? D.findCompany(co.id) : co;
+      renderGoogleFormReview(fresh || co);
+    });
   }
   function renderRequestedMaterialsSection(co){
     const wrap = document.getElementById('cdashMaterialsBlock');
