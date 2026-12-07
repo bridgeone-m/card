@@ -11578,6 +11578,27 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
 .agr-q-block-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
 .agr-q-block-title{ font-size:13px; font-weight:800; color:#13243E; }
 .agr-q-block-actions{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:10px; }
+/* ── 고객 상세 오른쪽 패널 정렬(데스크톱): 헤더 · 탭 5개 한 줄 · 한 열로 읽는 본문 ── */
+@media (min-width: 901px){
+  .chart-panel{ display:flex !important; flex-direction:column !important; background:#F6F8FB !important; }
+  .chart-panel #chartHeader{ flex:none !important; padding:16px 20px 14px !important; }
+  .chart-panel #chartHeader .cdet-head-contacts{ display:grid !important; grid-template-columns:1fr 1fr !important; gap:6px 14px !important; margin-top:10px !important; }
+  .chart-panel #chartHeader .cdet-head-contact{ font-size:12.5px !important; white-space:normal !important; }
+  .chart-panel #chartTabBar{ flex:none !important; padding:0 !important; background:#FFFFFF !important; border-bottom:1px solid #DCE3EE !important; }
+  .chart-panel #chartTabBar .cdash2-tabbar{ display:grid !important; grid-template-columns:repeat(5, minmax(0,1fr)) !important; gap:0 !important; margin:0 !important; overflow:visible !important; }
+  .chart-panel #chartTabBar .cdash2-tab{ height:48px !important; min-height:48px !important; padding:0 4px !important; margin:0 !important; border:0 !important; border-radius:0 !important; background:transparent !important; color:#5B6B82 !important; font-size:14px !important; font-weight:700 !important; border-bottom:3px solid transparent !important; justify-content:center !important; white-space:nowrap !important; }
+  .chart-panel #chartTabBar .cdash2-tab:hover{ background:#F2F6FC !important; }
+  .chart-panel #chartTabBar .cdash2-tab.is-active{ color:#0F2B57 !important; border-bottom-color:#0F2B57 !important; background:#F1F6FD !important; }
+  .chart-panel #chartBody{ flex:1 1 auto !important; min-height:0 !important; overflow-y:auto !important; padding:16px 20px 24px !important; background:#F6F8FB !important; }
+  .chart-panel .cdet-grid2{ grid-template-columns:1fr !important; gap:12px !important; }
+  .chart-panel .cdet-stack{ gap:12px !important; }
+  .chart-panel .cdash2-card, .chart-panel .cdash2-docs-section, .chart-panel .cdet-mini-card{ background:#FFFFFF !important; border:1px solid #E1E8F2 !important; border-radius:12px !important; padding:14px 16px !important; box-shadow:none !important; }
+  .chart-panel .cdash2-card-title, .chart-panel .cdet-sec-title{ font-size:14px !important; font-weight:800 !important; color:#0F2B57 !important; margin-bottom:10px !important; }
+  .chart-panel .cdet-kv{ grid-template-columns:96px minmax(0,1fr) !important; gap:4px 12px !important; }
+  .chart-panel .cdet-kv-k{ font-size:12.5px !important; }
+  .chart-panel .cdet-kv-v{ font-size:13.5px !important; white-space:normal !important; }
+  .chart-panel .agr-stage-row{ padding:10px 0 !important; }
+}
 </style>
 </head>
 <body>
