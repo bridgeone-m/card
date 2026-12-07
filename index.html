@@ -11620,13 +11620,14 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
   html body #chartOverlay .agr-led-k{ color:#5B6B82; font-weight:600; }
   html body #chartOverlay .agr-led-v{ color:#0F2B57; font-weight:800; font-variant-numeric:tabular-nums; }
   /* 토탈창 · 4개 KPI 한 줄 · 타공법 비율 칸 */
-  html body .kpi-strip{ display:grid !important; grid-template-columns:repeat(4, minmax(0,1fr)) !important; gap:8px !important; }
-  html body .kpi-strip .kpi-item{ min-width:0 !important; width:auto !important; }
+  html body #crmKpiStrip.kpi-strip{ display:grid !important; grid-template-columns:repeat(4, minmax(0,1fr)) !important; gap:8px !important; flex-wrap:nowrap !important; }
+  html body #crmKpiStrip.kpi-strip .kpi-item{ min-width:0 !important; width:auto !important; padding:10px 8px !important; }
+  html body #crmKpiStrip.kpi-strip .kpi-item-value{ font-size:18px !important; }
   html body .crm-list-col .co-table-head:has(> .col-otherm), html body .crm-list-col .co-row:has(> .col-otherm){
-    grid-template-columns: minmax(0,22fr) minmax(0,17fr) minmax(0,14fr) minmax(0,14fr) minmax(0,10fr) minmax(0,10fr) minmax(0,13fr) !important;
+    grid-template-columns: minmax(0,22fr) minmax(0,14fr) minmax(0,17fr) minmax(0,13fr) minmax(0,13fr) minmax(0,10fr) minmax(0,11fr) !important;
   }
-  html body .crm-list-col .col-otherm{ min-width:0; font-size:12px; text-align:left; }
-  html body .om-cell{ display:inline-flex; flex-direction:column; gap:2px; align-items:flex-start; }
+  html body .crm-list-col .col-otherm{ min-width:0; font-size:12px; text-align:left; white-space:nowrap; overflow:hidden; }
+  html body .om-cell{ display:inline-flex; flex-direction:row; gap:6px; align-items:center; white-space:nowrap; }
   html body .om-chip{ font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:999px; background:#F1F5F9; color:#4A5D7A; }
   html body .om-chip.is-more{ background:#FFF4E0; color:#8A5300; }
   html body .om-chip.is-less{ background:#E7F5EE; color:#2F7D5B; }
@@ -11998,11 +11999,11 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
         <div class="co-table-head" id="crmCoTableHead">
           <div class="col-name">업체명</div>
           <div class="col-pour">최근 실적</div>
+          <div class="col-otherm">타공법 비율</div>
           <div class="col-revenue-combo col-total-revenue-head" id="totalRevenueSortHeader">매출 <span class="total-revenue-sort-arrow" id="totalRevenueSortArrow"></span><button type="button" class="col-help-btn" data-col-help="totalRevenue" aria-label="총매출 설명 보기" aria-expanded="false" aria-controls="colHelpPop">i</button></div>
           <div class="col-request">최근 요청<button type="button" class="col-help-btn" data-col-help="request" aria-label="최근 요청 설명 보기" aria-expanded="false" aria-controls="colHelpPop">i</button></div>
           <div class="col-trend">최근 흐름<button type="button" class="col-help-btn" data-col-help="trend" aria-label="최근 흐름 설명 보기" aria-expanded="false" aria-controls="colHelpPop">i</button></div>
           <div class="col-contrib">실적-매출<button type="button" class="col-help-btn" data-col-help="contrib" aria-label="실적-매출 설명 보기" aria-expanded="false" aria-controls="colHelpPop">i</button></div>
-          <div class="col-otherm">타공법 비율</div>
         </div>
         <div class="co-list" id="crmList"></div>
         <div class="list-pagination" id="crmPagination"></div>
@@ -24910,7 +24911,7 @@ window.SHIN2_CRM_APP_INIT = function(){
         </div>
         ${riskView ? (()=>{ const rk = b2bRiskFor(co.id); return rk
           ? `<div class="col-pour"><span class="risk-signal is-${rk.key}">${esc(rk.signal)}</span></div><div class="col-revenue-combo risk-why">${esc(rk.factors)}</div><div class="col-request risk-act-cell"><span class="risk-act is-${rk.key}">${esc(rk.action)}</span></div>`
-          : '<div class="col-pour"><span class="risk-none">이상 신호 없음</span></div><div class="col-revenue-combo"></div><div class="col-request"></div>'; })() : `<div class="col-pour">${lastActHtml}</div>`}
+          : '<div class="col-pour"><span class="risk-none">이상 신호 없음</span></div><div class="col-revenue-combo"></div><div class="col-request"></div>'; })() : `<div class="col-pour">${lastActHtml}</div><div class="col-otherm">${otherMethodCellHtml(co)}</div>`}
         <!-- §P1-1 목록 열 재구성 라운드(신규): "고객 성향" 열(col-insight)은 화면에서만
              뺀다 — insightHtml 변수 계산과 고객카드 쪽 인사이트 표시는 그대로다. -->
         ${riskView ? '' : `<div class="col-revenue-combo" data-sales-tab-open="${esc(co.id)}" title="누르면 고객 상세의 매출 탭이 열립니다">
@@ -24927,7 +24928,6 @@ window.SHIN2_CRM_APP_INIT = function(){
              감싸던 wrapper(.col-contrib-trend, 2줄 세로 배치)만 칸 2개로 나눴다. -->
         <div class="col-trend">${trendHtml}</div>
         <div class="col-contrib">${contribHtml}</div>
-        <div class="col-otherm">${otherMethodCellHtml(co)}</div>
         <!-- §단계 진행상황 이전 라운드: 이 컬럼은 목록에서 뺐다(업무관리 화면으로 이전,
              stageStepperHtml 변수/buildStageStepperHtml 함수는 그대로 계산돼 있다 —
              §"데이터 제거가 아니라 숨김" 관례 그대로). -->
