@@ -11565,6 +11565,19 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
   .crm-list-col .list-pagination .page-btns{ grid-column:1; grid-row:1; }
   .crm-list-col .list-pagination .page-spacer{ display:none; }
 }
+/* ── 고객 상세 팝업: 데스크톱(901px 이상)은 화면 오른쪽 패널로 연다 ── */
+@media (min-width: 901px){
+  .chart-overlay{ justify-content:flex-end !important; align-items:stretch !important; padding:0 !important; background:rgba(15,23,42,.35) !important; }
+  .chart-overlay .chart-panel, .chart-panel{
+    width:min(640px, 56vw) !important; max-width:640px !important; height:100dvh !important; max-height:100dvh !important;
+    border-radius:0 !important; border:0 !important; margin:0 !important; box-shadow:-12px 0 32px rgba(13,29,58,.18) !important;
+  }
+}
+/* ── 협약진행 · 질문서 블록(진행 단계 아래) ── */
+.agr-q-block{ margin-top:12px; padding:12px; border:1px solid #DCE5F0; border-radius:12px; background:#F8FBFF; }
+.agr-q-block-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.agr-q-block-title{ font-size:13px; font-weight:800; color:#13243E; }
+.agr-q-block-actions{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:10px; }
 </style>
 </head>
 <body>
@@ -38140,7 +38153,6 @@ window.SHIN2_CRM_APP_INIT = function(){
        이 함수 끝의 bindQuestionnaireWork / bindAgreementDocChecklistHandlers가 그대로
        배선한다(문서 체크·업로드·질문지 등록/교체 전부 기존 경로 그대로). */
     body.innerHTML = `
-      <div id="agrGoogleFormReview"></div>
       <div class="agr-section-title-row">
         <div class="agr-section-title">진행 단계</div>
         <span class="agr-save-status-pill" id="agrSaveStatusPill" style="display:none;"></span>
@@ -38156,10 +38168,18 @@ window.SHIN2_CRM_APP_INIT = function(){
               ${g.key === 'meeting1' ? agrMeetingRowHtml(g, 1)
                 : g.key === 'meeting2' ? agrMeetingRowHtml(g, 2)
                 : g.subRows.map(sr=> agrStageDateChipHtml(sr, g.subRows.length > 1, sr.label.replace('질문서 ', ''))).join('')
-                  + (g.key === 'questionnaire' ? agrQuestionnaireAttachHtml(co.id) + agrGoogleFormDirectBtnHtml() + agrStageMailBtnHtml('mail-questionnaire')
-                    : g.key === 'mouDone' ? (agrStageMailBtnHtml('mail-mou-docs') + agrMouManualChipHtml(co)) : '')}
+                  + (g.key === 'mouDone' ? (agrStageMailBtnHtml('mail-mou-docs') + agrMouManualChipHtml(co)) : '')}
             </div>
           </div>`).join('')}
+      </div>
+      <div class="agr-q-block">
+        <div class="agr-q-block-head"><span class="agr-q-block-title">질문서 (구글폼)</span></div>
+        <div class="agr-q-block-actions">
+          ${agrGoogleFormDirectBtnHtml()}
+          ${agrStageMailBtnHtml('mail-questionnaire')}
+          ${agrQuestionnaireAttachHtml(co.id)}
+        </div>
+        <div id="agrGoogleFormReview"></div>
       </div>
       ${agrPayTermsHtml(co)}
       ${agrDealHoldHtml(co)}
