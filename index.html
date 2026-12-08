@@ -21677,6 +21677,7 @@ window.SHIN2_CRM_APP_INIT = function(){
   // 목록 KPI "타공법 이용" — 낙찰 시트(분석_낙찰상세)에서 타공법 낙찰 기록이 있는 업체 집합.
   // state: idle → loading → done | error. 실패하면 이번 화면에서는 다시 시도하지 않는다.
   var otherMethodKeys = null, otherMethodCrmCount = null, otherMethodState = 'idle';
+  var otherTopCatMap = null; // 업체별 타공 낙찰 최다 공종 {category, n, total}
   var otherSummaryMap = null; // 분석_협력사종합 업체별 건수 (토탈창 "타공법 비율" 칸용)
   // §정렬 드롭다운 정리 라운드: 기본 정렬을 "전체 실적순"(pour, co.pourTrackRecords
   // 상태값 기준 — 더 이상 드롭다운에 없음)에서 "총 실적순"(yearPour, 메인 컬럼과 동일한
@@ -24818,7 +24819,7 @@ window.SHIN2_CRM_APP_INIT = function(){
       const totalBoxHtml = yr == null ? '' : `<span class="lastpour-total-box"><span class="lastpour-total-num">${esc(yr)}건</span></span>`;
       const lastActHtml = latestPourRec
         ? `<button type="button" class="lastpour-cell" data-pour-detail="${esc(co.id)}" title="${esc(latestPourRec.year)}${latestPourCats[0] ? ' · ' + latestPourCats[0] : ''}${latestPourRec.client ? ' · ' + latestPourRec.client : ''}${yr != null ? ' · 총 실적 ' + yr + '건' : ''}">
-            ${totalBoxHtml}<span class="lastpour-detail"><span class="lastpour-main">${esc(latestPourRec.year)}${topCatName ? ' · ' + esc(topCatName) : ''}</span>${latestPourRec.client ? `<span class="lastpour-site">${esc(latestPourRec.client)}</span>` : ''}</span>
+            ${totalBoxHtml}<span class="lastpour-detail"><span class="lastpour-main">${esc(latestPourRec.year)}${topCatName ? ' · ' + esc(topCatName) : ''}</span></span>
           </button>`
         : (yr == null
           ? '<span class="lastpour-cell lastpour-empty data-none">—</span>'
@@ -36091,11 +36092,13 @@ window.SHIN2_CRM_APP_INIT = function(){
     if(!otherSummaryMap || !window.BidUsage) return '<span class="om-empty">…</span>';
     const m = otherSummaryMap[window.BidUsage.normalizeName(co.name)];
     if(!m || (!m.pour && !m.other)) return '<span class="om-empty">실적 없음</span>';
-    const tot = m.pour + m.other;
-    const pourPct = Math.round(m.pour / tot * 100);
     const c = window.BidUsage.compareLabel(m.pour, m.other);
-    return '<span class="om-cell"><span class="om-chip is-' + c.key + '">' + c.label + '</span>' +
-      '<span class="om-ratio">POUR ' + pourPct + '% · <button type="button" class="om-other-btn" data-om-other-co="' + encodeURIComponent(String(co.id)) + '">타공 ' + (100 - pourPct) + '%</button></span></span>';
+    // 타공 낙찰에서 가장 많이 쓴 공종. 누르면 타공 현장 목록 팝업이 열린다.
+    const top = otherTopCatMap ? otherTopCatMap.get(window.BidUsage.normalizeName(co.name)) : null;
+    const catHtml = top
+      ? '<button type="button" class="om-other-btn" data-om-other-co="' + encodeURIComponent(String(co.id)) + '" title="타공 낙찰 ' + top.total + '건 중 가장 많은 공종 (' + top.n + '건). 누르면 타공 현장 목록">' + esc(top.category) + '</button>'
+      : '<span class="om-ratio">—</span>';
+    return '<span class="om-cell"><span class="om-chip is-' + c.key + '">' + c.label + '</span>' + catHtml + '</span>';
   }
   // 토탈창 "타공 N%" 누르면: 이 업체가 타공법으로 낙찰받은 현장 목록을 팝업으로 보여준다 (시트 기준, 읽기 전용).
   function omSitesEsc(e){ if(e.key === 'Escape') closeOtherSitesPop(); }
@@ -36151,6 +36154,24 @@ window.SHIN2_CRM_APP_INIT = function(){
         if(k) keys.add(k);
       });
       otherMethodKeys = keys;
+      // 업체별 타공 낙찰 최다 공종: 타공 행의 공종을 업체별로 세서 가장 많은 것을 고른다(동률이면 먼저 나온 것).
+      const catTally = new Map();
+      items.forEach(it=>{
+        if(BU.classifyMethod(it[BU.COL.method]) !== 'OTHER') return;
+        const k = BU.normalizeName(it[BU.COL.partner]);
+        const cat = String(it[BU.COL.work] || '').trim();
+        if(!k || !cat) return;
+        const t = catTally.get(k) || new Map();
+        t.set(cat, (t.get(cat) || 0) + 1);
+        catTally.set(k, t);
+      });
+      const topCats = new Map();
+      catTally.forEach((t, k)=>{
+        let best = null, total = 0;
+        t.forEach((n, c)=>{ total += n; if(!best || n > best.n) best = { category: c, n: n }; });
+        topCats.set(k, { category: best.category, n: best.n, total: total });
+      });
+      otherTopCatMap = topCats;
       otherMethodCrmCount = D.loadActiveCompanies().filter(co=> keys.has(BU.normalizeName(co.name))).length;
       otherMethodState = 'done';
     }catch(e){
