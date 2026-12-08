@@ -49175,6 +49175,8 @@ window.SHIN2_CRM_APP_INIT = function(){
       setTimeout(()=> el.remove(), 220);
     }, 1800);
   }
+  // 잔디 발송관리(jandi-send-admin.js)가 차단 안내 토스트를 띄울 수 있도록 전역에 노출한다.
+  window.showPhoneReqToast = showPhoneReqToast;
 
   /* ==========================================================================
      §지도 분포 라운드(신규) — "시공사 지도 분포" 팝업. 기존 CRM 데이터(companies)를
