@@ -10,3 +10,8 @@ functions/.env*
 *.template.pdf
 *.map.json
 contract-assets/
+
+# 잔디 Apps Script(clasp): 프로젝트 연결 파일과 로그인 정보는 저장소에 올리지 않는다.
+apps-script-jandi/.clasp.json
+.clasp.json
+.clasprc.json

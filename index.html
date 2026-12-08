@@ -6582,6 +6582,10 @@ table.sales-import-table td{ padding:5px 8px; border-bottom:1px solid #EEF2F7; v
   background:var(--navy) !important; color:#fff !important;
 }
 .agr-mou-manual-chip.is-on .agr-date-chip-add{ color:#fff !important; }
+/* §잔디 MOU 체결 알림 라운드(신규) — 발송 상태 줄과 재발송 버튼 */
+.agr-mou-notice{ font-size:12px; font-weight:600; margin-left:6px; }
+.agr-mou-notice.is-ok{ color:#0F7A42; }
+.agr-mou-notice.is-error{ color:#B42318; }
 
 /* §PDF 대상 선정 재구성 라운드(신규) — 내부용 PDF 업체 선택 목록 */
 .pdf-pick-block{ margin-top:2px; }
@@ -11714,6 +11718,7 @@ html body .om-sort-btn:focus-visible{ outline:2px solid #1B4480; outline-offset:
      초기화 스크립트가 조용히 건너뛰고 로컬 전용 모드로 남는다. -->
 <script src="firebaseConfig.js" onerror="console.warn('firebaseConfig.js 없음 — 서류함이 로컬 전용 모드로 동작합니다')"></script>
 <script src="contractEsignConfig.js"></script>
+<script src="jandiNotifyConfig.js"></script>
 <link rel="stylesheet" href="contract-esign.css">
 <link rel="stylesheet" href="b2b-kpi-tab.css">
 <!-- §디자인 리프레시(2026-11): 모양만 덮어쓰는 스타일. 이 한 줄을 지우면 이전 디자인으로 돌아간다. -->
@@ -35959,6 +35964,162 @@ window.SHIN2_CRM_APP_INIT = function(){
   // §수동 MOU 체결 확정 라운드(신규) — "MOU 체결 완료" 줄에만 붙는 확정 토글 칩.
   // 날짜 칩(stageCorrections 경로)과 완전히 별개다: 이 칩은 진행단계를 전혀 바꾸지 않고
   // co.mouManualConfirm 하나만 켜고 끈다. 업체명은 코드에 들어가지 않는다.
+  /* §잔디 MOU 체결 알림 라운드(신규) — 미체결 → 체결 전환 때만 잔디로 한 번 보낸다.
+     [발송 시점] 체결 저장이 클라우드에 확인된 뒤에만 부른다(commitStageDateSave·수동 확정 칩).
+     기존 체결 업체의 수정·체결일 수정·새로고침은 전환이 아니므로 보내지 않는다(소급 발송 없음).
+     발송이 실패해도 체결 상태는 되돌리지 않는다. 중복 방지는 서버 문서(체결 건 단위)가 맡고,
+     co.jandiMouNotice는 화면 표시와 재발송 버튼용 기록이다(실패 건만 재발송 가능). */
+  function mouConfirmedNow(companyId){
+    const co = D.findCompany(companyId);
+    return !!(co && isConfirmedPartner(co, buildProgressStages(co)));
+  }
+  // 고객 인사이트 본문(잔디 메시지용). 추가 고객 메모(customerInsight.note)는 넣지 않는다.
+  // 헤더 "고객 인사이트" 팝업과 같은 저장값을 읽기만 한다 — 새 저장·새 계산 없음.
+  function mouNotifyInsightText(co){
+    const lines = [];
+    try{
+      const qDoc = D.documentsForCompany(co.id, 'questionnaire')[0];
+      if(qDoc){
+        const r = D.readConsultReview(qDoc);
+        const verdict = String(r.autoInsight.verdict || parseConsultInsightSummary(r.autoInsight.summary).verdict || '').trim();
+        if(verdict) lines.push(verdict);
+      }
+    }catch(_){}
+    const s = buildInsightPopoverSummary(co);
+    if(s){
+      if(s.oneLiner) lines.push(String(s.oneLiner).trim());
+      if(s.interestText) lines.push('관심: ' + s.interestText);
+      if(s.methodText) lines.push('공법: ' + s.methodText);
+      if(s.relationText) lines.push('관계: ' + s.relationText);
+      if(s.nextAction) lines.push('핵심: ' + s.nextAction);
+    }
+    return lines.filter((l, i, a)=> l && a.indexOf(l) === i).join('\n');
+  }
+  const mouNotifyInFlight = new Set();
+  async function notifyMouConfirmed(companyId, trigger){
+    const co = D.findCompany(companyId);
+    if(!co || !window.SHIN2_JANDI_MOU) return { ok:false, status:'failed', code:'NOT_READY' };
+    if(mouNotifyInFlight.has(companyId)) return { ok:false, status:'in_progress', code:'IN_PROGRESS' };
+    mouNotifyInFlight.add(companyId);
+    try{
+      const parsed = parsePartnerDateLabel(resolveMouDateText(co));
+      const mouDate = parsed ? parsed.display : '';
+      const card = window.SHIN2_JANDI_MOU.buildCard(co, {
+        mouDate: mouDate,
+        payTermsType: (co.payTerms && co.payTerms.type) || '',
+        insight: mouNotifyInsightText(co)
+      });
+      setAgrSaveStatus('잔디 알림 보내는 중...', 'progress');
+      const r = await window.SHIN2_JANDI_MOU.send({
+        companyId: companyId, card: card, mouKey: mouDate, trigger: trigger,
+        getToken: ()=> window.SHIN2_CONTRACT_AUTH ? window.SHIN2_CONTRACT_AUTH.sharedToken() : Promise.reject(new Error('AUTH'))
+      });
+      if(r.status !== 'in_progress'){
+        const notice = r.ok
+          ? { key: mouDate || 'none', status:'sent', at: r.sentAt || nowIso(), code: null }
+          : { key: mouDate || 'none', status:'failed', at: nowIso(), code: r.code || 'ERROR' };
+        const saved = D.updateCompanyReturningAll(companyId, { jandiMouNotice: notice });
+        if(saved && saved.list){
+          const cr = await confirmCloudSave('companies', saved.list);
+          if(!cr.ok) setAgrSaveStatus('잔디 알림 기록 저장 실패 · ' + cloudSaveErrorMessage(cr.err), 'error');
+        }
+      }
+      refreshCompanyViews(companyId);
+      if(document.getElementById('agreementPopupBody')) renderAgreementPopupBody(companyId);
+      if(r.ok) setAgrSaveStatus('잔디 알림 발송 완료', 'ok');
+      else if(r.status === 'in_progress') setAgrSaveStatus('잔디 알림을 이미 보내는 중입니다', 'progress');
+      else setAgrSaveStatus('잔디 알림 발송 실패 · 아래 "잔디 알림 다시 보내기"로 다시 보낼 수 있습니다', 'error');
+      return r;
+    } finally {
+      mouNotifyInFlight.delete(companyId);
+    }
+  }
+  // §잔디 신규 업체 등록 알림 — 수동 등록 저장이 클라우드에 확인된 뒤 한 번만 보낸다(업체당 한 번).
+  // 엑셀·파트너 가져오기 등 다른 경로는 이 함수를 부르지 않는다(기존 업체 소급 발송 금지).
+  const newCompanyNotifyInFlight = new Set();
+  function jandiDateText(iso){
+    const d = new Date(iso);
+    if(isNaN(d.getTime())) return '';
+    const p = n=> String(n).padStart(2, '0');
+    return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())}`;
+  }
+  async function notifyNewCompany(companyId, trigger){
+    const co = D.findCompany(companyId);
+    if(!co || !window.SHIN2_JANDI_MOU) return { ok:false, status:'failed', code:'NOT_READY' };
+    if(newCompanyNotifyInFlight.has(companyId)) return { ok:false, status:'in_progress', code:'IN_PROGRESS' };
+    if(co.jandiNewCompanyNotice && co.jandiNewCompanyNotice.status === 'sent') return { ok:true, status:'already_sent', sentAt: co.jandiNewCompanyNotice.at || null };
+    newCompanyNotifyInFlight.add(companyId);
+    try{
+      const card = window.SHIN2_JANDI_MOU.buildCard(co, {
+        payTermsType: (co.payTerms && co.payTerms.type) || '',
+        registeredDate: jandiDateText(co.createdAt),
+        insight: mouNotifyInsightText(co)
+      });
+      const r = await window.SHIN2_JANDI_MOU.sendNewCompany({
+        companyId: companyId, card: card, trigger: trigger,
+        getToken: ()=> window.SHIN2_CONTRACT_AUTH ? window.SHIN2_CONTRACT_AUTH.sharedToken() : Promise.reject(new Error('AUTH'))
+      });
+      if(r.status !== 'in_progress'){
+        const notice = r.ok
+          ? { status:'sent', at: r.sentAt || nowIso(), code: null }
+          : { status:'failed', at: nowIso(), code: r.code || 'ERROR' };
+        const saved = D.updateCompanyReturningAll(companyId, { jandiNewCompanyNotice: notice });
+        if(saved && saved.list){
+          const cr = await confirmCloudSave('companies', saved.list);
+          if(!cr.ok) showPhoneReqToast('잔디 알림 기록 저장에 실패했습니다');
+        }
+      }
+      return r;
+    } finally {
+      newCompanyNotifyInFlight.delete(companyId);
+    }
+  }
+  // 잔디 발송 결과를 사용자에게 한 줄로 알린다(저장은 이미 끝난 뒤라 실패해도 고객정보는 그대로다).
+  function jandiResultMessage(r, label){
+    if(r && r.ok) return '잔디 ' + label + ' 알림 발송 완료';
+    if(r && r.status === 'in_progress') return '잔디 알림을 이미 보내는 중입니다';
+    return '잔디 ' + label + ' 알림 발송 실패 · 고객정보는 저장되었습니다';
+  }
+  // §잔디 고객정보 수정 알림 — 체크박스를 켜고 저장한 경우에만, 저장 확인 뒤 MOU 토픽으로 보낸다.
+  // 실패해도 고객정보 저장은 그대로 두고, 변경 항목을 업체 기록에 남겨 다시 보낼 수 있게 한다.
+  // eventId 는 저장 한 번마다 새로 만든 값이라 같은 저장을 두 번 보내도 서버가 한 번만 처리한다.
+  const customerUpdateInFlight = new Set();
+  async function notifyCustomerUpdate(companyId, changes, eventId, trigger){
+    const co = D.findCompany(companyId);
+    if(!co || !window.SHIN2_JANDI_MOU) return { ok:false, status:'failed', code:'NOT_READY' };
+    if(customerUpdateInFlight.has(companyId)) return { ok:false, status:'in_progress', code:'IN_PROGRESS' };
+    customerUpdateInFlight.add(companyId);
+    try{
+      const card = window.SHIN2_JANDI_MOU.buildCard(co, {});
+      const r = await window.SHIN2_JANDI_MOU.sendCustomerUpdate({
+        companyId: companyId, card: card, eventId: eventId, changes: changes, trigger: trigger,
+        getToken: ()=> window.SHIN2_CONTRACT_AUTH ? window.SHIN2_CONTRACT_AUTH.sharedToken() : Promise.reject(new Error('AUTH'))
+      });
+      if(r.status !== 'in_progress'){
+        const notice = r.ok
+          ? { status:'sent', eventId: eventId, at: r.sentAt || nowIso(), code: null }
+          : { status:'failed', eventId: eventId, at: nowIso(), code: r.code || 'ERROR', changes: changes };
+        const saved = D.updateCompanyReturningAll(companyId, { jandiUpdateNotice: notice });
+        if(saved && saved.list){
+          const cr = await confirmCloudSave('companies', saved.list);
+          if(!cr.ok) showPhoneReqToast('잔디 알림 기록 저장에 실패했습니다');
+        }
+      }
+      return r;
+    } finally {
+      customerUpdateInFlight.delete(companyId);
+    }
+  }
+  // 체결 업체의 잔디 발송 상태 줄. 실패 기록이 있을 때만 재발송 버튼을 보인다(예전 업체 소급 발송 방지).
+  function agrMouNoticeHtml(co){
+    const n = co && co.jandiMouNotice;
+    if(!n || !n.status || !mouConfirmedNow(co.id)) return '';
+    if(n.status === 'sent'){
+      return `<span class="agr-mou-notice is-ok">잔디 알림 발송 완료 · ${esc(fmtDate(n.at))}</span>`;
+    }
+    return `<span class="agr-mou-notice is-error">잔디 알림 발송 실패</span>
+      <button type="button" class="agr-date-chip agr-mou-notify-retry" data-agr-mou-notify-retry="1" title="잔디 알림을 다시 보냅니다">${agrIcon('send')}<span class="agr-date-chip-add">잔디 알림 다시 보내기</span></button>`;
+  }
   function agrMouManualChipHtml(co){
     const on = !!(D.isMouManuallyConfirmed && D.isMouManuallyConfirmed(co));
     return `<button type="button" class="agr-date-chip agr-mou-manual-chip${on ? ' is-on' : ''}"
@@ -36302,6 +36463,7 @@ window.SHIN2_CRM_APP_INIT = function(){
       await nextPaint();
       const before = D.findCompany(companyId);
       const m2WasDone = stageKey === 'm2Done' && stageStateOf(before, 'm2') === 'done';
+      const mouWasConfirmed = stageKey === 'mouDone' ? mouConfirmedNow(companyId) : false;
       const result = saveStageCorrection(companyId, stageKey, patch, meta);
       if(!result.ok){
         setSaveBtnBusy(ui.btn, false, '다시 시도');
@@ -36334,6 +36496,8 @@ window.SHIN2_CRM_APP_INIT = function(){
       setAgrSaveStatus('저장됨', 'ok');
       setTimeout(()=>{ const el = document.getElementById('agrSaveStatusPill'); if(el && el.classList.contains('is-ok')) setAgrSaveStatus(''); }, 2200);
       if(stageKey === 'm2Done' && patch && patch.status === 'done' && !m2WasDone) startContractAutoPrepare(companyId);
+      // §잔디 MOU 체결 알림 — 체결일 저장으로 미체결 → 체결 전환이 일어났을 때만 한 번 보낸다.
+      if(stageKey === 'mouDone' && patch && patch.status === 'done' && window.SHIN2_JANDI_MOU && window.SHIN2_JANDI_MOU.isTransition(mouWasConfirmed, mouConfirmedNow(companyId))) notifyMouConfirmed(companyId, 'transition');
       if(stageKey === 'qReply' && patch && patch.status === 'done' && typeof window.SHIN2_OPEN_REPLY_CHECKLIST === 'function'){
         const savedCo = D.findCompany(companyId);
         window.SHIN2_OPEN_REPLY_CHECKLIST(companyId, savedCo ? savedCo.name : '');
@@ -38576,7 +38740,7 @@ window.SHIN2_CRM_APP_INIT = function(){
               ${g.key === 'meeting1' ? agrMeetingRowHtml(g, 1)
                 : g.key === 'meeting2' ? agrMeetingRowHtml(g, 2)
                 : g.subRows.map(sr=> agrStageDateChipHtml(sr, g.subRows.length > 1, sr.label.replace('질문서 ', ''))).join('')
-                  + (g.key === 'mouDone' ? (agrStageMailBtnHtml('mail-mou-docs') + agrMouManualChipHtml(co)) : '')}
+                  + (g.key === 'mouDone' ? (agrStageMailBtnHtml('mail-mou-docs') + agrMouManualChipHtml(co) + agrMouNoticeHtml(co)) : '')}
             </div>
           </div>`).join('')}
       </div>
@@ -38702,6 +38866,7 @@ window.SHIN2_CRM_APP_INIT = function(){
       btn.addEventListener('click', ()=>{
         const turnOn = btn.getAttribute('data-agr-mou-manual') === 'on';
         if(!turnOn && !confirm('이 업체의 "MOU 체결 확정"을 해제할까요?\n진행단계 데이터는 그대로 유지됩니다.')) return;
+        const wasMouConfirmed = mouConfirmedNow(co.id);
         const rec = D.setMouManualConfirm(co.id, turnOn, { by: crmCurrentUserLabel(), reason: '사용자 직접 확정' });
         if(!rec){ setAgrSaveStatus('저장 실패 · 업체를 찾지 못했습니다', 'error'); return; }
         renderAgreementPopupBody(co.id);
@@ -38709,6 +38874,8 @@ window.SHIN2_CRM_APP_INIT = function(){
         confirmCloudSave('companies', D.loadCompanies()).then(r=>{
           if(r.ok){
             setAgrSaveStatus('저장됨', 'ok');
+            // §잔디 MOU 체결 알림 — 미체결 → 체결 전환이고 저장이 확인된 뒤에만 보낸다.
+            if(window.SHIN2_JANDI_MOU && window.SHIN2_JANDI_MOU.isTransition(wasMouConfirmed, mouConfirmedNow(co.id))) notifyMouConfirmed(co.id, 'transition');
             setTimeout(()=>{ const el = document.getElementById('agrSaveStatusPill'); if(el && el.classList.contains('is-ok')) setAgrSaveStatus(''); }, 2200);
           } else setAgrSaveStatus('저장 실패 · ' + cloudSaveErrorMessage(r.err), 'error');
         });
@@ -38719,6 +38886,13 @@ window.SHIN2_CRM_APP_INIT = function(){
     // meeting-complete-date)을 그대로 완료일로 써서 commitStageDateSave(기존 날짜 저장
     // 경로, saveStageCorrection)를 그대로 호출한다 — 새 저장 로직 없음, owner도 예정 행에
     // 있던 값을 그대로 유지한다.
+    // §잔디 MOU 체결 알림 라운드(신규) — 실패한 잔디 알림만 다시 보낸다(체결 상태는 그대로).
+    body.querySelectorAll('[data-agr-mou-notify-retry]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        if(!mouConfirmedNow(co.id)) return;
+        notifyMouConfirmed(co.id, 'retry');
+      });
+    });
     body.querySelectorAll('[data-agr-meeting-complete]').forEach(btn=>{
       btn.addEventListener('click', ()=>{
         const stageKey = btn.getAttribute('data-agr-meeting-complete');
@@ -46590,7 +46764,13 @@ window.SHIN2_CRM_APP_INIT = function(){
       // §고객 진행단계 3단계 라운드: 등록폼과 완전히 같은 블록을 "수정" 화면에도 그대로
       // 넣는다(idPrefix만 'editco'로 달라 id 충돌 없음) — 값은 이 업체의 실제 저장값으로
       // 미리 채운다(resolveDealStageFormValues, 새 판정 없음).
-      + `<div class="coedit-actions">
+      // §잔디 고객정보 수정 알림 — 기본은 미체크. 체크하고 저장하면 저장 확인 뒤 MOU 토픽으로 변경 전·후를 보낸다.
+      + `<label class="coedit-jandi-send" style="display:flex;align-items:center;gap:8px;margin:12px 0 2px;font-size:13px;cursor:pointer;">
+        <input type="checkbox" id="crmFJandiSend" />
+        <span>잔디로 고객정보 변경사항 발송</span>
+      </label>
+      <div id="crmFJandiRetry"></div>
+      <div class="coedit-actions">
         <button type="button" class="co-text-action" id="crmFormCancel">취소</button>
         <button type="button" class="co-text-action primary" id="crmFormSave">저장</button>
         <span class="cdash-cloud-save-status" id="crmFormSaveStatus"></span>
@@ -46604,6 +46784,46 @@ window.SHIN2_CRM_APP_INIT = function(){
       return values;
     };
     const editInitial = readEditForm();   // 이 값과 달라진 필드만 저장한다
+    // §잔디 고객정보 수정 알림 — 폼을 연 시점의 업체 값(잔디 메시지에 실리는 항목만). 저장 뒤 변경 전·후 비교에 쓴다.
+    const jandiBeforeCard = window.SHIN2_JANDI_MOU ? window.SHIN2_JANDI_MOU.buildCard(co, {}) : null;
+    const jandiSendChk = document.getElementById('crmFJandiSend');
+    const jandiSaveBtn = document.getElementById('crmFormSave');
+    const syncJandiSaveLabel = ()=>{
+      if(!jandiSaveBtn || jandiSaveBtn.disabled) return;
+      jandiSaveBtn.textContent = jandiSendChk && jandiSendChk.checked ? '저장 및 잔디 발송' : '저장';
+    };
+    if(jandiSendChk) jandiSendChk.addEventListener('change', syncJandiSaveLabel);
+    // 실패한 잔디 알림이 있으면 다시 보내기 버튼을 보인다(변경 항목을 업체 기록에 남겨 두었다가 그대로 다시 보낸다).
+    const renderJandiRetry = ()=>{
+      const el = document.getElementById('crmFJandiRetry');
+      if(!el) return;
+      const cur = D.findCompany(co.id) || co;
+      const upd = cur.jandiUpdateNotice;
+      const nw = cur.jandiNewCompanyNotice;
+      const updFailed = !!(upd && upd.status === 'failed' && upd.changes && upd.changes.length);
+      const newFailed = !!(nw && nw.status === 'failed');
+      if(!updFailed && !newFailed){ el.innerHTML = ''; return; }
+      el.innerHTML = `<div style="font-size:12px;color:#B91C1C;margin:6px 0;">잔디 알림 발송이 실패했습니다. 고객정보는 저장되어 있습니다.
+        ${updFailed ? '<button type="button" class="co-text-action" id="crmFJandiRetryUpd">고객정보 변경 알림 다시 보내기</button>' : ''}
+        ${newFailed ? '<button type="button" class="co-text-action" id="crmFJandiRetryNew">신규 업체 등록 알림 다시 보내기</button>' : ''}
+      </div>`;
+      const b1 = document.getElementById('crmFJandiRetryUpd');
+      if(b1) b1.addEventListener('click', async ()=>{
+        b1.disabled = true;
+        const n = (D.findCompany(co.id) || co).jandiUpdateNotice || {};
+        const jr = await notifyCustomerUpdate(co.id, n.changes || [], n.eventId, 'retry');
+        showPhoneReqToast(jandiResultMessage(jr, '고객정보 변경'));
+        renderJandiRetry();
+      });
+      const b2 = document.getElementById('crmFJandiRetryNew');
+      if(b2) b2.addEventListener('click', async ()=>{
+        b2.disabled = true;
+        const nr = await notifyNewCompany(co.id, 'retry');
+        showPhoneReqToast(jandiResultMessage(nr, '신규 업체 등록'));
+        renderJandiRetry();
+      });
+    };
+    renderJandiRetry();
     bindDealStageBlock('editco');
     // §상태 동기화 점검 — 폼을 연 시점의 진행단계 값. 저장 때 이 값과 같으면(진행단계를 안 건드림)
     // applyDealStageValues를 부르지 않는다(전화번호만 고쳐도 진행단계 활동이 쌓이던 문제).
@@ -46646,6 +46866,20 @@ window.SHIN2_CRM_APP_INIT = function(){
       if(!r.ok) return; // §요청 3 — 폼은 열린 채로 입력값도 그대로 남는다, 저장 버튼을 다시 누르면 재시도된다
       cardState.chartEditing = false;
       refreshCompanyViews(co.id);   // 카드 + 목록 + MOU 진행상황(업체명·연락처가 목록에도 바로)
+      // §잔디 고객정보 수정 알림 — 체크한 경우에만, 저장이 확인된 뒤 실제로 바뀐 항목(변경 전·후)만 보낸다.
+      // 바뀐 항목이 없으면 보내지 않는다. 발송이 실패해도 고객정보 저장은 그대로 남는다.
+      if(jandiSendChk && jandiSendChk.checked){
+        const jandiAfterCard = window.SHIN2_JANDI_MOU ? window.SHIN2_JANDI_MOU.buildCard(D.findCompany(co.id) || co, {}) : null;
+        const jandiChanges = (jandiBeforeCard && jandiAfterCard) ? window.SHIN2_JANDI_MOU.diffCards(jandiBeforeCard, jandiAfterCard) : [];
+        if(!jandiChanges.length){
+          showPhoneReqToast('변경된 항목이 없어 잔디로 보내지 않았습니다');
+        } else {
+          const jandiEventId = 'upd-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+          notifyCustomerUpdate(co.id, jandiChanges, jandiEventId, 'transition').then(jr=>{
+            setTimeout(()=> showPhoneReqToast(jandiResultMessage(jr, '고객정보 변경')), 2000);
+          });
+        }
+      }
     });
   }
 
@@ -48809,6 +49043,12 @@ window.SHIN2_CRM_APP_INIT = function(){
       // 버튼은 보여준다 — "고객 이메일이 없으면 수신자 칸을 비우고 사용자가 직접
       // 입력할 수 있게" 요구사항 그대로, 메일 팝업 자체가 이미 그렇게 동작한다.
       openPostRegistrationMailPrompt(rec.id);
+      // §잔디 신규 업체 등록 알림 — 이 수동 등록 저장이 클라우드에 확인된 뒤에만 신규 업체 전용 토픽으로 보낸다.
+      // 실패해도 등록은 그대로 남는다(실패 기록은 업체에 남고 수정 화면에서 다시 보낼 수 있다).
+      const newCoId = rec.id;
+      notifyNewCompany(newCoId, 'transition').then(nr=>{
+        setTimeout(()=> showPhoneReqToast(jandiResultMessage(nr, '신규 업체 등록')), 2000);
+      });
     });
   }
 
@@ -55077,6 +55317,7 @@ else { window.addEventListener('shin2-crm-gate-passed', window.SHIN2_CRM_APP_INI
 </style>
 <script src="questionnaire-review.js"></script>
 <script src="bid-usage.js"></script>
+<script src="jandi-mou-notify.js"></script>
 <script src="contract-esign.js"></script>
 <script src="b2b-kpi-calc.js"></script>
 <script src="b2b-kpi-store.js"></script>
