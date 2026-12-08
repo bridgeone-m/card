@@ -11755,6 +11755,16 @@ html body .om-sort-btn:focus-visible{ outline:2px solid #1B4480; outline-offset:
     <div class="gate-hero-body">
       <div class="gate-hero-eyebrow">B2B CUSTOMER PLATFORM</div>
       <div class="gate-hero-title">고객관리카드</div>
+      <nav class="gate-shortcuts" aria-label="바로가기">
+        <button type="button" class="gate-shortcut" data-gate-shortcut="map">
+          <span class="gate-shortcut-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg></span>
+          <span class="gate-shortcut-text"><b>협력사 지도</b><small>지역별 협력사 분포 · 현황 조회</small></span>
+        </button>
+        <button type="button" class="gate-shortcut" data-gate-shortcut="monthly">
+          <span class="gate-shortcut-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="12" width="3.5" height="8" rx="1"/><rect x="10.25" y="8" width="3.5" height="12" rx="1"/><rect x="16.5" y="4" width="3.5" height="16" rx="1"/></svg></span>
+          <span class="gate-shortcut-text"><b>월말실적정리</b><small>월별 실적 집계 · 관리</small></span>
+        </button>
+      </nav>
     </div>
     <svg class="gate-hero-art" viewBox="0 0 600 600" fill="none" aria-hidden="true">
       <g stroke="currentColor" stroke-width="1">
@@ -11877,19 +11887,9 @@ html body .om-sort-btn:focus-visible{ outline:2px solid #1B4480; outline-offset:
       <div class="addons-wrap" id="crmAddonsWrap">
         <button type="button" class="addons-btn" id="crmAddonsBtn" aria-haspopup="true" aria-expanded="false">부가기능 <span class="addons-caret" aria-hidden="true">▾</span></button>
         <div class="addons-panel" id="crmAddonsPanel" role="menu" hidden>
-          <button type="button" class="addons-card" id="crmAddonMap" role="menuitem">
-            <span class="addons-ico addons-ico-map" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg></span>
-            <span class="addons-text"><b>협력사 지도</b><small>지역별 협력사 분포 및 현황 조회</small></span>
-            <span class="addons-chev" aria-hidden="true">›</span>
-          </button>
           <button type="button" class="addons-card" id="crmAddonJandi" role="menuitem">
             <span class="addons-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-7-8-3z"/></svg></span>
             <span class="addons-text"><b>잔디 발송관리</b><small>잔디 알림 발송 현황 · 재발송 · 수동 발송</small></span>
-            <span class="addons-chev" aria-hidden="true">›</span>
-          </button>
-          <button type="button" class="addons-card" id="crmAddonMonthly" role="menuitem">
-            <span class="addons-ico addons-ico-chart" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="12" width="3.5" height="8" rx="1"/><rect x="10.25" y="8" width="3.5" height="12" rx="1"/><rect x="16.5" y="4" width="3.5" height="16" rx="1"/></svg></span>
-            <span class="addons-text"><b>월말실적정리</b><small>월별 실적 집계 및 관리</small></span>
             <span class="addons-chev" aria-hidden="true">›</span>
           </button>
         </div>
@@ -13075,6 +13075,14 @@ window.SHIN2_ADMIN_VAULT = {"v":1,"it":310000,"s":"LR69gP2hfdC4DCenIz+Grw==","iv
   // → 2026-12 사용자 요청으로 중단: 페이지를 열 때 기록을 지우지 않는다. [로그아웃]·로그인 만료 때만 다시 묻는다.
   // 이 탭에서 사용자가 비밀번호를 직접 입력해 로그인을 시도 중인지(성공 시에만 입장 허용).
   let explicitLoginPending = false;
+  // 이 탭을 다시 열었을 때(자동로그인 기록 있음) 바로 들어가지 않고, 엔터를 눌러야 입장하는 대기 상태.
+  let resumeReady = false;
+  function setResumeMode(on){
+    resumeReady = !!on;
+    gateDesc.textContent = resumeReady ? '엔터를 누르면 입장합니다' : '비밀번호를 입력해 주세요';
+    gateEnterBtn.textContent = resumeReady ? '입장' : '로그인';
+    if(resumeReady){ try{ gatePasswordInput.focus(); }catch(e){} }
+  }
 
   function showApp(){
     if(window.SHIN2_CRM_GATE_PASSED) return; // 이미 열려 있으면 중복 초기화 이벤트를 쏘지 않는다
@@ -13090,6 +13098,7 @@ window.SHIN2_ADMIN_VAULT = {"v":1,"it":310000,"s":"LR69gP2hfdC4DCenIz+Grw==","iv
   function showGateAgain(){
     clearSessionGate();
     explicitLoginPending = false;
+    setResumeMode(false);
     window.SHIN2_CRM_GATE_PASSED = false;
     appRoot.style.display = 'none';
     gateScreen.style.display = '';
@@ -13112,7 +13121,11 @@ window.SHIN2_ADMIN_VAULT = {"v":1,"it":310000,"s":"LR69gP2hfdC4DCenIz+Grw==","iv
   function handleGateEnter(){
     const typed = gatePasswordInput.value;
     showGateError('');
-    if(!typed) return;
+    if(!typed){
+      // 자동로그인 기록이 있어 입장 대기 중이면 빈 칸에서 엔터(또는 입장 버튼)로 들어간다
+      if(resumeReady) enterApp();
+      return;
+    }
     gateEnterBtn.disabled = true;
     explicitLoginPending = true;
     // §내부직원·관리자 로그인 분리 — 관리자 비밀번호면 금고를 열어 공용 비밀번호로 로그인하고 관리자 역할을 켠다.
@@ -13136,6 +13149,29 @@ window.SHIN2_ADMIN_VAULT = {"v":1,"it":310000,"s":"LR69gP2hfdC4DCenIz+Grw==","iv
   gateEnterBtn.addEventListener('click', handleGateEnter);
   gatePasswordInput.addEventListener('keydown', (e)=>{ if(e.key === 'Enter') handleGateEnter(); });
 
+  // 로그인 화면 왼쪽 바로가기(협력사 지도·월말실적정리). 입장 전 클릭이면 목적지만 기억해 두고
+  // 비밀번호 입력을 기다린다. 입장이 끝나면(shin2-crm-gate-passed) 그때 연다.
+  const GATE_SHORTCUT_KEY = 'shin2-gate-shortcut';
+  function runGateShortcut(target){
+    if(target === 'map' && typeof window.SHIN2_OPEN_MAP_POPUP === 'function') window.SHIN2_OPEN_MAP_POPUP();
+    else if(target === 'monthly' && window.MonthlyResultsTab) window.MonthlyResultsTab.open();
+  }
+  document.querySelectorAll('[data-gate-shortcut]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const target = btn.getAttribute('data-gate-shortcut');
+      if(window.SHIN2_CRM_GATE_PASSED){ runGateShortcut(target); return; }
+      try{ sessionStorage.setItem(GATE_SHORTCUT_KEY, target); }catch(e){}
+      showGateError('');
+      gateDesc.textContent = (target === 'map' ? '협력사 지도' : '월말실적정리') + '를 열려면 비밀번호를 입력해 주세요';
+      try{ gatePasswordInput.focus(); }catch(e){}
+    });
+  });
+  window.addEventListener('shin2-crm-gate-passed', ()=>{
+    let target = null;
+    try{ target = sessionStorage.getItem(GATE_SHORTCUT_KEY); sessionStorage.removeItem(GATE_SHORTCUT_KEY); }catch(e){}
+    if(target) setTimeout(()=> runGateShortcut(target), 800);
+  });
+
   // §요청 4 — onAuthStateChanged(아래 module 블록)는 로그인 성공/로그아웃/세션 만료
   // 어느 쪽이든 'shin2-crm-firebase-ready'를 쏜다(다른 화면들도 이미 이 이벤트로
   // "인증 상태를 한 번 확인했다"만 판단하고 있어 그 의미를 그대로 둔다). 여기서는
@@ -13149,12 +13185,14 @@ window.SHIN2_ADMIN_VAULT = {"v":1,"it":310000,"s":"LR69gP2hfdC4DCenIz+Grw==","iv
     const signedIn = !!(ST && ST.isSignedIn && ST.isSignedIn());
     // Firebase 로그인 + 이 탭의 세션 게이트(새로고침) 또는 방금 직접 입력한 비밀번호가
     // 모두 있어야 입장. Firebase 로그인 유지만으로는 자동 입장하지 않는다.
-    if(signedIn && (hasSessionGate() || explicitLoginPending)) enterApp();
+    if(signedIn && explicitLoginPending) enterApp();
+    else if(signedIn && hasSessionGate()) setResumeMode(true); // 자동 입장하지 않고 엔터를 기다린다
     else if(!signedIn && window.SHIN2_CRM_GATE_PASSED) showGateAgain();
     else if(!signedIn) clearSessionGate();
   });
   function enterApp(){
     explicitLoginPending = false;
+    setResumeMode(false);
     // 자동로그인 체크 시에만 이 PC에 입장 기록을 남긴다(해제하면 다음 페이지 열기 때 다시 묻는다)
     const autoChk = document.getElementById('gateAutoLoginChk');
     if(!autoChk || autoChk.checked) setSessionGate(); else clearSessionGate();
