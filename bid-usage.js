@@ -312,7 +312,9 @@
       var owners = '<div style="padding:10px 12px;font-size:12px;line-height:1.6;color:#4B5563">' +
         ((r.owners && r.owners.length) ? r.owners.map(function (o) { return '<div>' + esc(o.name) + ' <span class="bu-cnt">' + o.n + '건</span></div>'; }).join('') : '—') + '</div>';
       var detail = '<div style="padding:12px 14px;background:#FAFBFD;border-top:1px solid #E5E7EB">' +
-        '<div style="font-weight:800;font-size:14px;color:#13243E;margin-bottom:10px">' + esc(r.name) + '</div>' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(135deg,#14284B,#24497F);color:#fff;border-radius:10px;padding:10px 14px;margin-bottom:12px;box-shadow:0 2px 6px rgba(20,40,75,.18)">' +
+        '<span style="font-weight:800;font-size:15px;letter-spacing:-.01em">' + esc(r.name) + '</span>' +
+        '<span style="font-size:11.5px;font-weight:600;opacity:.85">2026년 낙찰 상세 · 우리 POUR vs 타공법</span></div>' +
         '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:12px">' +
         '<div style="min-width:0;border:2px solid #2563EB;border-radius:10px;padding:10px;background:#fff"><div style="font-weight:700;color:#1D4ED8;margin-bottom:6px">우리 POUR · 2026년 ' + ((r.pourList || []).length) + '건</div>' + listTable(r.pourList, false) + '</div>' +
         '<div style="min-width:0;border:2px solid #E8590C;border-radius:10px;padding:10px;background:#fff"><div style="font-weight:700;color:#B4480A;margin-bottom:6px">타공법 · 2026년 ' + ((r.otherList || []).length) + '건</div>' + listTable(r.otherList, true) + '</div></div></div>';
