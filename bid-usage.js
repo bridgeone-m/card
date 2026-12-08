@@ -229,18 +229,22 @@
   function methodForYear(items, companyName, year, cls) {
     var key = normalizeName(companyName);
     var y = String(year);
-    var n = 0, amount = 0, cats = [], owners = [];
+    var n = 0, amount = 0, cats = [], owners = [], list = [];
     (items || []).forEach(function (it) {
       if (normalizeName(it[COL.partner]) !== key) return;
       if (String(it[COL.noticeDate] || '').slice(0, 4) !== y) return;
       if (classifyMethod(it[COL.method]) !== cls) return;
       n++;
-      amount += toNumber(it[COL.amount]);
+      var amt = toNumber(it[COL.amount]);
+      amount += amt;
       cats.push(String(it[COL.work] || '').trim());
       var o = String(it[COL.owner] || '').trim();
       if (o) owners.push(o);
+      list.push({ noticeDate: String(it[COL.noticeDate] || ''), site: String(it[COL.site] || ''), work: String(it[COL.work] || ''),
+        amount: amt, owner: o, methodName: String(it[COL.methodName] || '') });
     });
-    return { n: n, amount: amount, cat: topOf(cats), owners: topNOf(owners, 2) };
+    list.sort(function (a, b) { return b.noticeDate.localeCompare(a.noticeDate); });
+    return { n: n, amount: amount, cat: topOf(cats), owners: topNOf(owners, 2), list: list };
   }
 
   /* 타공법 건 요약 (연도별). 팝업과 같은 기준: 타공법 단독 + 복수(타공 포함). */
@@ -258,51 +262,66 @@
   function buildCompareTableHtml(rows) {
     var money = function (n) { return n ? (n / 100000000).toFixed(2).replace(/\.?0+$/, '') + '억' : '0원'; };
     if (!rows || !rows.length) return '<div class="bu-empty">표시할 업체가 없습니다.</div>';
-    /* 좌우 막대는 같은 눈금을 쓴다: 전체 최대 건수를 100%로 본다.
-     * 막대는 숫자 아래 줄에 두고 칸 너비 안에서만 늘어나므로 옆 칸을 침범하지 않는다. */
+    /* 좌우 색 탭(막대)은 같은 눈금: 전체 최대 건수를 100%로 본다. 탭 안에는 메인 공종과 건수를 넣으므로 최소 폭 96px을 둔다. */
     var max = 0;
     rows.forEach(function (r) { max = Math.max(max, r.pour || 0, r.other || 0); });
-    var barW = function (n) {
-      if (!n || !max) return '0';
-      return 'max(2px, ' + ((n / max) * 100).toFixed(2) + '%)';
+    var tabW = function (n) {
+      if (!n || !max) return '96px';
+      return 'max(96px, ' + ((n / max) * 100).toFixed(2) + '%)';
     };
-    var GRID = 'display:grid;grid-template-columns:170px minmax(160px,1fr) minmax(160px,1fr) 230px 190px;align-items:center;';
+    var GRID = 'display:grid;grid-template-columns:170px minmax(200px,1fr) minmax(200px,1fr) 190px;align-items:center;';
     var LEFT = 'border-right:2px solid #CBD5E1;';
+    var td = function (v, extra) { return '<td style="padding:6px;border-top:1px solid #E6ECF3;vertical-align:top;' + (extra || '') + '">' + v + '</td>'; };
+    var th = function (v) { return '<th style="padding:6px;text-align:left;color:#5B6B82;background:#F8FAFC;position:sticky;top:0">' + v + '</th>'; };
+    /* 펼친 상세: 해당 연도(2026) 낙찰 건 목록 */
+    var listTable = function (list, isOther) {
+      if (!list || !list.length) return '<div class="bu-empty">해당 건이 없습니다.</div>';
+      var heads = ['공고일', '현장명', '공종', '낙찰금액'].concat(isOther ? ['공법 보유사', '공법명'] : []);
+      var trs = list.map(function (x) {
+        return '<tr>' + td(esc(x.noticeDate)) + td(esc(x.site)) + td(esc(x.work)) +
+          td(esc(money(x.amount)), 'text-align:right;font-variant-numeric:tabular-nums') +
+          (isOther ? td(esc(x.owner || '—')) + td(esc(x.methodName || '—')) : '') + '</tr>';
+      }).join('');
+      return '<div style="max-height:320px;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr>' +
+        heads.map(th).join('') + '</tr></thead><tbody>' + trs + '</tbody></table></div>';
+    };
+    /* 색 탭: 파랑(우리 POUR)·주황(타공). 안에 메인 공종과 건수를 넣는다. */
+    var tab = function (kind, c, n) {
+      var bg = kind === 'pour' ? '#2563EB' : '#E8590C';
+      var text = c ? esc(c.name) + ' ' + c.n + '건' : '—';
+      return '<div style="height:26px;width:' + tabW(n) + ';max-width:100%;box-sizing:border-box;background:' + bg +
+        ';color:#fff;border-radius:6px;padding:0 10px;display:flex;align-items:center;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' +
+        text + '</div>';
+    };
     var head = '<div style="' + GRID + 'background:#F3F4F6;font-size:12px;font-weight:700;color:#374151">' +
       '<div style="padding:9px 12px">업체명 · 비교</div>' +
-      '<div style="padding:9px 12px;text-align:right;color:#1D4ED8;' + LEFT + '">← 우리 POUR 시공실적</div>' +
-      '<div style="padding:9px 12px;color:#B4480A">타공법 실적 →</div>' +
-      '<div style="padding:9px 12px">메인 공종</div>' +
+      '<div style="padding:9px 12px;text-align:right;color:#1D4ED8;' + LEFT + '">← 우리 POUR 시공실적 · 메인 공종</div>' +
+      '<div style="padding:9px 12px;color:#B4480A">타공법 실적 · 메인 공종 →</div>' +
       '<div style="padding:9px 12px">타사 (공법 보유사)</div></div>';
-    /* 메인 공종 한 줄: [우리]/[타공] 꼬리표 + 공종명 + 건수 */
-    var catLine = function (kind, label, c) {
-      var tag = kind === 'pour' ? 'background:#E8F0FE;color:#1D4ED8' : 'background:#FFF0E6;color:#B4480A';
-      return '<div style="display:flex;align-items:center;gap:6px;margin:3px 0">' +
-        '<span style="font-size:11px;font-weight:700;border-radius:4px;padding:2px 6px;white-space:nowrap;' + tag + '">' + label + '</span>' +
-        '<span style="color:#111827">' + (c ? esc(c.name) + ' <b style="color:#374151">' + c.n + '건</b>' : '—') + '</span></div>';
-    };
     var body = rows.map(function (r) {
       var name = '<div style="padding:10px 12px"><div style="font-weight:700;font-size:13px">' + esc(r.name) + '</div>' +
         '<div style="margin-top:4px"><span class="bu-chip is-' + esc(r.key) + '">' + esc(r.label) + '</span></div></div>';
-      /* 우리 POUR: 오른쪽 정렬, 가운데 선에 막대가 붙는다. */
-      var pourSide = '<div style="padding:10px 12px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;' + LEFT + '">' +
-        '<span style="font-variant-numeric:tabular-nums;font-weight:700;color:#1D4ED8">' + r.pour + '건</span>' +
-        '<i style="display:block;height:14px;width:' + barW(r.pour) + ';background:#2563EB;border-radius:3px"></i>' +
-        '<span style="font-size:12px;color:#6B7280;font-variant-numeric:tabular-nums">' + esc(money(r.pourAmt)) + '</span></div>';
-      /* 타공법: 왼쪽 정렬, 가운데 선에서 막대가 시작한다. */
-      var otherSide = '<div style="padding:10px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:4px">' +
-        '<span style="font-variant-numeric:tabular-nums;font-weight:700;color:#B4480A">' + r.other + '건</span>' +
-        '<i style="display:block;height:14px;width:' + barW(r.other) + ';background:#E8590C;border-radius:3px"></i>' +
-        '<span style="font-size:12px;color:#6B7280;font-variant-numeric:tabular-nums">' + esc(money(r.otherAmt)) + '</span></div>';
-      var main = '<div style="padding:10px 12px;font-size:12px;line-height:1.5">' +
-        catLine('pour', '우리', r.pourCat) + catLine('other', '타공', r.otherCat) + '</div>';
+      /* 우리 POUR: 오른쪽 정렬, 가운데 선 쪽에 탭이 붙는다. */
+      var pourSide = '<div style="padding:10px 12px;display:flex;flex-direction:column;align-items:flex-end;gap:5px;' + LEFT + '">' +
+        '<span style="font-size:12px;color:#1D4ED8;font-weight:700;font-variant-numeric:tabular-nums">' + r.pour + '건 · ' + esc(money(r.pourAmt)) + '</span>' +
+        tab('pour', r.pourCat, r.pour) + '</div>';
+      /* 타공법: 왼쪽 정렬, 가운데 선에서 탭이 시작한다. */
+      var otherSide = '<div style="padding:10px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:5px">' +
+        '<span style="font-size:12px;color:#B4480A;font-weight:700;font-variant-numeric:tabular-nums">' + r.other + '건 · ' + esc(money(r.otherAmt)) + '</span>' +
+        tab('other', r.otherCat, r.other) + '</div>';
       var owners = '<div style="padding:10px 12px;font-size:12px;line-height:1.6;color:#4B5563">' +
         ((r.owners && r.owners.length) ? r.owners.map(function (o) { return '<div>' + esc(o.name) + ' <span class="bu-cnt">' + o.n + '건</span></div>'; }).join('') : '—') + '</div>';
-      return '<div style="' + GRID + 'border-top:1px solid #E5E7EB;font-size:13px">' + name + pourSide + otherSide + main + owners + '</div>';
+      var detail = '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:12px;padding:12px 14px;background:#FAFBFD;border-top:1px solid #E5E7EB">' +
+        '<div style="min-width:0"><div style="font-weight:700;color:#1D4ED8;margin-bottom:6px">우리 POUR · 2026년 ' + ((r.pourList || []).length) + '건</div>' + listTable(r.pourList, false) + '</div>' +
+        '<div style="min-width:0"><div style="font-weight:700;color:#B4480A;margin-bottom:6px">타공법 · 2026년 ' + ((r.otherList || []).length) + '건</div>' + listTable(r.otherList, true) + '</div></div>';
+      return '<details class="bu-cmp-row" style="border-top:1px solid #E5E7EB"><summary style="list-style:none;cursor:pointer">' +
+        '<div style="' + GRID + 'font-size:13px">' + name + pourSide + otherSide + owners + '</div></summary>' + detail + '</details>';
     }).join('');
+    /* 펼침 표시(▶) 숨김, 행에 마우스를 올리면 배경 */
+    var style = '<style>.bu-cmp-row>summary::-webkit-details-marker{display:none}.bu-cmp-row>summary:hover{background:#F8FAFC}.bu-cmp-row>summary:focus-visible{outline:2px solid #2563EB;outline-offset:-2px}</style>';
     /* 좁은 화면에서는 가로로 밀어서 본다. 표 자체는 최소 폭을 지킨다. */
-    return '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch">' +
-      '<div class="bu-cmp-table" style="min-width:900px;border:1px solid #E5E7EB;border-radius:10px;overflow:hidden;background:#fff">' +
+    return style + '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch">' +
+      '<div class="bu-cmp-table" style="min-width:820px;border:1px solid #E5E7EB;border-radius:10px;overflow:hidden;background:#fff">' +
       head + body + '</div></div>';
   }
 

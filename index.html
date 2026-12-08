@@ -35540,14 +35540,14 @@ window.SHIN2_CRM_APP_INIT = function(){
         if(bidCompareOnlyOther && !oy.n) return;
         const c = BU.compareLabel(py.n, oy.n);
         rows.push({ name: co.name, pour: py.n, pourAmt: py.amount, other: oy.n, otherAmt: oy.amount, key: c.key, label: c.label,
-          pourCat: py.cat, otherCat: oy.cat, owners: oy.owners });
+          pourCat: py.cat, otherCat: oy.cat, owners: oy.owners, pourList: py.list, otherList: oy.list });
       });
       rows.sort((a, b)=> (b.other - a.other) || (b.pour - a.pour));
       const heading = bidCompareOnlyOther ? '타공법 이용 업체' : '타공법 비교';
       const scope = bidCompareOnlyOther ? '2026년 타공법 낙찰이 있는 곳' : '2026년 실적이 있는 곳';
       v.innerHTML = '<div class="bu-sec"><div class="bu-title">' + heading + ' <span class="bu-sub">(2026년 기준, ' + scope + ' ' + rows.length + '곳)</span></div>' +
         BU.buildCompareTableHtml(rows) +
-        '<div class="bu-note">우리 POUR·타공 건수, 금액, 공종, 타사는 모두 2026년 공고일 기준(분석_낙찰상세)입니다. 기준: 타공법 ÷ 우리 POUR 건수 — 1.5 이상 많음, 0.67 이하 적음, 그 사이 평균. 집계가 아직 일부만 모인 상태이며, 0건은 실적 없음이 확정된 것이 아닙니다.</div></div>';
+        '<div class="bu-note">우리 POUR·타공 건수, 금액, 공종, 타사는 모두 2026년 공고일 기준(분석_낙찰상세)입니다. 줄을 누르면 2026년 낙찰 상세 목록이 펼쳐집니다. 기준: 타공법 ÷ 우리 POUR 건수 — 1.5 이상 많음, 0.67 이하 적음, 그 사이 평균. 집계가 아직 일부만 모인 상태이며, 0건은 실적 없음이 확정된 것이 아닙니다.</div></div>';
     }catch(e){
       v.innerHTML = '<div class="bu-sec"><div class="bu-title">타공법 비교</div><div class="bu-empty">시트 자료를 불러오지 못했습니다 (' + esc(String((e && e.message) || e)) + ')</div></div>';
     }

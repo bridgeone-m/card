@@ -156,6 +156,10 @@ test('연도별 타공 요약: 해당 연도 공고만, 타공법 이용 건(OTH
   assert.strictEqual(y.amount, 180000000);          // 1억 + 0.5억 + 0.3억
   assert.strictEqual(y.cat.name, '재도장');          // 2건으로 최다
   assert.strictEqual(y.owners[0].name, '바이오크리트'); // 2건으로 최다
+  // 상세 목록: 2026년 타공 3건, 공고일 최근순
+  assert.strictEqual(y.list.length, 3);
+  assert.strictEqual(y.list[0].noticeDate, '2026-03-01');
+  assert.strictEqual(y.list[2].noticeDate, '2026-01-05');
   assert.strictEqual(B.otherForYear(items, '테스트건설', '2025').n, 1);
   assert.strictEqual(B.otherForYear(items, '없는업체', '2026').n, 0);
   // POUR 단독 건: 2026년 1건(7,000만), 2025년 없음
@@ -172,14 +176,17 @@ test('업체별 비교 표(좌우 막대): 같은 눈금, 우리/타공 머리�
     { name: 'B', pour: 2, pourAmt: 0, other: 30, otherAmt: 0, key: 'more', label: '많음', pourCat: null, otherCat: null, owners: [] },
   ];
   const html = B.buildCompareTableHtml(rows);
-  assert.ok(html.includes('← 우리 POUR 시공실적'));
-  assert.ok(html.includes('타공법 실적 →'));
-  // 최다 건수(37)가 막대 100%
-  assert.ok(html.includes('max(2px, 100.00%)'));
+  assert.ok(html.includes('← 우리 POUR 시공실적 · 메인 공종'));
+  assert.ok(html.includes('타공법 실적 · 메인 공종 →'));
+  // 최다 건수(37)가 탭 100%, 탭 최소 폭 96px
+  assert.ok(html.includes('max(96px, 100.00%)'));
   // 9건은 37건의 24.32%
-  assert.ok(html.includes('max(2px, 24.32%)'));
-  // 메인 공종 꼬리표
-  assert.ok(html.includes('>우리<') && html.includes('>타공<'));
+  assert.ok(html.includes('max(96px, 24.32%)'));
+  // 탭 안에 메인 공종과 건수
+  assert.ok(html.includes('재도장 17건'));
+  assert.ok(html.includes('기타 10건'));
+  // 줄을 누르면 펼쳐지는 상세(details)
+  assert.ok(html.includes('<details class="bu-cmp-row"'));
   // 빈 값은 '—'
   assert.ok(html.includes('—'));
   assert.ok(html.includes('바이오크리트'));
