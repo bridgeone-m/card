@@ -36165,10 +36165,15 @@ window.SHIN2_CRM_APP_INIT = function(){
         const notice = r.ok
           ? { status:'sent', eventId: eventId, at: r.sentAt || new Date().toISOString(), code: null }
           : { status: r.status === 'unknown' ? 'unknown' : 'failed', eventId: eventId, at: new Date().toISOString(), code: r.code || 'ERROR', changes: changes };
-        const saved = D.updateCompanyReturningAll(companyId, { jandiUpdateNotice: notice });
-        if(saved && saved.list){
-          const cr = await confirmCloudSave('companies', saved.list);
-          if(!cr.ok) showPhoneReqToast('잔디 알림 기록 저장에 실패했습니다');
+        // 기록 저장이 실패해도 발송 결과(r)는 호출한 화면에 돌려준다.
+        try{
+          const saved = D.updateCompanyReturningAll(companyId, { jandiUpdateNotice: notice });
+          if(saved && saved.list){
+            const cr = await confirmCloudSave('companies', saved.list);
+            if(!cr.ok) showPhoneReqToast('잔디 알림 기록 저장에 실패했습니다');
+          }
+        }catch(err){
+          showPhoneReqToast('잔디 알림 기록 저장에 실패했습니다');
         }
       }
       return r;

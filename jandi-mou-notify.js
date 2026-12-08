@@ -77,6 +77,8 @@
     var getToken = o.getToken;
     return Promise.resolve()
       .then(function () { return getToken ? getToken() : ''; })
+      // 토큰을 못 받으면(로그인 만료 등) 요청을 보내기 전에 AUTH 로 실패시킨다. 이 경우 서버에 보내지 않았으므로 '확인 필요'가 아니다.
+      .catch(function () { return ''; })
       .then(function (token) {
         if (!token) throw Object.assign(new Error('AUTH'), { code: 'AUTH' });
         var controller = typeof AbortController === 'function' ? new AbortController() : null;
