@@ -224,21 +224,39 @@
     return { cat: topOf(cats), owners: topNOf(owners, 2) };
   }
 
+  /* 업체 한 곳의 연도별 타공법 낙찰 요약. 공고일의 연도가 year인 행만 센다 (타공법 이용 = classifyMethod OTHER, 팝업과 같은 기준).
+   * 반환 {n, amount, cat, owners}: n 건수, amount 낙찰금액 합계, cat 최다 공종(topOf), owners 타사 상위 2곳(topNOf). */
+  function otherForYear(items, companyName, year) {
+    var key = normalizeName(companyName);
+    var y = String(year);
+    var n = 0, amount = 0, cats = [], owners = [];
+    (items || []).forEach(function (it) {
+      if (normalizeName(it[COL.partner]) !== key) return;
+      if (String(it[COL.noticeDate] || '').slice(0, 4) !== y) return;
+      if (classifyMethod(it[COL.method]) !== 'OTHER') return;
+      n++;
+      amount += toNumber(it[COL.amount]);
+      cats.push(String(it[COL.work] || '').trim());
+      var o = String(it[COL.owner] || '').trim();
+      if (o) owners.push(o);
+    });
+    return { n: n, amount: amount, cat: topOf(cats), owners: topNOf(owners, 2) };
+  }
+
   /* 업체별 비교 표. rows: [{name, pour, pourAmt, other, otherAmt, key, label, pourCat, otherCat, owners}]
    * pourCat/otherCat: topOf 결과(또는 null), owners: topNOf 결과 배열(또는 빈 배열). 없으면 '—'. */
   function buildCompareTableHtml(rows) {
     var money = function (n) { return n ? (n / 100000000).toFixed(2).replace(/\.?0+$/, '') + '억' : '0원'; };
-    var catText = function (c) { return c ? esc(c.name) + ' <span class="bu-cnt">' + c.n + '건</span>' : '—'; };
-    var ownerText = function (list) {
-      return (list && list.length) ? list.map(function (o) { return esc(o.name) + ' <span class="bu-cnt">' + o.n + '건</span>'; }).join(' · ') : '—';
-    };
     if (!rows || !rows.length) return '<div class="bu-empty">표시할 업체가 없습니다.</div>';
-    /* 좌우 막대는 같은 눈금을 쓴다: 전체 최대 건수를 기준으로 비율을 정한다. */
+    /* 좌우 막대는 같은 눈금을 쓴다: 전체 최대 건수를 100%로 본다.
+     * 막대는 숫자 아래 줄에 두고 칸 너비 안에서만 늘어나므로 옆 칸을 침범하지 않는다. */
     var max = 0;
     rows.forEach(function (r) { max = Math.max(max, r.pour || 0, r.other || 0); });
-    var ratio = function (n) { return max ? (n || 0) / max : 0; };
-    var barW = function (n) { return 'calc((100% - 70px) * ' + ratio(n).toFixed(4) + ')'; };
-    var GRID = 'display:grid;grid-template-columns:180px minmax(220px,1fr) minmax(220px,1fr) 170px 180px;align-items:center;';
+    var barW = function (n) {
+      if (!n || !max) return '0';
+      return 'max(2px, ' + ((n / max) * 100).toFixed(2) + '%)';
+    };
+    var GRID = 'display:grid;grid-template-columns:170px minmax(160px,1fr) minmax(160px,1fr) 230px 190px;align-items:center;';
     var LEFT = 'border-right:2px solid #CBD5E1;';
     var head = '<div style="' + GRID + 'background:#F3F4F6;font-size:12px;font-weight:700;color:#374151">' +
       '<div style="padding:9px 12px">업체명 · 비교</div>' +
@@ -246,30 +264,35 @@
       '<div style="padding:9px 12px;color:#B4480A">타공법 실적 →</div>' +
       '<div style="padding:9px 12px">메인 공종</div>' +
       '<div style="padding:9px 12px">타사 (공법 보유사)</div></div>';
+    /* 메인 공종 한 줄: [우리]/[타공] 꼬리표 + 공종명 + 건수 */
+    var catLine = function (kind, label, c) {
+      var tag = kind === 'pour' ? 'background:#E8F0FE;color:#1D4ED8' : 'background:#FFF0E6;color:#B4480A';
+      return '<div style="display:flex;align-items:center;gap:6px;margin:3px 0">' +
+        '<span style="font-size:11px;font-weight:700;border-radius:4px;padding:2px 6px;white-space:nowrap;' + tag + '">' + label + '</span>' +
+        '<span style="color:#111827">' + (c ? esc(c.name) + ' <b style="color:#374151">' + c.n + '건</b>' : '—') + '</span></div>';
+    };
     var body = rows.map(function (r) {
       var name = '<div style="padding:10px 12px"><div style="font-weight:700;font-size:13px">' + esc(r.name) + '</div>' +
         '<div style="margin-top:4px"><span class="bu-chip is-' + esc(r.key) + '">' + esc(r.label) + '</span></div></div>';
-      /* 우리 POUR: 막대가 가운데 선 쪽(오른쪽 끝)에 붙고, 건수는 막대 왼쪽에 둔다. */
-      var pourSide = '<div style="padding:10px 12px;display:flex;flex-direction:column;align-items:flex-end;gap:3px;' + LEFT + '">' +
-        '<div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;width:100%">' +
-        '<span style="font-variant-numeric:tabular-nums;font-weight:700;color:#1D4ED8;white-space:nowrap">' + r.pour + '건</span>' +
-        '<i style="display:block;height:14px;width:' + barW(r.pour) + ';background:#2563EB;border-radius:3px"></i></div>' +
-        '<div style="font-size:12px;color:#6B7280">' + esc(money(r.pourAmt)) + '</div></div>';
-      /* 타공법: 막대가 가운데 선에서 시작해 오른쪽으로 뻗고, 건수는 막대 오른쪽에 둔다. */
-      var otherSide = '<div style="padding:10px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:3px">' +
-        '<div style="display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%">' +
+      /* 우리 POUR: 오른쪽 정렬, 가운데 선에 막대가 붙는다. */
+      var pourSide = '<div style="padding:10px 12px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;' + LEFT + '">' +
+        '<span style="font-variant-numeric:tabular-nums;font-weight:700;color:#1D4ED8">' + r.pour + '건</span>' +
+        '<i style="display:block;height:14px;width:' + barW(r.pour) + ';background:#2563EB;border-radius:3px"></i>' +
+        '<span style="font-size:12px;color:#6B7280;font-variant-numeric:tabular-nums">' + esc(money(r.pourAmt)) + '</span></div>';
+      /* 타공법: 왼쪽 정렬, 가운데 선에서 막대가 시작한다. */
+      var otherSide = '<div style="padding:10px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:4px">' +
+        '<span style="font-variant-numeric:tabular-nums;font-weight:700;color:#B4480A">' + r.other + '건</span>' +
         '<i style="display:block;height:14px;width:' + barW(r.other) + ';background:#E8590C;border-radius:3px"></i>' +
-        '<span style="font-variant-numeric:tabular-nums;font-weight:700;color:#B4480A;white-space:nowrap">' + r.other + '건</span></div>' +
-        '<div style="font-size:12px;color:#6B7280">' + esc(money(r.otherAmt)) + '</div></div>';
-      var main = '<div style="padding:10px 12px;font-size:12px;line-height:1.7;color:#374151">' +
-        '<div><span style="color:#1D4ED8;font-weight:700">우리</span> ' + catText(r.pourCat) + '</div>' +
-        '<div><span style="color:#B4480A;font-weight:700">타공</span> ' + catText(r.otherCat) + '</div></div>';
-      var owners = '<div style="padding:10px 12px;font-size:12px;line-height:1.6;color:#4B5563">' + ownerText(r.owners) + '</div>';
+        '<span style="font-size:12px;color:#6B7280;font-variant-numeric:tabular-nums">' + esc(money(r.otherAmt)) + '</span></div>';
+      var main = '<div style="padding:10px 12px;font-size:12px;line-height:1.5">' +
+        catLine('pour', '우리', r.pourCat) + catLine('other', '타공', r.otherCat) + '</div>';
+      var owners = '<div style="padding:10px 12px;font-size:12px;line-height:1.6;color:#4B5563">' +
+        ((r.owners && r.owners.length) ? r.owners.map(function (o) { return '<div>' + esc(o.name) + ' <span class="bu-cnt">' + o.n + '건</span></div>'; }).join('') : '—') + '</div>';
       return '<div style="' + GRID + 'border-top:1px solid #E5E7EB;font-size:13px">' + name + pourSide + otherSide + main + owners + '</div>';
     }).join('');
     /* 좁은 화면에서는 가로로 밀어서 본다. 표 자체는 최소 폭을 지킨다. */
     return '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch">' +
-      '<div class="bu-cmp-table" style="min-width:820px;border:1px solid #E5E7EB;border-radius:10px;overflow:hidden;background:#fff">' +
+      '<div class="bu-cmp-table" style="min-width:900px;border:1px solid #E5E7EB;border-radius:10px;overflow:hidden;background:#fff">' +
       head + body + '</div></div>';
   }
 
@@ -321,7 +344,7 @@
     normalizeName: normalizeName, classifyMethod: classifyMethod, usageForPartner: usageForPartner,
     parseSummary: parseSummary, compareLabel: compareLabel, buildSectionHtml: buildSectionHtml,
     buildCompareTableHtml: buildCompareTableHtml, buildOtherSitesHtml: buildOtherSitesHtml,
-    topOf: topOf, topNOf: topNOf, otherProfile: otherProfile,
+    topOf: topOf, topNOf: topNOf, otherProfile: otherProfile, otherForYear: otherForYear,
     normSite: normSite, findAwardForSite: findAwardForSite };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.BidUsage = api;

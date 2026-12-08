@@ -143,6 +143,23 @@ test('업체별 비교 표: 업체명 이스케이프, 비교 라벨 표시, 빈
   assert.ok(B.buildCompareTableHtml([]).includes('표시할 업체가 없습니다'));
 });
 
+test('연도별 타공 요약: 해당 연도 공고만, 타공법 이용 건(OTHER) 기준, 최다 공종·타사 상위 2곳', () => {
+  const items = [
+    { '협력사명': '(주)테스트건설', '공고일': '2026-03-01', '낙찰금액': '100000000', '공종': '재도장', '공고상 공법구분': '타공법 단독', '공법 보유사': '바이오크리트' },
+    { '협력사명': '(주)테스트건설', '공고일': '2026-02-01', '낙찰금액': '50000000', '공종': '재도장', '공고상 공법구분': '타공법 단독', '공법 보유사': '4A시스템' },
+    { '협력사명': '(주)테스트건설', '공고일': '2026-01-05', '낙찰금액': '30000000', '공종': '기타', '공고상 공법구분': '복수: POUR+타(실적 미확정)', '공법 보유사': '바이오크리트' },
+    { '협력사명': '(주)테스트건설', '공고일': '2025-12-02', '낙찰금액': '999000000', '공종': '기타', '공고상 공법구분': '타공법 단독', '공법 보유사': '4A시스템' },
+    { '협력사명': '(주)테스트건설', '공고일': '2026-04-01', '낙찰금액': '70000000', '공종': '슬라브', '공고상 공법구분': 'POUR 단독', '공법 보유사': '' },
+  ];
+  const y = B.otherForYear(items, '테스트건설', '2026');
+  assert.strictEqual(y.n, 3);                       // 2025년 행과 POUR 단독은 제외
+  assert.strictEqual(y.amount, 180000000);          // 1억 + 0.5억 + 0.3억
+  assert.strictEqual(y.cat.name, '재도장');          // 2건으로 최다
+  assert.strictEqual(y.owners[0].name, '바이오크리트'); // 2건으로 최다
+  assert.strictEqual(B.otherForYear(items, '테스트건설', '2025').n, 1);
+  assert.strictEqual(B.otherForYear(items, '없는업체', '2026').n, 0);
+});
+
 test('업체별 비교 표(좌우 막대): 같은 눈금, 우리/타공 머리글, 최다 건수 막대는 100%', () => {
   const rows = [
     { name: 'A', pour: 9, pourAmt: 0, other: 37, otherAmt: 0, key: 'more', label: '많음', pourCat: { name: '재도장', n: 17 }, otherCat: { name: '기타', n: 10 }, owners: [{ name: '바이오크리트', n: 11 }] },
@@ -151,10 +168,12 @@ test('업체별 비교 표(좌우 막대): 같은 눈금, 우리/타공 머리�
   const html = B.buildCompareTableHtml(rows);
   assert.ok(html.includes('← 우리 POUR 시공실적'));
   assert.ok(html.includes('타공법 실적 →'));
-  // 최다 건수(37)가 막대 100%: calc((100% - 70px) * 1.0000)
-  assert.ok(html.includes('calc((100% - 70px) * 1.0000)'));
-  // 9건은 37건의 0.2432배
-  assert.ok(html.includes('calc((100% - 70px) * 0.2432)'));
+  // 최다 건수(37)가 막대 100%
+  assert.ok(html.includes('max(2px, 100.00%)'));
+  // 9건은 37건의 24.32%
+  assert.ok(html.includes('max(2px, 24.32%)'));
+  // 메인 공종 꼬리표
+  assert.ok(html.includes('>우리<') && html.includes('>타공<'));
   // 빈 값은 '—'
   assert.ok(html.includes('—'));
   assert.ok(html.includes('바이오크리트'));
