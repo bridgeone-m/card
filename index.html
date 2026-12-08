@@ -11619,10 +11619,6 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
   html body #chartOverlay .agr-led-item{ display:inline-flex; align-items:baseline; gap:5px; font-size:12.5px; }
   html body #chartOverlay .agr-led-k{ color:#5B6B82; font-weight:600; }
   html body #chartOverlay .agr-led-v{ color:#0F2B57; font-weight:800; font-variant-numeric:tabular-nums; }
-  /* 토탈창 · 4개 KPI 한 줄 · 타공법 비율 칸 */
-  html body #crmKpiStrip.kpi-strip{ display:grid !important; grid-template-columns:repeat(4, minmax(0,1fr)) !important; gap:8px !important; flex-wrap:nowrap !important; }
-  html body #crmKpiStrip.kpi-strip .kpi-item{ min-width:0 !important; width:auto !important; padding:10px 8px !important; }
-  html body #crmKpiStrip.kpi-strip .kpi-item-value{ font-size:18px !important; }
   html body .crm-list-col .co-table-head:has(> .col-otherm), html body .crm-list-col .co-row:has(> .col-otherm){
     grid-template-columns: minmax(0,22fr) minmax(0,14fr) minmax(0,17fr) minmax(0,13fr) minmax(0,13fr) minmax(0,10fr) minmax(0,11fr) !important;
   }
@@ -11688,6 +11684,12 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
   .bu-chip.is-less{ background:#E7F5EE; color:#2F7D5B; }
   .bu-chip.is-avg{ background:#EEF3FB; color:#1B4480; }
   .bu-chip.is-none{ background:#F1F5F9; color:#8A97AA; }
+}
+/* 토탈창 · 4개 KPI 한 줄 (641px 이상). 미디어 블록 밖에 둬서 다른 규칙이 덮지 못하게 한다. 모바일(640px 이하)은 2×2 유지. */
+@media (min-width: 641px){
+  html body #listView #crmKpiStrip.kpi-strip{ display:grid !important; grid-template-columns:repeat(4, minmax(0,1fr)) !important; gap:8px !important; flex-wrap:nowrap !important; }
+  html body #listView #crmKpiStrip.kpi-strip .kpi-item{ min-width:0 !important; width:auto !important; padding:10px 8px !important; }
+  html body #listView #crmKpiStrip.kpi-strip .kpi-item-value{ font-size:18px !important; }
 }
 </style>
 </head>
