@@ -10933,6 +10933,11 @@ body.crm-mapdock #mapDistributionModalRoot .map-docked .map-modal-filters > .map
 #workQueueView .wq-mail-res{ font-size:10.5px; font-weight:800; border-radius:4px; padding:0 5px; line-height:1.6; }
 #workQueueView .wq-mail-res.is-ok{ color:#15803D; background:#ECFDF3; }
 #workQueueView .wq-mail-res.is-fail{ color:#B42318; background:#FEE4E2; }
+#workQueueView .wq-mail-date{ display:block; font-size:12px; color:#7C8BA1; font-variant-numeric:tabular-nums; line-height:1.45; }
+#workQueueView .workq-meeting-cell{ vertical-align:middle; }
+#workQueueView .wq-meet-list{ display:flex; flex-direction:column; align-items:flex-start; gap:5px; }
+#workQueueView .wq-meet-box{ display:inline-flex; align-items:center; gap:6px; white-space:nowrap; font-size:12px; font-weight:700; color:#1B4480; background:#EEF4FF; border:1px solid #C7D8F5; border-radius:8px; padding:3px 9px; line-height:1.5; }
+#workQueueView .wq-meet-box b{ font-weight:800; font-variant-numeric:tabular-nums; }
 
 /* ==========================================================================
    §상세 팝업 compact(640px) — 모든 탭 같은 폭·같은 기본 높이, 본문만 스크롤.
@@ -11222,7 +11227,7 @@ body.crm-mapdock #mapDistributionModalRoot .map-docked .map-modal-filters > .map
   #workQueueView .workq-results-scroll thead{ display:none !important; }
   #workQueueView .workq-results-scroll tbody, #workQueueView .workq-results-scroll tr{ display:block !important; }
   #workQueueView .workq-results-scroll tbody tr{
-    display:grid !important; grid-template-columns:1fr auto; grid-template-areas:"name days" "stage stage" "status mail" "task task";
+    display:grid !important; grid-template-columns:1fr auto; grid-template-areas:"name days" "stage stage" "status mail" "meet meet" "task task";
     gap:6px 10px; padding:12px 14px; border-bottom:1px solid #E7ECF3; background:#fff;
   }
   #workQueueView .workq-results-scroll tbody td{ display:block !important; width:auto !important; padding:0 !important; border:0 !important; min-width:0; text-align:left !important; }
@@ -11231,7 +11236,9 @@ body.crm-mapdock #mapDistributionModalRoot .map-docked .map-modal-filters > .map
   #workQueueView .workq-results-scroll tbody td.workq-stage-progress{ grid-area:stage; }
   #workQueueView .workq-results-scroll tbody td.workq-status-cell{ grid-area:status; }
   #workQueueView .workq-results-scroll tbody td.workq-mailinfo-cell{ grid-area:mail; }
+  #workQueueView .workq-results-scroll tbody td.workq-meeting-cell{ grid-area:meet; }
   #workQueueView .workq-results-scroll tbody td.workq-task-cell{ grid-area:task; }
+  #workQueueView .workq-results-scroll tbody td.workq-meeting-cell::before{ content:'미팅 일정'; display:block; font-size:11px; font-weight:700; color:#8A97AA; margin-bottom:2px; }
   #workQueueView .workq-results-scroll tbody td.workq-status-cell::before{ content:'진행 현황'; display:block; font-size:11px; font-weight:700; color:#8A97AA; margin-bottom:2px; }
   #workQueueView .workq-results-scroll tbody td.workq-mailinfo-cell::before{ content:'최근 메일'; display:block; font-size:11px; font-weight:700; color:#8A97AA; margin-bottom:2px; }
   #workQueueView .workq-results-scroll tbody td.workq-task-cell button{ width:100%; min-height:40px; }
@@ -31922,19 +31929,19 @@ window.SHIN2_CRM_APP_INIT = function(){
     try{ st = buildProgressStages(co).stages; }catch(e){ st = []; }
     const by = {}; st.forEach(x=> by[x.key] = x);
     const has = d=> d && d !== '—';
-    let done = null, next = null;
+    let done = null;
     if(by.q){
       if(by.q.state === 'done') done = { text:'질문서 회신', date: by.q.dateDisplay };
       else if(has(by.q.dateDisplay)) done = { text:'질문서 발송', date: by.q.dateDisplay };
+    // 예정 미팅(1차/2차 미팅 예정)은 이 칸에서 빼고 오른쪽 "미팅 일정" 칸(workqMeetingCellHtml)에 보여준다.
     }
     [['m1','1차미팅'],['m2','2차미팅']].forEach(([k,label])=>{
       const x = by[k]; if(!x) return;
       if(x.state === 'done') done = { text: label + ' 완료', date: x.dateDisplay };
-      else if(x.state === 'scheduled' && !next) next = { text: label + ' 예정', date: x.dateDisplay + (x.scheduledTime ? ' ' + x.scheduledTime : '') };
     });
-    if(by.mou && by.mou.state === 'done'){ done = { text:'MOU 체결', date: by.mou.dateDisplay }; next = null; }
-    const line = (o, cls)=> o ? `<div class="wq-st-line${cls ? ' ' + cls : ''}"><span class="wq-st-text">${esc(o.text)}</span>${has(o.date) ? `<span class="wq-st-date">${esc(o.date)}</span>` : ''}</div>` : '';
-    const html = line(done, '') + line(next, 'is-next');
+    if(by.mou && by.mou.state === 'done'){ done = { text:'MOU 체결', date: by.mou.dateDisplay }; }
+    const line = o=> o ? `<div class="wq-st-line"><span class="wq-st-text">${esc(o.text)}</span>${has(o.date) ? `<span class="wq-st-date">${esc(o.date)}</span>` : ''}</div>` : '';
+    const html = line(done);
     return html || '<span class="wq-st-none">—</span>';
   }
   function workqLastMailCellHtml(co){
@@ -31945,10 +31952,24 @@ window.SHIN2_CRM_APP_INIT = function(){
     const date = isNaN(d) ? '' : `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`;
     let name = '메일';
     try{ name = String(mailTypeTitle(last.mailType) || '메일').replace(/ ?메일$/, ''); }catch(e){}
-    const ok = last.status === 'sent';
-    const sentCount = logs.filter(l=> l.status === 'sent').length;
-    return `<div class="wq-st-line"><span class="wq-st-text">${esc(name)}</span>${date ? `<span class="wq-st-date">${esc(date)}</span>` : ''}<span class="wq-mail-res ${ok ? 'is-ok' : 'is-fail'}" title="${esc(ok ? '발송 성공' : ('발송 실패' + (last.error ? ' · ' + last.error : '')))}">${ok ? '성공' : '실패'}</span></div>`
-      + (sentCount > 1 ? `<div class="wq-st-sub">발송 ${sentCount}회</div>` : '');
+    // 메일 이름 줄 바로 아래에 발송일을 둔다. 발송 횟수·성공/실패 배지는 표시하지 않는다.
+    return `<div class="wq-st-line"><span class="wq-st-text">${esc(name)}</span></div>`
+      + (date ? `<span class="wq-mail-date">${esc(date)}</span>` : '');
+  }
+  // 오른쪽 "미팅 일정" 칸 — 예정(state==='scheduled')인 1차/2차 미팅 날짜를 각각 둥근 상자로 보여준다.
+  function workqMeetingCellHtml(co){
+    let st = [];
+    try{ st = buildProgressStages(co).stages; }catch(e){ st = []; }
+    const by = {}; st.forEach(x=> by[x.key] = x);
+    const has = d=> d && d !== '—';
+    const boxes = [];
+    [['m1','1차미팅'],['m2','2차미팅']].forEach(([k,label])=>{
+      const x = by[k];
+      if(!x || x.state !== 'scheduled' || !has(x.dateDisplay)) return;
+      const when = x.dateDisplay + (x.scheduledTime ? ' ' + x.scheduledTime : '');
+      boxes.push(`<span class="wq-meet-box">${esc(label)} 예정 <b>${esc(when)}</b></span>`);
+    });
+    return boxes.length ? `<div class="wq-meet-list">${boxes.join('')}</div>` : '<span class="wq-st-none">—</span>';
   }
   function workqSaveMeetingDone(item, dateStr, memo){
     const isM1 = item.type === 'm1' || item.type === 'm1Scheduled';
@@ -32585,7 +32606,7 @@ window.SHIN2_CRM_APP_INIT = function(){
                재사용했고(§요청 "메일보내기는 1차미팅잡기 밑이나 옆에 배치"), 서류 현황
                (buildAgreementDocSummary)은 이 표에서 더는 표시하지 않는다(계산 함수 자체는
                다른 화면에서 쓸 수 있어 그대로 둠). 5열 → 4열. -->
-          <thead><tr>${workQueueFilter==='qWaiting'?'<th>업체명</th><th>담당자·연락처</th><th>질문서 발송일</th><th>발송 후 경과일</th>':'<th>업체명</th><th>단계 진행상황</th><th>경과</th><th>진행 현황</th><th>최근 메일</th>'}</tr></thead><!-- §해야 할 일 열 삭제(2026-11, 사용자 요청 "완전히 삭제") — 같은 동작은 업체명 → 협약진행 탭에 있다 -->
+          <thead><tr>${workQueueFilter==='qWaiting'?'<th>업체명</th><th>담당자·연락처</th><th>질문서 발송일</th><th>발송 후 경과일</th>':'<th>업체명</th><th>단계 진행상황</th><th>경과</th><th>진행 현황</th><th>최근 메일</th><th>미팅 일정</th>'}</tr></thead><!-- §해야 할 일 열 삭제(2026-11, 사용자 요청 "완전히 삭제") — 같은 동작은 업체명 → 협약진행 탭에 있다 -->
           <tbody>
             ${filtered.map(it=> {
               if(workQueueFilter==='qWaiting') return questionnaireWaitingRowHtml(it);
@@ -32644,6 +32665,7 @@ window.SHIN2_CRM_APP_INIT = function(){
                 <td class="workq-days">${it.days === null ? '—' : esc(it.days) + '일'}${dayBadgeHtml}</td>
                 <td class="workq-status-cell">${workqStatusCellHtml(it.co)}</td>
                 <td class="workq-mailinfo-cell">${workqLastMailCellHtml(it.co)}</td>
+                <td class="workq-meeting-cell">${workqMeetingCellHtml(it.co)}</td>
               </tr>`;
               // §해야 할 일 열 삭제(2026-11) — [일정 확인][1차미팅 잡기][메일발송]·발송 배지 칸을 표에서 뺐다.
               // 위 isOpen/mailCellHtml/m2SentHtml 계산은 이제 화면에 쓰이지 않는다(판정 함수는 다른 화면이 쓰므로 그대로).
