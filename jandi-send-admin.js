@@ -211,7 +211,8 @@
     render();
   }
 
-  function open() {
+  // opts.companyId / opts.name 이 있으면 이 업체로 좁혀서 연다(고객카드의 [잔디 발송] 칩).
+  function open(opts) {
     if (!window.crmAdminOk || !window.crmAdminOk('잔디 발송관리')) return;
     if (!CORE() || !BR()) { toast('잔디 발송관리를 불러오지 못했습니다'); return; }
     var ov = document.getElementById('jsaOverlay');
@@ -228,6 +229,11 @@
       ov.addEventListener('change', onChange);
       ov.addEventListener('input', onInput);
       ov.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    }
+    if (opts && opts.companyId) {
+      state.manualCompany = opts.companyId;
+      state.manualType = 'mou';
+      state.q = opts.name || '';
     }
     state.preview = null;
     render();
@@ -302,5 +308,9 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
 
-  window.SHIN2_JANDI_ADMIN = { open: open, close: close };
+  window.SHIN2_JANDI_ADMIN = {
+    open: function () { open(); },
+    openForCompany: function (id, name) { open({ companyId: id, name: name }); },
+    close: close
+  };
 })();

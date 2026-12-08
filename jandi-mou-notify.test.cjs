@@ -344,3 +344,11 @@ test('관리 화면: 웹훅 주소가 화면·파일에 없다', () => {
   assert.ok(!/wh\.jandi\.com|connect-api\/webhook|script\.google\.com/.test(ui));
   assert.match(ui, /crmAdminOk\('잔디 발송관리'\)/, '관리자 모드에서만 연다');
 });
+
+test('체결 행 [잔디 발송] 칩: 체결 완료 행에만, 누르면 이 업체로 관리 화면을 연다', () => {
+  assert.ok(html.includes("agrMouManualChipHtml(co) + agrJandiChipHtml() + agrMouNoticeHtml(co)"));
+  assert.ok(html.includes("body.querySelectorAll('[data-agr-jandi]')"));
+  assert.match(html, /SHIN2_JANDI_ADMIN\.openForCompany\(co\.id, co\.name\)/);
+  const js = fs.readFileSync(path.join(DIR, 'jandi-send-admin.js'), 'utf8');
+  assert.match(js, /openForCompany: function \(id, name\)/);
+});

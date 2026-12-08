@@ -36155,6 +36155,10 @@ window.SHIN2_CRM_APP_INIT = function(){
     return `<span class="agr-mou-notice is-error">${n.status === 'unknown' ? '잔디 알림 발송 확인 필요' : '잔디 알림 발송 실패'}</span>
       <button type="button" class="agr-date-chip agr-mou-notify-retry" data-agr-mou-notify-retry="1" title="잔디 알림을 다시 보냅니다">${agrIcon('send')}<span class="agr-date-chip-add">잔디 알림 다시 보내기</span></button>`;
   }
+  // 체결 행의 [잔디 발송] 칩 — 누르면 잔디 발송관리 화면이 이 업체로 열린다(관리자 모드에서만).
+  function agrJandiChipHtml(){
+    return `<button type="button" class="agr-date-chip agr-jandi-chip" data-agr-jandi="1" title="이 업체의 잔디 발송 상태와 재발송·수동 발송을 엽니다">${agrIcon('send')}<span class="agr-date-chip-add">잔디 발송</span></button>`;
+  }
   function agrMouManualChipHtml(co){
     const on = !!(D.isMouManuallyConfirmed && D.isMouManuallyConfirmed(co));
     return `<button type="button" class="agr-date-chip agr-mou-manual-chip${on ? ' is-on' : ''}"
@@ -38775,7 +38779,7 @@ window.SHIN2_CRM_APP_INIT = function(){
               ${g.key === 'meeting1' ? agrMeetingRowHtml(g, 1)
                 : g.key === 'meeting2' ? agrMeetingRowHtml(g, 2)
                 : g.subRows.map(sr=> agrStageDateChipHtml(sr, g.subRows.length > 1, sr.label.replace('질문서 ', ''))).join('')
-                  + (g.key === 'mouDone' ? (agrStageMailBtnHtml('mail-mou-docs') + agrMouManualChipHtml(co) + agrMouNoticeHtml(co)) : '')}
+                  + (g.key === 'mouDone' ? (agrStageMailBtnHtml('mail-mou-docs') + agrMouManualChipHtml(co) + agrJandiChipHtml() + agrMouNoticeHtml(co)) : '')}
             </div>
           </div>`).join('')}
       </div>
@@ -38922,6 +38926,11 @@ window.SHIN2_CRM_APP_INIT = function(){
     // 경로, saveStageCorrection)를 그대로 호출한다 — 새 저장 로직 없음, owner도 예정 행에
     // 있던 값을 그대로 유지한다.
     // §잔디 MOU 체결 알림 라운드(신규) — 실패한 잔디 알림만 다시 보낸다(체결 상태는 그대로).
+    body.querySelectorAll('[data-agr-jandi]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        if(window.SHIN2_JANDI_ADMIN && window.SHIN2_JANDI_ADMIN.openForCompany) window.SHIN2_JANDI_ADMIN.openForCompany(co.id, co.name);
+      });
+    });
     body.querySelectorAll('[data-agr-mou-notify-retry]').forEach(btn=>{
       btn.addEventListener('click', ()=>{
         if(!mouConfirmedNow(co.id)) return;
