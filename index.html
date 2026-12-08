@@ -13152,9 +13152,13 @@ window.SHIN2_ADMIN_VAULT = {"v":1,"it":310000,"s":"LR69gP2hfdC4DCenIz+Grw==","iv
   // 로그인 화면 왼쪽 바로가기(협력사 지도·월말실적정리). 입장 전 클릭이면 목적지만 기억해 두고
   // 비밀번호 입력을 기다린다. 입장이 끝나면(shin2-crm-gate-passed) 그때 연다.
   const GATE_SHORTCUT_KEY = 'shin2-gate-shortcut';
-  function runGateShortcut(target){
-    if(target === 'map' && typeof window.SHIN2_OPEN_MAP_POPUP === 'function') window.SHIN2_OPEN_MAP_POPUP();
-    else if(target === 'monthly' && window.MonthlyResultsTab) window.MonthlyResultsTab.open();
+  // 입장 직후에는 지도·월말실적 함수가 아직 준비되지 않을 수 있어, 준비될 때까지 잠깐 기다렸다가 연다.
+  function runGateShortcut(target, tries){
+    tries = tries || 0;
+    const ready = target === 'map' ? typeof window.SHIN2_OPEN_MAP_POPUP === 'function' : !!window.MonthlyResultsTab;
+    if(!ready){ if(tries < 75) setTimeout(()=> runGateShortcut(target, tries + 1), 200); return; }
+    if(target === 'map') window.SHIN2_OPEN_MAP_POPUP();
+    else window.MonthlyResultsTab.open();
   }
   document.querySelectorAll('[data-gate-shortcut]').forEach(btn=>{
     btn.addEventListener('click', ()=>{
@@ -13162,8 +13166,11 @@ window.SHIN2_ADMIN_VAULT = {"v":1,"it":310000,"s":"LR69gP2hfdC4DCenIz+Grw==","iv
       if(window.SHIN2_CRM_GATE_PASSED){ runGateShortcut(target); return; }
       try{ sessionStorage.setItem(GATE_SHORTCUT_KEY, target); }catch(e){}
       showGateError('');
-      gateDesc.textContent = (target === 'map' ? '협력사 지도' : '월말실적정리') + '를 열려면 비밀번호를 입력해 주세요';
+      gateDesc.textContent = (target === 'map' ? '협력사 지도' : '월말실적정리') + '를 열려면 비밀번호를 입력하고 입장해 주세요';
       try{ gatePasswordInput.focus(); }catch(e){}
+      // 어디를 눌렀는지 비밀번호 칸이 깜빡여서 알려 준다
+      const field = gatePasswordInput.parentElement;
+      if(field){ field.classList.remove('gate-field-pulse'); void field.offsetWidth; field.classList.add('gate-field-pulse'); }
     });
   });
   window.addEventListener('shin2-crm-gate-passed', ()=>{
