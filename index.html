@@ -19048,6 +19048,36 @@ window.SHIN2_RECEIVABLES_2024_SNAPSHOT = []; // 2024년 미수금 원본 파일 
     const records = collectPourRecordsByNorms(norms);
     return records.slice().sort((a,b)=> (b.year - a.year) || ((b.sourceRow||0) - (a.sourceRow||0)));
   }
+  // buildPourTopCategoryIndex: "최근 실적" 칸 보조 표시용 — 업체별 가장 최근 연도에 가장 많이 쓴 공종.
+  // 같은 연도 안에서 공종 토큰(한 행에 줄바꿈으로 여러 공종이 적힌 경우 각각)을 세고, 건수가 같으면 최근 행의 공종을 고른다.
+  function buildPourTopCategoryIndex(){
+    const companies = loadCompanies();
+    buildPourRecordIndex();
+    const result = new Map();
+    companies.forEach(co=>{
+      const norms = pourNormsForCompany(co);
+      const records = norms.length ? collectPourRecordsByNorms(norms) : null;
+      if(!records || !records.length){ result.set(co.id, null); return; }
+      let year = null;
+      records.forEach(r=>{ if(typeof r.year === 'number' && (year == null || r.year > year)) year = r.year; });
+      if(year == null){ result.set(co.id, null); return; }
+      const tally = new Map(); // 공종 -> { n, last }
+      records.forEach(r=>{
+        if(r.year !== year) return;
+        String(r.category || '').split('\n').map(s=> s.trim()).filter(Boolean).forEach(c=>{
+          const t = tally.get(c) || { n: 0, last: -1 };
+          t.n += 1; t.last = Math.max(t.last, r.sourceRow || 0); tally.set(c, t);
+        });
+      });
+      let top = null, total = 0;
+      tally.forEach((t, c)=>{
+        total += t.n;
+        if(!top || t.n > top.n || (t.n === top.n && t.last > top.last)) top = { category: c, n: t.n };
+      });
+      result.set(co.id, top ? { year: year, category: top.category, n: top.n, total: total } : null);
+    });
+    return result;
+  }
   // buildPourLatestIndex: 메인 목록 전체 렌더링용 — 업체마다 buildPourRecordIndex()를 다시
   // 만들면 O(업체수 × 스냅샷크기)가 되므로(§성능 요구), snapIndex는 한 번만 만들고 업체
   // 목록을 한 번만 순회해 Map<companyId, 최근레코드|null>로 미리 계산해 둔다.
@@ -19472,7 +19502,7 @@ window.SHIN2_RECEIVABLES_2024_SNAPSHOT = []; // 2024년 미수금 원본 파일 
     buildCrossYearFingerprintIndex, findCrossYearMatch,
     buildSalesExistingConflictIndex, findSalesExistingConflict,
     getCompanyReceivable, buildReceivableCompanies,
-    getLatestPourRecordForCompany, getAllPourRecordsForCompany, buildPourLatestIndex, invalidatePourRecordIndexCache,
+    getLatestPourRecordForCompany, getAllPourRecordsForCompany, buildPourLatestIndex, buildPourTopCategoryIndex, invalidatePourRecordIndexCache,
     buildRequestHistory, buildRequestHistoryIndex,
     // §외부 동기화 제거 라운드(신규) — partner-dashboard(외부 사이트)를 fetch하던
     // previewPartnerSync/applyPartnerSync/previewPartnerListSync/applyPartnerListSync/
@@ -24447,6 +24477,7 @@ window.SHIN2_CRM_APP_INIT = function(){
     // O(업체수 × 데이터크기)가 되므로(§22 성능 요구), 목록 전체에 필요한 "최근 시공"과
     // "최근 요청"은 여기서 딱 한 번만 인덱스로 계산해 두고 아래 각 행에서는 조회만 한다.
     const pourLatestIndex = D.buildPourLatestIndex();
+    const pourTopCatIndex = D.buildPourTopCategoryIndex();
     const requestHistoryIndex = D.buildRequestHistoryIndex();
     // §속도 개선 라운드: buildRequestListItems(co)가 행마다(최대 PAGE_SIZE=15번) 각각
     // D.memosFor/D.activitiesForCompany를 불러 전체 메모·활동 배열을 매번 새로 훑던 것을,
@@ -24630,7 +24661,7 @@ window.SHIN2_CRM_APP_INIT = function(){
     // 없앰).
     const ctx = { gen: currentDataGen(), createdAt: Date.now(), filterKey, sortMode, salesActionFocus,
       companies, unregisteredClassification, caseByCaseConvertedIds, classifiedCaseByCaseRows,
-      pourLatestIndex, requestHistoryIndex, requestItemsIndex, contribIndex, relationIndex, enriched };
+      pourLatestIndex, pourTopCatIndex, requestHistoryIndex, requestItemsIndex, contribIndex, relationIndex, enriched };
     lastListCtx = ctx;
     // 행 렌더가 끝까지 갔을 때만(빈 결과로 일찍 끝나면 예전처럼 호출 안 함) 지도 갱신.
     // 검색어 입력(renderListSearchOnly)은 업체 데이터가 안 바뀌므로 지도를 건드리지 않는다.
@@ -24641,7 +24672,7 @@ window.SHIN2_CRM_APP_INIT = function(){
   const CRM_FIXED_PAGE_SIZE = 20; // §속도 개선 — PC 한 페이지 업체 수(측정 결과로 정함)
   function renderListRows(ctx){
     const { companies, unregisteredClassification, caseByCaseConvertedIds, classifiedCaseByCaseRows,
-      pourLatestIndex, requestHistoryIndex, requestItemsIndex, contribIndex, relationIndex, enriched } = ctx;
+      pourLatestIndex, pourTopCatIndex, requestHistoryIndex, requestItemsIndex, contribIndex, relationIndex, enriched } = ctx;
     // §검색 성능 라운드 — 탭 필터 + 정렬은 검색어와 무관하므로 보관값(ctx)당 한 번만
     // 계산하고, 검색은 이미 정렬된 목록에서 거르기만 한다. Array.prototype.sort는 안정
     // 정렬이고 applySort의 비교 함수는 두 행만 보고 정해지므로, "정렬 후 거르기"는 예전의
@@ -24773,6 +24804,9 @@ window.SHIN2_CRM_APP_INIT = function(){
       // 연도까지만 표시하고 월을 지어내지 않는다(§ "월을 추측하지 마세요").
       const latestPourRec = pourLatestIndex.get(co.id);
       const latestPourCats = latestPourRec ? String(latestPourRec.category || '').split('\n').map(s=> s.trim()).filter(Boolean) : [];
+      // 최근 실적 연도에 가장 많이 쓴 공종(건수 기준). 인덱스가 없거나 연도가 다르면 최근 행의 첫 공종으로 대신한다.
+      const topCatRec = (latestPourRec && pourTopCatIndex) ? pourTopCatIndex.get(co.id) : null;
+      const topCatName = (topCatRec && latestPourRec && topCatRec.year === latestPourRec.year) ? topCatRec.category : (latestPourCats[0] || '');
       // §최근 실적·총 실적 병합 라운드(신규) — "최근 실적" 컬럼과 "총 실적" 컬럼을 한
       // 칸으로 합쳐달라는 요청(§요청 "최근실적(총실적) 이런식으로"). 총 실적 건수(yr)를
       // 연도 앞에 파란색으로 붙인다(§요청 "2026년 앞에 파란색으로"). 두 컬럼이 원래
@@ -24784,7 +24818,7 @@ window.SHIN2_CRM_APP_INIT = function(){
       const totalBoxHtml = yr == null ? '' : `<span class="lastpour-total-box"><span class="lastpour-total-num">${esc(yr)}건</span></span>`;
       const lastActHtml = latestPourRec
         ? `<button type="button" class="lastpour-cell" data-pour-detail="${esc(co.id)}" title="${esc(latestPourRec.year)}${latestPourCats[0] ? ' · ' + latestPourCats[0] : ''}${latestPourRec.client ? ' · ' + latestPourRec.client : ''}${yr != null ? ' · 총 실적 ' + yr + '건' : ''}">
-            ${totalBoxHtml}<span class="lastpour-detail"><span class="lastpour-main">${esc(latestPourRec.year)}${latestPourCats[0] ? ' · ' + esc(latestPourCats[0]) : ''}</span>${latestPourRec.client ? `<span class="lastpour-site">${esc(latestPourRec.client)}</span>` : ''}</span>
+            ${totalBoxHtml}<span class="lastpour-detail"><span class="lastpour-main">${esc(latestPourRec.year)}${topCatName ? ' · ' + esc(topCatName) : ''}</span>${latestPourRec.client ? `<span class="lastpour-site">${esc(latestPourRec.client)}</span>` : ''}</span>
           </button>`
         : (yr == null
           ? '<span class="lastpour-cell lastpour-empty data-none">—</span>'
