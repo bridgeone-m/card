@@ -36069,8 +36069,8 @@ window.SHIN2_CRM_APP_INIT = function(){
       });
       if(r.status !== 'in_progress'){
         const notice = r.ok
-          ? { key: mouDate || 'none', status:'sent', at: r.sentAt || nowIso(), code: null }
-          : { key: mouDate || 'none', status: r.status === 'unknown' ? 'unknown' : 'failed', at: nowIso(), code: r.code || 'ERROR' };
+          ? { key: mouDate || 'none', status:'sent', at: r.sentAt || new Date().toISOString(), code: null }
+          : { key: mouDate || 'none', status: r.status === 'unknown' ? 'unknown' : 'failed', at: new Date().toISOString(), code: r.code || 'ERROR' };
         // 기록 저장이 멈추거나 실패해도 발송 결과(r)는 바로 돌려준다(결과 팝업이 막히지 않도록 기다리지 않는다).
         try{
           const saved = D.updateCompanyReturningAll(companyId, { jandiMouNotice: notice });
@@ -36121,8 +36121,8 @@ window.SHIN2_CRM_APP_INIT = function(){
       });
       if(r.status !== 'in_progress'){
         const notice = r.ok
-          ? { status:'sent', at: r.sentAt || nowIso(), code: null }
-          : { status: r.status === 'unknown' ? 'unknown' : 'failed', at: nowIso(), code: r.code || 'ERROR' };
+          ? { status:'sent', at: r.sentAt || new Date().toISOString(), code: null }
+          : { status: r.status === 'unknown' ? 'unknown' : 'failed', at: new Date().toISOString(), code: r.code || 'ERROR' };
         // 기록 저장이 멈추거나 실패해도 발송 결과(r)는 바로 돌려준다(팝업이 막히지 않도록 기다리지 않는다).
         try{
           const saved = D.updateCompanyReturningAll(companyId, { jandiNewCompanyNotice: notice });
@@ -36163,8 +36163,8 @@ window.SHIN2_CRM_APP_INIT = function(){
       });
       if(r.status !== 'in_progress'){
         const notice = r.ok
-          ? { status:'sent', eventId: eventId, at: r.sentAt || nowIso(), code: null }
-          : { status: r.status === 'unknown' ? 'unknown' : 'failed', eventId: eventId, at: nowIso(), code: r.code || 'ERROR', changes: changes };
+          ? { status:'sent', eventId: eventId, at: r.sentAt || new Date().toISOString(), code: null }
+          : { status: r.status === 'unknown' ? 'unknown' : 'failed', eventId: eventId, at: new Date().toISOString(), code: r.code || 'ERROR', changes: changes };
         const saved = D.updateCompanyReturningAll(companyId, { jandiUpdateNotice: notice });
         if(saved && saved.list){
           const cr = await confirmCloudSave('companies', saved.list);
