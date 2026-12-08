@@ -35528,6 +35528,7 @@ window.SHIN2_CRM_APP_INIT = function(){
     const BU = window.BidUsage;
     try{
       const summary = await getSummaryCached();
+      const items = await getBidItemsCached().catch(()=> []); // 낙찰상세 행: 타공 최다 공종·타사 계산용
       const companies = D.loadActiveCompanies();
       const rows = [];
       companies.forEach(co=>{
@@ -35537,7 +35538,12 @@ window.SHIN2_CRM_APP_INIT = function(){
         // 타공법 이용 카드에서 열었으면 낙찰 시트에 타공법 기록이 있는 업체만 (카드 숫자와 같은 집합)
         if(bidCompareOnlyOther && !(otherMethodKeys && otherMethodKeys.has(key))) return;
         const c = BU.compareLabel(sm.pour, sm.other);
-        rows.push({ name: co.name, pour: sm.pour, pourAmt: sm.pourAmt, other: sm.other, otherAmt: sm.otherAmt, key: c.key, label: c.label });
+        // 우리 POUR 최다 공종(전 연도 합산, 줄바꿈으로 여러 공종이 적힌 행은 각각 센다)과 타공법 프로필(최다 공종·타사)
+        let pourCats = [];
+        try{ pourCats = getTotalPourRecordsForCompany(co).flatMap(r=> String(r.category || '').split('\n').map(s=> s.trim()).filter(Boolean)); }catch(e){ pourCats = []; }
+        const prof = BU.otherProfile(items, co.name);
+        rows.push({ name: co.name, pour: sm.pour, pourAmt: sm.pourAmt, other: sm.other, otherAmt: sm.otherAmt, key: c.key, label: c.label,
+          pourCat: BU.topOf(pourCats), otherCat: prof.cat, owners: prof.owners });
       });
       rows.sort((a, b)=> (b.other - a.other) || (b.pour - a.pour));
       const heading = bidCompareOnlyOther ? '타공법 이용 업체' : '타공법 비교';

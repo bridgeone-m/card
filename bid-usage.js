@@ -188,17 +188,61 @@
       cmp + summary + body + note + '</div>';
   }
 
-  /* 업체별 비교 표. rows: [{name, pour, pourAmt, other, otherAmt, key, label}] (호출측이 만든 값) */
+  /* 목록에서 가장 많이 나온 값 하나. list: 문자열 배열. 반환 {name, n, total} 또는 null (동률이면 먼저 나온 값). */
+  function topOf(list) {
+    var m = new Map(), order = [], total = 0;
+    (list || []).forEach(function (s) {
+      if (!s) return;
+      total++;
+      if (!m.has(s)) { m.set(s, 0); order.push(s); }
+      m.set(s, m.get(s) + 1);
+    });
+    var best = null;
+    order.forEach(function (s) { if (!best || m.get(s) > best.n) best = { name: s, n: m.get(s) }; });
+    return best ? { name: best.name, n: best.n, total: total } : null;
+  }
+
+  /* 목록에서 많이 나온 값 상위 k개. 반환 [{name, n}]. */
+  function topNOf(list, k) {
+    var m = new Map();
+    (list || []).forEach(function (s) { if (s) m.set(s, (m.get(s) || 0) + 1); });
+    return Array.from(m.entries()).map(function (e) { return { name: e[0], n: e[1] }; })
+      .sort(function (a, b) { return b.n - a.n; }).slice(0, k || 2);
+  }
+
+  /* 업체 한 곳의 타공법 낙찰 프로필: 최다 공종 + 타사(공법 보유사) 상위 2곳. items: 낙찰상세 행 배열. */
+  function otherProfile(items, companyName) {
+    var key = normalizeName(companyName);
+    var cats = [], owners = [];
+    (items || []).forEach(function (it) {
+      if (normalizeName(it[COL.partner]) !== key) return;
+      if (classifyMethod(it[COL.method]) !== 'OTHER') return;
+      cats.push(String(it[COL.work] || '').trim());
+      var o = String(it[COL.owner] || '').trim();
+      if (o) owners.push(o);
+    });
+    return { cat: topOf(cats), owners: topNOf(owners, 2) };
+  }
+
+  /* 업체별 비교 표. rows: [{name, pour, pourAmt, other, otherAmt, key, label, pourCat, otherCat, owners}]
+   * pourCat/otherCat: topOf 결과(또는 null), owners: topNOf 결과 배열(또는 빈 배열). 없으면 '—'. */
   function buildCompareTableHtml(rows) {
     var money = function (n) { return n ? (n / 100000000).toFixed(2).replace(/\.?0+$/, '') + '억' : '0원'; };
+    var catText = function (c) { return c ? esc(c.name) + ' <span class="bu-cnt">' + c.n + '건</span>' : '—'; };
+    var ownerText = function (list) {
+      return (list && list.length) ? list.map(function (o) { return esc(o.name) + ' <span class="bu-cnt">' + o.n + '건</span>'; }).join(' · ') : '—';
+    };
     if (!rows || !rows.length) return '<div class="bu-empty">표시할 업체가 없습니다.</div>';
     var body = rows.map(function (r) {
       return '<tr><td>' + esc(r.name) + '</td>' +
         '<td class="bu-num">' + r.pour + '건 · ' + esc(money(r.pourAmt)) + '</td>' +
+        '<td>' + catText(r.pourCat) + '</td>' +
         '<td class="bu-num">' + r.other + '건 · ' + esc(money(r.otherAmt)) + '</td>' +
+        '<td>' + catText(r.otherCat) + '</td>' +
+        '<td>' + ownerText(r.owners) + '</td>' +
         '<td><span class="bu-chip is-' + esc(r.key) + '">' + esc(r.label) + '</span></td></tr>';
     }).join('');
-    return '<table class="bu-table bu-cmp-table"><thead><tr><th>업체명</th><th>우리 POUR 시공실적</th><th>타공법 실적</th><th>비교</th></tr></thead><tbody>' +
+    return '<table class="bu-table bu-cmp-table"><thead><tr><th>업체명</th><th>우리 POUR 시공실적</th><th>우리 최다 공종</th><th>타공법 실적</th><th>타공법 최다 공종</th><th>타사 (공법 보유사)</th><th>비교</th></tr></thead><tbody>' +
       body + '</tbody></table>';
   }
 
@@ -250,6 +294,7 @@
     normalizeName: normalizeName, classifyMethod: classifyMethod, usageForPartner: usageForPartner,
     parseSummary: parseSummary, compareLabel: compareLabel, buildSectionHtml: buildSectionHtml,
     buildCompareTableHtml: buildCompareTableHtml, buildOtherSitesHtml: buildOtherSitesHtml,
+    topOf: topOf, topNOf: topNOf, otherProfile: otherProfile,
     normSite: normSite, findAwardForSite: findAwardForSite };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.BidUsage = api;
