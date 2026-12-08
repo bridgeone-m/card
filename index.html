@@ -36071,10 +36071,16 @@ window.SHIN2_CRM_APP_INIT = function(){
         const notice = r.ok
           ? { key: mouDate || 'none', status:'sent', at: r.sentAt || nowIso(), code: null }
           : { key: mouDate || 'none', status: r.status === 'unknown' ? 'unknown' : 'failed', at: nowIso(), code: r.code || 'ERROR' };
-        const saved = D.updateCompanyReturningAll(companyId, { jandiMouNotice: notice });
-        if(saved && saved.list){
-          const cr = await confirmCloudSave('companies', saved.list);
-          if(!cr.ok) setAgrSaveStatus('잔디 알림 기록 저장 실패 · ' + cloudSaveErrorMessage(cr.err), 'error');
+        // 기록 저장이 멈추거나 실패해도 발송 결과(r)는 바로 돌려준다(결과 팝업이 막히지 않도록 기다리지 않는다).
+        try{
+          const saved = D.updateCompanyReturningAll(companyId, { jandiMouNotice: notice });
+          if(saved && saved.list){
+            confirmCloudSave('companies', saved.list).then(cr=>{
+              if(cr && !cr.ok) setAgrSaveStatus('잔디 알림 기록 저장 실패 · ' + cloudSaveErrorMessage(cr.err), 'error');
+            }).catch(()=> setAgrSaveStatus('잔디 알림 기록 저장 실패', 'error'));
+          }
+        }catch(e){
+          setAgrSaveStatus('잔디 알림 기록 저장 실패', 'error');
         }
       }
       refreshCompanyViews(companyId);
