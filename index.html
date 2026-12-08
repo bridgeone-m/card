@@ -2278,6 +2278,21 @@
   }
   .list-secondary-link:hover{ color:#17305C; border-bottom-color:#17305C; }
 
+  /* §1단계 디자인 정리 — 고객관리 첫 화면만: 정보 위계(제목·머리줄·행), 행 간격, 표 가독성.
+     데이터·정렬·클릭 동작은 그대로 두고 보이는 모양만 바꾼다. 색은 넷폼 남색 계열 하나로 맞춘다. */
+  #listView .list-title{ font-size:22px; font-weight:800; color:#14284B; letter-spacing:-.3px; }
+  #listView .co-table-head{
+    padding:10px 12px; font-size:12px; font-weight:700; color:#5B6B82;
+    background:#F5F7FB; border-bottom:1px solid #DCE3ED; letter-spacing:-.1px;
+  }
+  #listView .co-list{ background:#fff; }
+  #listView .co-row{
+    padding:8px 12px; min-height:42px; gap:12px; line-height:1.5;
+    border-bottom:1px solid #EEF2F7;
+  }
+  #listView .co-row:hover{ background:#F7FAFD; }
+  #listView .col-name{ font-size:14px; font-weight:700; color:#13243E; }
+
   .list-filter-row{ gap:7px; margin-bottom:13px; }
   .list-filter-chip{
     height:32px;
