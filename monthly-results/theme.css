@@ -1,0 +1,93 @@
+/* 실적검색기 디자인 통일 — 고객관리카드 앱(남색 #14284B, 둥근 모서리, 밝은 바탕)에 맞춘 덮어쓰기 파일.
+   원본 index.html의 스타일은 건드리지 않고, 이 파일이 그 위에 덧씌운다.
+   원본을 다시 받아 덮어쓰면 이 파일 연결 줄도 함께 사라지니, 그때는 다시 연결하면 된다. */
+
+html, body {
+  background: #F6F9FD;
+  color: #151C2A;
+  font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app { background: #F6F9FD; }
+
+/* 상단 헤더 */
+.app-header {
+  background: #FFFFFF;
+  border-bottom: 1px solid #DFE8F3;
+  box-shadow: 0 1px 2px rgba(20,28,42,.04);
+}
+.brand-title h1 { color: #14284B; font-weight: 800; letter-spacing: -0.02em; }
+.brand-title p { color: #5D6676; opacity: 1; }
+.workbook-name { color: #14284B; }
+.workbook-name:hover { color: #14284B; }
+.analysis-status { color: #5D6676; }
+
+/* 버튼: 남색 기본 + 흰색 보조 */
+button {
+  border-radius: 9px;
+  border-color: #14284B;
+  background: #14284B;
+  color: #FFFFFF;
+  letter-spacing: -0.01em;
+}
+button:hover { background: #0D1D3A; border-color: #0D1D3A; box-shadow: 0 4px 12px rgba(20,40,75,.16); }
+button:disabled { background: #DFE8F3; border-color: #DFE8F3; color: #8A96A8; }
+.secondary-button { background: #FFFFFF; color: #14284B; border-color: #DFE8F3; }
+.secondary-button:hover { background: #F2F4F8; border-color: #14284B; }
+.accent-button { background: #14284B; border-color: #14284B; }
+.accent-button:hover { background: #0D1D3A; border-color: #0D1D3A; }
+.file-change-button { border-radius: 8px; }
+
+/* 검색 카드 */
+.search-card {
+  border: 1px solid #DFE8F3;
+  border-radius: 14px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(20,28,42,.04);
+}
+.search-card h2, .result-summary h2 { color: #14284B; }
+.field-group label { color: #14284B; }
+.field-group select, .field-group input,
+.check-combo-button {
+  border: 1px solid #DFE8F3;
+  border-radius: 9px;
+  background: #FFFFFF;
+  color: #151C2A;
+}
+.check-combo-button:after { color: #5D6676; }
+.check-combo-button:hover, .check-combo-button:focus,
+.field-group select:focus, .field-group input:focus {
+  border-color: #14284B;
+  box-shadow: 0 0 0 3px rgba(20,40,75,.14);
+}
+.check-combo-panel { border: 1px solid #DFE8F3; border-radius: 10px; box-shadow: 0 18px 48px rgba(13,29,58,.14), 0 2px 6px rgba(13,29,58,.06); }
+.check-combo-option:hover { background: #EEF4FB; }
+.check-combo-option input, .checkbox-column input, .pdf-work-type-option input { accent-color: #14284B; }
+.search-insights > div { border: 1px solid #DFE8F3; border-radius: 10px; background: #FFFFFF; }
+.search-insights strong, .search-insights span, .year-separator, .selection-label { color: #14284B; }
+
+/* 결과 요약 */
+.result-count, .selection-count { color: #14284B; }
+
+/* 결과 표 */
+.result-panel {
+  border: 1px solid #DFE8F3;
+  border-radius: 14px 14px 0 0;
+  background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(20,28,42,.04);
+}
+th {
+  background: #14284B;
+  color: #FFFFFF;
+}
+th:hover { background: #1E3A66; }
+th, td { border-right: 1px solid #E8EFF7; border-bottom: 1px solid #E8EFF7; }
+td { color: #253A50; }
+tbody tr:nth-child(even) { background: #F6F9FD; }
+tbody tr:hover { background: #EEF4FB; }
+
+/* 페이지 이동 */
+.pagination { background: #FFFFFF; border-top: 1px solid #DFE8F3; }
+.pagination select { border: 1px solid #DFE8F3; border-radius: 8px; color: #151C2A; }
+#pageInfo { color: #14284B; }
