@@ -11726,6 +11726,7 @@ html body .om-sort-btn:focus-visible{ outline:2px solid #1B4480; outline-offset:
 <link rel="stylesheet" href="company-contacts.css">
 <link rel="stylesheet" href="monthly-results.css">
 <link rel="stylesheet" href="addons-menu.css">
+<link rel="stylesheet" href="jandi-send-admin.css">
 <script src="company-contacts.js"></script>
 <!-- §지도 분포 라운드(신규): 카카오맵 JavaScript 키 설정 — firebaseConfig.js와 완전히
      같은 패턴(파일이 없어도 onerror로 조용히 넘어가고, 지도 분포 팝업만 "설정 필요"
@@ -11879,6 +11880,11 @@ html body .om-sort-btn:focus-visible{ outline:2px solid #1B4480; outline-offset:
           <button type="button" class="addons-card" id="crmAddonMap" role="menuitem">
             <span class="addons-ico addons-ico-map" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg></span>
             <span class="addons-text"><b>협력사 지도</b><small>지역별 협력사 분포 및 현황 조회</small></span>
+            <span class="addons-chev" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="addons-card" id="crmAddonJandi" role="menuitem">
+            <span class="addons-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-7-8-3z"/></svg></span>
+            <span class="addons-text"><b>잔디 발송관리</b><small>잔디 알림 발송 현황 · 재발송 · 수동 발송</small></span>
             <span class="addons-chev" aria-hidden="true">›</span>
           </button>
           <button type="button" class="addons-card" id="crmAddonMonthly" role="menuitem">
@@ -35997,6 +36003,8 @@ window.SHIN2_CRM_APP_INIT = function(){
   }
   const mouNotifyInFlight = new Set();
   async function notifyMouConfirmed(companyId, trigger){
+    // 자동 발송이 꺼져 있으면 체결 저장 때 보내지 않는다(수동 발송은 관리 화면에서 따로 보낸다).
+    if(trigger === 'transition' && window.SHIN2_JANDI_AUTO && !window.SHIN2_JANDI_AUTO.isOn('mou')) return { ok:false, status:'skipped', code:'AUTO_OFF' };
     const co = D.findCompany(companyId);
     if(!co || !window.SHIN2_JANDI_MOU) return { ok:false, status:'failed', code:'NOT_READY' };
     if(mouNotifyInFlight.has(companyId)) return { ok:false, status:'in_progress', code:'IN_PROGRESS' };
@@ -36017,7 +36025,7 @@ window.SHIN2_CRM_APP_INIT = function(){
       if(r.status !== 'in_progress'){
         const notice = r.ok
           ? { key: mouDate || 'none', status:'sent', at: r.sentAt || nowIso(), code: null }
-          : { key: mouDate || 'none', status:'failed', at: nowIso(), code: r.code || 'ERROR' };
+          : { key: mouDate || 'none', status: r.status === 'unknown' ? 'unknown' : 'failed', at: nowIso(), code: r.code || 'ERROR' };
         const saved = D.updateCompanyReturningAll(companyId, { jandiMouNotice: notice });
         if(saved && saved.list){
           const cr = await confirmCloudSave('companies', saved.list);
@@ -36044,6 +36052,7 @@ window.SHIN2_CRM_APP_INIT = function(){
     return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())}`;
   }
   async function notifyNewCompany(companyId, trigger){
+    if(trigger === 'transition' && window.SHIN2_JANDI_AUTO && !window.SHIN2_JANDI_AUTO.isOn('newCompany')) return { ok:false, status:'skipped', code:'AUTO_OFF' };
     const co = D.findCompany(companyId);
     if(!co || !window.SHIN2_JANDI_MOU) return { ok:false, status:'failed', code:'NOT_READY' };
     if(newCompanyNotifyInFlight.has(companyId)) return { ok:false, status:'in_progress', code:'IN_PROGRESS' };
@@ -36062,7 +36071,7 @@ window.SHIN2_CRM_APP_INIT = function(){
       if(r.status !== 'in_progress'){
         const notice = r.ok
           ? { status:'sent', at: r.sentAt || nowIso(), code: null }
-          : { status:'failed', at: nowIso(), code: r.code || 'ERROR' };
+          : { status: r.status === 'unknown' ? 'unknown' : 'failed', at: nowIso(), code: r.code || 'ERROR' };
         const saved = D.updateCompanyReturningAll(companyId, { jandiNewCompanyNotice: notice });
         if(saved && saved.list){
           const cr = await confirmCloudSave('companies', saved.list);
@@ -36098,7 +36107,7 @@ window.SHIN2_CRM_APP_INIT = function(){
       if(r.status !== 'in_progress'){
         const notice = r.ok
           ? { status:'sent', eventId: eventId, at: r.sentAt || nowIso(), code: null }
-          : { status:'failed', eventId: eventId, at: nowIso(), code: r.code || 'ERROR', changes: changes };
+          : { status: r.status === 'unknown' ? 'unknown' : 'failed', eventId: eventId, at: nowIso(), code: r.code || 'ERROR', changes: changes };
         const saved = D.updateCompanyReturningAll(companyId, { jandiUpdateNotice: notice });
         if(saved && saved.list){
           const cr = await confirmCloudSave('companies', saved.list);
@@ -36110,6 +36119,32 @@ window.SHIN2_CRM_APP_INIT = function(){
       customerUpdateInFlight.delete(companyId);
     }
   }
+  // 관리 화면(jandi-send-admin.js)이 쓰는 다리. 발송 함수와 업체 목록만 넘긴다 — 새 기록은 만들지 않는다.
+  window.SHIN2_JANDI_ADMIN_BRIDGE = {
+    companies: ()=> D.loadCompanies(),
+    openCard: (id)=> openCard(id),
+    notifyMouConfirmed: (id, trigger)=> notifyMouConfirmed(id, trigger),
+    notifyNewCompany: (id, trigger)=> notifyNewCompany(id, trigger),
+    notifyCustomerUpdate: (id, changes, eventId, trigger)=> notifyCustomerUpdate(id, changes, eventId, trigger),
+    mouConfirmed: (co)=> mouConfirmedNow(co.id),
+    // 지금 업체 정보로 만든 미리보기 문구(저장하지 않는다). 실제 발송과 같은 카드 구성을 쓴다.
+    previewText: (id, type, changes)=>{
+      const co = D.findCompany(id);
+      if(!co || !window.SHIN2_JANDI_MOU) return '';
+      const payTermsType = (co.payTerms && co.payTerms.type) || '';
+      if(type === 'newCompany'){
+        const card = window.SHIN2_JANDI_MOU.buildCard(co, { payTermsType, registeredDate: jandiDateText(co.createdAt), insight: mouNotifyInsightText(co) });
+        return window.SHIN2_JANDI_MOU.messageText('new_company', card);
+      }
+      if(type === 'mou'){
+        const parsed = parsePartnerDateLabel(resolveMouDateText(co));
+        const card = window.SHIN2_JANDI_MOU.buildCard(co, { mouDate: parsed ? parsed.display : '', payTermsType, insight: mouNotifyInsightText(co) });
+        return window.SHIN2_JANDI_MOU.messageText('mou_confirmed', card);
+      }
+      const card = window.SHIN2_JANDI_MOU.buildCard(co, {});
+      return window.SHIN2_JANDI_MOU.messageText('customer_update', card, changes || []);
+    }
+  };
   // 체결 업체의 잔디 발송 상태 줄. 실패 기록이 있을 때만 재발송 버튼을 보인다(예전 업체 소급 발송 방지).
   function agrMouNoticeHtml(co){
     const n = co && co.jandiMouNotice;
@@ -36117,7 +36152,7 @@ window.SHIN2_CRM_APP_INIT = function(){
     if(n.status === 'sent'){
       return `<span class="agr-mou-notice is-ok">잔디 알림 발송 완료 · ${esc(fmtDate(n.at))}</span>`;
     }
-    return `<span class="agr-mou-notice is-error">잔디 알림 발송 실패</span>
+    return `<span class="agr-mou-notice is-error">${n.status === 'unknown' ? '잔디 알림 발송 확인 필요' : '잔디 알림 발송 실패'}</span>
       <button type="button" class="agr-date-chip agr-mou-notify-retry" data-agr-mou-notify-retry="1" title="잔디 알림을 다시 보냅니다">${agrIcon('send')}<span class="agr-date-chip-add">잔디 알림 다시 보내기</span></button>`;
   }
   function agrMouManualChipHtml(co){
@@ -55332,5 +55367,7 @@ else { window.addEventListener('shin2-crm-gate-passed', window.SHIN2_CRM_APP_INI
 <script src="website-cleanup-ui.js"></script>
 <script src="monthly-results.js"></script>
 <script src="addons-menu.js"></script>
+<script src="jandi-send-admin-core.js"></script>
+<script src="jandi-send-admin.js"></script>
 </body>
 </html>

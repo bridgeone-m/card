@@ -256,8 +256,8 @@ test('index.html 연결: 신규 업체 알림은 수동 등록 저장이 끝난 
   assert.ok(before.lastIndexOf('await window.SHIN2_CRM_SHARED_SYNC.pushAsync') < i);
   assert.ok(before.lastIndexOf('addFormUnsaved = null;') < i);
   // 엑셀·파트너 가져오기 등 다른 경로에서는 부르지 않는다.
-  const callCount = html.split("notifyNewCompany(").length - 1;
-  assert.equal(callCount, 3, '정의 1 + 수동 등록 1 + 재시도 버튼 1');
+  // 자동 호출은 수동 등록 저장 한 곳뿐이다(재시도·관리 화면 호출은 별도 경로).
+  assert.equal(html.split("notifyNewCompany(newCoId").length - 1, 1);
 });
 
 test('index.html 연결: 수정 화면 체크박스는 기본 미체크, 체크 시 저장 버튼 문구 변경, 저장 확인 뒤 변경 항목만 발송', () => {
@@ -277,4 +277,70 @@ test('index.html 연결: 기존 MOU 체결 알림 경로는 바뀌지 않았다'
   assert.match(html, /notifyMouConfirmed\(co\.id, 'transition'\)/);
   assert.match(html, /notifyMouConfirmed\(companyId, 'transition'\)/);
   assert.match(slice('notifyMouConfirmed'), /window\.SHIN2_JANDI_MOU\.send\(\{/);
+});
+
+// ---- 미리보기 문구 = 서버 양식 (Code.gs 를 그대로 실행해 비교) ----
+function loadServerFormat() {
+  const src = fs.readFileSync(path.join(DIR, 'apps-script-jandi', 'Code.gs'), 'utf8');
+  const ctx = {};
+  vm.runInNewContext(src, ctx);
+  return ctx;
+}
+const SERVER = loadServerFormat();
+const CASES = [
+  { name: '전체 입력', card: { name: '가상', repName: '홍길동', address: '서울 1', mobile: '010-1', phone: '02-1', email: 'a@x.kr', bizRegNo: '1-2-3', payTermsType: 'prepay', mouDate: '2026.12.01', registeredDate: '2026.12.08', insight: '첫 줄\n둘째 줄' } },
+  { name: '빈 값·인사이트 없음', card: { name: '빈칸', repName: '', address: '', mobile: '', phone: '', email: '', bizRegNo: '', payTermsType: 'unknown', mouDate: '', registeredDate: '', insight: '' } },
+  { name: '보증보험', card: { name: '보증', repName: '김', payTermsType: 'guarantee', mouDate: '2026.11.30', registeredDate: '2026.11.30', insight: '' } },
+];
+CASES.forEach((c) => {
+  test('미리보기 = 서버 MOU 양식: ' + c.name, () => {
+    const J = loadLib();
+    assert.equal(J.messageText('mou_confirmed', c.card), SERVER.formatMessage(c.card));
+  });
+  test('미리보기 = 서버 신규 업체 양식: ' + c.name, () => {
+    const J = loadLib();
+    assert.equal(J.messageText('new_company', c.card), SERVER.formatNewCompany(c.card));
+  });
+});
+test('미리보기 = 서버 고객정보 수정 양식', () => {
+  const J = loadLib();
+  const changes = [{ label: '대표자', before: '홍', after: '김' }, { label: '휴대폰', before: '', after: '010-9' }];
+  assert.equal(J.messageText('customer_update', CASES[0].card, changes), SERVER.formatCustomerUpdate(CASES[0].card, changes));
+});
+
+test('no-response 는 실패가 아니라 확인 필요(unknown), 인증 실패는 failed', async () => {
+  const J = loadLib();
+  const net = await J.sendCustomerUpdate({ companyId: 'c1', eventId: 'e', card: { name: 'a' }, changes: [{ label: 'x', before: '1', after: '2' }], getToken: async () => 't', fetchImpl: async () => { throw new TypeError('network'); } });
+  assert.equal(net.status, 'unknown');
+  const auth = await J.send({ companyId: 'c1', card: { name: 'a' }, getToken: async () => '', fetchImpl: async () => ({ ok: true }) });
+  assert.equal(auth.status, 'failed');
+});
+
+test('발송 상태 문구: 확인 필요가 따로 보인다', () => {
+  const J = loadLib();
+  assert.equal(J.noticeLabel({ status: 'unknown' }), '잔디 알림 발송 확인 필요');
+  assert.equal(J.noticeLabel({ status: 'failed' }), '잔디 알림 발송 실패');
+});
+
+test('index.html 연결: 자동 발송 OFF 확인, 확인 필요 기록, 관리 다리, 부가기능 메뉴', () => {
+  assert.match(html, /window\.SHIN2_JANDI_AUTO && !window\.SHIN2_JANDI_AUTO\.isOn\('mou'\)/);
+  assert.match(html, /window\.SHIN2_JANDI_AUTO && !window\.SHIN2_JANDI_AUTO\.isOn\('newCompany'\)/);
+  assert.ok(html.includes("status: r.status === 'unknown' ? 'unknown' : 'failed'"));
+  assert.ok(html.includes('window.SHIN2_JANDI_ADMIN_BRIDGE = {'));
+  assert.ok(html.includes('previewText: (id, type, changes)=>{'));
+  assert.ok(html.includes('id="crmAddonJandi"'));
+  assert.match(html, /<script src="jandi-send-admin-core\.js"><\/script>/);
+  assert.match(html, /<script src="jandi-send-admin\.js"><\/script>/);
+});
+
+test('발송 이력 저장 없음: 새 기록 필드·컬렉션을 만들지 않는다', () => {
+  for (const src of [html, fs.readFileSync(path.join(DIR, 'jandi-send-admin.js'), 'utf8'), fs.readFileSync(path.join(DIR, 'jandi-send-admin-core.js'), 'utf8')]) {
+    assert.ok(!/jandiSendLog|jandiLog|retryCount|notice.attempts/.test(src), '이력·재시도 횟수 기록이 있으면 안 된다');
+  }
+});
+
+test('관리 화면: 웹훅 주소가 화면·파일에 없다', () => {
+  const ui = fs.readFileSync(path.join(DIR, 'jandi-send-admin.js'), 'utf8');
+  assert.ok(!/wh\.jandi\.com|connect-api\/webhook|script\.google\.com/.test(ui));
+  assert.match(ui, /crmAdminOk\('잔디 발송관리'\)/, '관리자 모드에서만 연다');
 });

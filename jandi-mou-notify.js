@@ -106,7 +106,10 @@
       })
       .catch(function (err) {
         var code = err && err.code === 'AUTH' ? 'AUTH' : (err && err.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK');
-        return { ok: false, status: 'failed', code: code };
+        // 응답을 받지 못한 경우(시간 초과·네트워크 오류)에는 서버가 이미 보냈을 수 있다.
+        // 그래서 실패가 아니라 '확인 필요'로 남기고, 자동 재발송은 하지 않는다(수동 재발송만 가능).
+        var unknown = code === 'TIMEOUT' || code === 'NETWORK';
+        return { ok: false, status: unknown ? 'unknown' : 'failed', code: code };
       });
   }
 
@@ -154,7 +157,52 @@
   // 카드에 찍힐 한 줄 상태(발송 기록 기준). 기록이 없으면 빈 문자열.
   function noticeLabel(notice) {
     if (!notice || !notice.status) return '';
-    return notice.status === 'sent' ? '잔디 알림 발송 완료' : '잔디 알림 발송 실패';
+    if (notice.status === 'sent') return '잔디 알림 발송 완료';
+    if (notice.status === 'unknown') return '잔디 알림 발송 확인 필요';
+    return '잔디 알림 발송 실패';
+  }
+
+  // 미리보기 문구. 서버(apps-script-jandi/Code.gs)의 양식과 같아야 한다 — 테스트가 두 결과를 비교한다.
+  // 저장하지 않는다: 지금 업체 정보로 만들어 보여 줄 뿐이다.
+  var PAY_LABEL = { prepay: '선납', guarantee: '보증보험' };
+  var INSIGHT_MAX = 1000;
+  function orDash(s) { return s ? s : '미등록'; }
+  function insightLines(insight) {
+    var s = str(insight);
+    if (!s) return '등록된 인사이트 없음';
+    if (s.length > INSIGHT_MAX) s = s.slice(0, INSIGHT_MAX) + '…';
+    return s.split('\n').join('\n                ');
+  }
+  function messageText(type, card, changes) {
+    var c = card || {};
+    var name = orDash(str(c.name));
+    if (type === 'customer_update') {
+      var lines = ['✏️ 고객정보 변경 알림', '[' + name + ']'];
+      (changes || []).forEach(function (ch) {
+        lines.push('📝 ' + str(ch.label) + ' : 변경 전) ' + orDash(str(ch.before)) + ' / 변경 후) ' + orDash(str(ch.after)));
+      });
+      return lines.join('\n');
+    }
+    var common = [
+      '[' + name + ']',
+      '👤 대표자 : ' + orDash(str(c.repName)),
+      '🏡 주소 : ' + orDash(str(c.address)),
+      '📱 휴대폰 : ' + orDash(str(c.mobile)),
+      '📞 회사전화 : ' + orDash(str(c.phone)),
+      '📩 이메일 : ' + orDash(str(c.email)),
+      '📋 사업자등록번호 : ' + orDash(str(c.bizRegNo)),
+      '💰 거래유형 : ' + (PAY_LABEL[str(c.payTermsType)] || '미등록')
+    ];
+    if (type === 'new_company') {
+      return ['🏢 신규 업체 등록'].concat(common, [
+        '📅 신규 등록일 : ' + orDash(str(c.registeredDate)),
+        '💡 고객 인사이트 : ' + insightLines(c.insight)
+      ]).join('\n');
+    }
+    return ['🤝 신규 협력사 MOU 체결 완료'].concat(common, [
+      '📅 협약 체결일 : ' + orDash(str(c.mouDate)),
+      '💡 고객 인사이트 : ' + insightLines(c.insight)
+    ]).join('\n');
   }
 
   root.SHIN2_JANDI_MOU = {
@@ -166,6 +214,7 @@
     send: send,
     sendNewCompany: sendNewCompany,
     sendCustomerUpdate: sendCustomerUpdate,
-    noticeLabel: noticeLabel
+    noticeLabel: noticeLabel,
+    messageText: messageText
   };
 })(typeof window !== 'undefined' ? window : globalThis);
