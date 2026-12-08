@@ -8,7 +8,8 @@
 
   var COL = {
     bidNo: '입찰번호', partner: '협력사명', list: '명단구분', site: '현장명', noticeDate: '공고일',
-    amount: '낙찰금액', work: '공종', method: '공고상 공법구분', siteName: '공고명'
+    amount: '낙찰금액', work: '공종', method: '공고상 공법구분', siteName: '공고명',
+    owner: '공법 보유사', methodName: '공법명'
   };
 
   /* RFC 4180 수준의 CSV 파서: 따옴표 안의 쉼표·줄바꿈·"" 이스케이프를 처리한다. */
@@ -87,7 +88,8 @@
       out.total++;
       var rec = {
         noticeDate: it[COL.noticeDate] || '', site: it[COL.site] || '', work: it[COL.work] || '',
-        amount: toNumber(it[COL.amount]), method: it[COL.method] || '', list: it[COL.list] || ''
+        amount: toNumber(it[COL.amount]), method: it[COL.method] || '', list: it[COL.list] || '',
+        owner: it[COL.owner] || '', methodName: it[COL.methodName] || ''
       };
       var c = classifyMethod(rec.method);
       if (c === 'OTHER') { out.other.push(rec); out.otherAmount += rec.amount; }
@@ -232,13 +234,15 @@
     if (!u || !u.other || !u.other.length) {
       return '<div class="bu-empty">확인된 타공법 낙찰 기록이 없습니다.</div>';
     }
+    /* 아파트명(현장명)은 빼고, 타사(공법 보유사)와 공법명을 보여준다. 보유사 정보가 없는 행은 '—'. */
     var rows = u.other.map(function (r) {
-      return '<tr><td>' + esc(r.noticeDate) + '</td><td>' + esc(r.site) + '</td><td>' + esc(r.work) +
-        '</td><td class="bu-num">' + esc(money(r.amount)) + '</td><td>' + esc(r.list) + '</td><td>' + esc(r.method) + '</td></tr>';
+      return '<tr><td>' + esc(r.noticeDate) + '</td><td>' + esc(r.work) +
+        '</td><td>' + esc(r.owner || '—') + '</td><td>' + esc(r.methodName || '—') +
+        '</td><td class="bu-num">' + esc(money(r.amount)) + '</td><td>' + esc(r.list) + '</td></tr>';
     }).join('');
     return '<div class="bu-summary"><span class="bu-chip is-other">타공법 ' + u.other.length + '건</span>' +
       '<span class="bu-chip is-unknown">낙찰 합계 ' + esc(money(u.otherAmount)) + '</span></div>' +
-      '<table class="bu-table"><thead><tr><th>공고일</th><th>현장명</th><th>공종</th><th>낙찰금액</th><th>명단</th><th>공고상 공법</th></tr></thead><tbody>' +
+      '<table class="bu-table"><thead><tr><th>공고일</th><th>공종</th><th>타사 (공법 보유사)</th><th>공법명</th><th>낙찰금액</th><th>명단</th></tr></thead><tbody>' +
       rows + '</tbody></table>';
   }
 

@@ -107,12 +107,14 @@ test('분석_협력사종합: 금액도 함께 읽는다', () => {
 
 test('타공법 현장 목록: 최근순, 합계, 이스케이프, 빈 목록 안내', () => {
   const items = [
-    { '협력사명': 'X', '공고일': '2026-01-01', '현장명': '<b>옛</b>', '공종': '재도장', '낙찰금액': '100000000', '공고상 공법구분': '타공법 단독', '명단구분': 'MOU명부' },
-    { '협력사명': 'X', '공고일': '2026-02-01', '현장명': '새현장', '공종': '방수', '낙찰금액': '200000000', '공고상 공법구분': '복수: POUR+타', '명단구분': 'MOU명부' }
+    { '협력사명': 'X', '공고일': '2026-01-01', '현장명': '옛아파트', '공법 보유사': '<i>타사</i>', '공법명': 'PVC', '공종': '재도장', '낙찰금액': '100000000', '공고상 공법구분': '타공법 단독', '명단구분': 'MOU명부' },
+    { '협력사명': 'X', '공고일': '2026-02-01', '현장명': '새아파트', '공법 보유사': '새타사', '공법명': '우레탄', '공종': '방수', '낙찰금액': '200000000', '공고상 공법구분': '복수: POUR+타', '명단구분': 'MOU명부' }
   ];
   const html = B.buildOtherSitesHtml(B.usageForPartner(items, 'X'));
-  assert.ok(!html.includes('<b>옛</b>'));
-  assert.ok(html.indexOf('새현장') < html.indexOf('&lt;b&gt;옛'));
+  assert.ok(!html.includes('<i>타사</i>'));
+  assert.ok(html.indexOf('새타사') < html.indexOf('&lt;i&gt;타사'));
+  assert.ok(!html.includes('새아파트') && !html.includes('옛아파트'), '아파트명은 표에 나오지 않는다');
+  assert.ok(html.includes('새타사') && html.includes('PVC'));
   assert.ok(html.includes('타공법 2건'));
   assert.ok(html.includes('3억'));
   assert.ok(B.buildOtherSitesHtml(B.usageForPartner([], 'X')).includes('확인된 타공법'));
