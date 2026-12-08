@@ -159,6 +159,10 @@
       state.preview = null;
       render();
       return r;
+    }).catch(function (e) {
+      // 발송 과정에서 예외가 나면 여기로 온다. 아무 말 없이 멈추지 않도록 팝업으로 알린다.
+      window.alert(label + ' 발송 중 오류가 났습니다\n\n' + (e && e.message ? e.message : String(e)));
+      return { ok: false, status: 'failed', code: 'EXCEPTION' };
     });
   }
 
