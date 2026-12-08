@@ -11354,6 +11354,8 @@ body:not(.crm-admin-mode) #gnavDrawerTabMailSettings,
 body:not(.crm-admin-mode) #crmUpdateMenuWrap{ display:none !important; }
 /* §공용 메모장(2026-11) — 다가오는 미팅 카드 [메모] 탭. 탭 4개(전체·1차·2차·메모), 메모장은 카드 남은 높이를 쓴다 */
 #crmUpcomingMeetings .crm-upcoming-tabs{ grid-template-columns:repeat(4, minmax(0,1fr)); }
+/* MOU 진행상황 탭 아래에 놓인 다가오는 미팅 카드: 목록 아래 여백을 두고, 탭 줄이 잘리지 않게 한다 */
+#workQueueView > #crmUpcomingMeetings{ margin:16px 0 0; min-height:auto; overflow:visible; }
 #crmUpcomingMeetings .crm-team-memo{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; gap:6px; padding:0 20px 14px; }
 #crmUpcomingMeetings .crm-team-memo-input,
 #crmUpcomingMeetings .crm-team-memo-edit{
@@ -35569,7 +35571,7 @@ window.SHIN2_CRM_APP_INIT = function(){
     document.getElementById('workQueueView').style.display = 'block';
     const bcWq = document.getElementById('bidCompareView'); if(bcWq) bcWq.style.display = 'none';
     updateTopTabsUI('workqueue');
-    requestAnimationFrame(()=> requestAnimationFrame(()=>{ renderWorkQueueView(); renderConsultRequestAlert(); }));
+    requestAnimationFrame(()=> requestAnimationFrame(()=>{ renderWorkQueueView(); renderConsultRequestAlert(); scheduleUpcomingMeetingsRender(); }));
   }
   // §1차미팅 메일 자동발송 라운드(신규): 나머지 세 view와 완전히 같은 전환 패턴.
   // §업무관리 탭 속도 개선 라운드(신규) — renderMailSettingsView 자체는 업체 반복 계산이
