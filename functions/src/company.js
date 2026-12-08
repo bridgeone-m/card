@@ -69,9 +69,19 @@ function evaluateCompany(companies, companyId, expectedCode, opts = {}) {
   let representative = '';
   if (rep.conflict) issues.push(issue('representative', 'ambiguous', `대표자가 두 가지로 저장돼 있습니다: ${rep.conflict.join(' / ')}`));
   else if (!rep.value) issues.push(issue('representative', 'missing', '대표자가 없습니다.'));
-  else if (/[,/·&]|\s외\s*\d*|공동|각자/.test(rep.value)) issues.push(issue('representative', 'ambiguous', `대표자가 여러 명으로 보입니다: ${rep.value}`));
-  else if (rep.value.length < 2 || rep.value.length > 30) issues.push(issue('representative', 'invalid', '대표자명은 2~30자여야 합니다.'));
-  else representative = rep.value;
+  else {
+    // 공동대표(예: "김하나, 이둘", "김하나·이둘", "공동대표 김하나 이둘")는 이름을 모두 「, 」로 이어 계약서에 그대로 적는다.
+    // "외 2인"처럼 이름을 다 알 수 없는 경우는 여전히 막는다.
+    let names = [rep.value];
+    if (/[,/·&]|공동|각자/.test(rep.value)) {
+      const body = rep.value.replace(/(공동|각자)\s*대표(이사)?|대표이사|대표|공동|각자/g, ' ');
+      names = body.split(/[,/·&]/.test(body) ? /[,/·&]+/ : /\s+/).map(clean).filter(Boolean);
+    }
+    if (/\s외\s*\d*/.test(rep.value)) issues.push(issue('representative', 'ambiguous', `대표자 이름을 모두 적어주세요: ${rep.value}`));
+    else if (!names.length || names.some((n) => n.length < 2 || n.length > 30)) issues.push(issue('representative', 'invalid', '대표자명은 2~30자여야 합니다.'));
+    else if (new Set(names).size !== names.length) issues.push(issue('representative', 'ambiguous', `같은 대표자 이름이 두 번 적혀 있습니다: ${rep.value}`));
+    else representative = names.join(', ');
+  }
 
   const address = clean(co.address);
   if (!address) issues.push(issue('address', 'missing', '주소가 없습니다.'));

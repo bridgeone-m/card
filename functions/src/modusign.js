@@ -99,6 +99,23 @@ function checkboxFields(map) {
 }
 const checkboxGroups = (map) => (map.checkboxGroups || []).map((g) => ({ groupLabel: g.groupLabel, minCheckRequired: g.minCheckRequired, maxCheckLimit: g.maxCheckLimit }));
 
+// 공동대표(대표자명이 「, 」로 이어진 경우)는 같은 수신자가 대표 수만큼 도장을 찍는다.
+// 추가 칸은 원래 칸 오른쪽에 같은 크기로 나란히 두고, 쪽 밖으로 나가면 왼쪽에 둔다.
+function counterpartyBoxes(boxes, name, map) {
+  const n = Math.max(1, String(name || '').split(',').map((v) => v.trim()).filter(Boolean).length);
+  const out = [];
+  for (const box of boxes) {
+    out.push(box);
+    const width = pageSizeOf(map, box.page).width;
+    const step = box.w * 1.15;
+    for (let i = 1; i < n; i++) {
+      const right = box.x + step * i;
+      out.push(Object.assign({}, box, { x: right + box.w <= width ? right : Math.max(0, box.x - step * i) }));
+    }
+  }
+  return out;
+}
+
 // companySigner 가 없으면(null) 을만 서명자로 넣는다 — 우리 측 도장은 PDF 에 이미 찍혀 있어 을 서명이 끝나면 문서가 완료된다.
 function buildCreateBody({ title, pdfBytes, counterparty, companySigner, map, metadata }) {
   if (pdfBytes.length > MAX_PDF_BYTES) throw new ModusignError('definite', 0, 'PDF_TOO_LARGE');
@@ -109,7 +126,7 @@ function buildCreateBody({ title, pdfBytes, counterparty, companySigner, map, me
       {
         name: counterparty.name, role: '을', signingOrder: 1, locale: 'ko',
         signingMethod: { type: 'EMAIL', value: counterparty.email },
-        fields: [...[].concat(map.signature.counterparty).map((box) => signatureField(box, map)), ...checkboxFields(map)],
+        fields: [...counterpartyBoxes([].concat(map.signature.counterparty), counterparty.name, map).map((box) => signatureField(box, map)), ...checkboxFields(map)],
         ...(map.checkboxGroups && map.checkboxGroups.length ? { checkboxFieldGroups: checkboxGroups(map) } : {}),
       },
       ...(companySigner ? [{

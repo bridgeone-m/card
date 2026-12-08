@@ -94,3 +94,18 @@ test('buildCreateBody: 서명 칸 하나(옛 양식)도 그대로 동작한다',
   const body = buildCreateBody({ title: 't', pdfBytes: Buffer.from('x'), counterparty: { name: '김시험', email: 'a@b.cd' }, companySigner: null, map, metadata: {} });
   assert.equal(body.participants[0].fields.length, 1);
 });
+
+test('buildCreateBody: 공동대표는 같은 수신자에게 도장 칸을 대표 수만큼 나란히 준다', () => {
+  const map = { pageSize: { width: 600, height: 800 }, signature: { counterparty: { page: 2, x: 400, y: 700, w: 60, h: 60 } } };
+  const one = buildCreateBody({ title: 't', pdfBytes: Buffer.from('x'), counterparty: { name: '김시험', email: 'a@b.cd' }, companySigner: null, map, metadata: {} });
+  assert.strictEqual(one.participants[0].fields.length, 1);
+  const two = buildCreateBody({ title: 't', pdfBytes: Buffer.from('x'), counterparty: { name: '김하나, 이둘', email: 'a@b.cd' }, companySigner: null, map, metadata: {} });
+  const f = two.participants[0].fields;
+  assert.strictEqual(two.participants.length, 1);
+  assert.strictEqual(f.length, 2);
+  assert.strictEqual(f[1].position.y, f[0].position.y);
+  assert.ok(f[1].position.x > f[0].position.x + f[0].size.width);
+  assert.ok(f[1].position.x + f[1].size.width <= 1);
+  const edge = buildCreateBody({ title: 't', pdfBytes: Buffer.from('x'), counterparty: { name: '김하나, 이둘', email: 'a@b.cd' }, companySigner: null, map: { ...map, signature: { counterparty: { page: 2, x: 520, y: 700, w: 60, h: 60 } } }, metadata: {} });
+  assert.ok(edge.participants[0].fields[1].position.x < edge.participants[0].fields[0].position.x);
+});

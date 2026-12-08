@@ -30,7 +30,11 @@ test('모호한 정보: 공식·보조 값 충돌, 복수 대표, 복수 이메�
   })], 'co-1');
   assert.deepEqual(fields(e).sort(), ['address:ambiguous', 'bizNo:ambiguous', 'email:ambiguous', 'representative:ambiguous']);
   assert.deepEqual(e.emailCandidates, ['a@x.example', 'b@x.example']);
-  assert.ok(fields(evaluateCompany([company({ repName: '김하나, 이둘' })], 'co-1')).includes('representative:ambiguous'));
+  for (const r of ['김하나, 이둘', '김하나·이둘', '김하나/이둘', '공동대표 김하나 이둘', '김하나 & 이둘'])
+    assert.strictEqual(evaluateCompany([company({ repName: r })], 'co-1').company.representative, '김하나, 이둘', r);
+  assert.ok(fields(evaluateCompany([company({ repName: '김하나 외 1인' })], 'co-1')).includes('representative:ambiguous'));
+  assert.ok(fields(evaluateCompany([company({ repName: '김하나, 김하나' })], 'co-1')).includes('representative:ambiguous'));
+  assert.strictEqual(evaluateCompany([company({ repName: '김시험' })], 'co-1').company.representative, '김시험');
   assert.ok(fields(evaluateCompany([company({ bizRegNo: '123-45-67891' })], 'co-1')).includes('bizNo:invalid') || bizNo('123456789') === '123-45-67891');
 });
 
