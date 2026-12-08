@@ -96,7 +96,8 @@ test('성공: 한 번 보내고 헤더·본문을 맞춘다, 응답에 웹훅 �
   assert.equal(body[5], '📞 회사전화 : 미등록');
   assert.equal(body[8], '💰 거래유형 : 선납');
   assert.equal(body[9], '📅 협약 체결일 : 2026.12.01');
-  assert.equal(body[10], '💡 고객 인사이트 : 테스트 인사이트');
+  assert.equal(body.length, 10, 'MOU 양식은 인사이트 줄 없이 10줄이다');
+  assert.ok(!body.some(l => l.includes('고객 인사이트')), '인사이트 줄이 없어야 한다');
   assert.ok(!JSON.stringify(r).includes('SECRET-PATH'));
 });
 

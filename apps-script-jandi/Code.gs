@@ -164,11 +164,10 @@ function valueOrDash(s) {
   return s ? s : '미등록';
 }
 
-// 양식 고정(기존 MOU 체결 메시지 — 바꾸지 않는다). 빈 값은 '미등록', 고객 인사이트가 없으면 '등록된 인사이트 없음'.
+// 양식(기존 MOU 체결 메시지). 빈 값은 '미등록'. 고객 인사이트 줄은 넣지 않는다.
 function formatMessage(card) {
   var c = normalizeCard(card);
   var v = valueOrDash;
-  var insight = c.insight ? c.insight.split('\n').join('\n                ') : '등록된 인사이트 없음';
   return [
     '🤝 신규 협력사 MOU 체결 완료',
     '[' + v(c.name) + ']',
@@ -179,8 +178,7 @@ function formatMessage(card) {
     '📩 이메일 : ' + v(c.email),
     '📋 사업자등록번호 : ' + v(c.bizRegNo),
     '💰 거래유형 : ' + payTermsLabel(c.payTermsType),
-    '📅 협약 체결일 : ' + v(c.mouDate),
-    '💡 고객 인사이트 : ' + insight
+    '📅 협약 체결일 : ' + v(c.mouDate)
   ].join('\n');
 }
 
@@ -188,7 +186,6 @@ function formatMessage(card) {
 function formatNewCompany(card) {
   var c = normalizeCard(card);
   var v = valueOrDash;
-  var insight = c.insight ? c.insight.split('\n').join('\n                ') : '등록된 인사이트 없음';
   return [
     '🏢 신규 업체 등록',
     '[' + v(c.name) + ']',
@@ -199,8 +196,7 @@ function formatNewCompany(card) {
     '📩 이메일 : ' + v(c.email),
     '📋 사업자등록번호 : ' + v(c.bizRegNo),
     '💰 거래유형 : ' + payTermsLabel(c.payTermsType),
-    '📅 신규 등록일 : ' + v(c.registeredDate),
-    '💡 고객 인사이트 : ' + insight
+    '📅 신규 등록일 : ' + v(c.registeredDate)
   ].join('\n');
 }
 

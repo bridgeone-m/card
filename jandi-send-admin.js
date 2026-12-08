@@ -133,15 +133,11 @@
   function render() {
     var ov = document.getElementById('jsaOverlay');
     if (!ov) return;
-    var rows = allRows();
-    var filtered = CORE().filterRows(rows, state);
     var companies = (BR() ? BR().companies() : []).filter(function (c) { return c && !c.deletedAt; })
       .sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'ko'); });
     var body = ov.querySelector('.jsa-body');
-    body.innerHTML = settingsHtml() + summaryHtml(rows) + filterHtml() +
-      '<div class="jsa-section"><div class="jsa-section-title">발송 목록</div>' + tableHtml(filtered) +
-      (state.preview && state.preview.kind === 'view' ? previewBox(state.preview) : '') + '</div>' +
-      manualHtml(companies);
+    // 발송 설정·요약·조회·발송 목록은 화면에서 뺐다. 남은 것은 수동 발송뿐이다.
+    body.innerHTML = manualHtml(companies);
     // 필터 select 현재 값 반영
     body.querySelectorAll('select[data-jsa-f]').forEach(function (s) { s.value = state[s.getAttribute('data-jsa-f')]; });
   }

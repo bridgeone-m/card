@@ -165,14 +165,7 @@
   // 미리보기 문구. 서버(apps-script-jandi/Code.gs)의 양식과 같아야 한다 — 테스트가 두 결과를 비교한다.
   // 저장하지 않는다: 지금 업체 정보로 만들어 보여 줄 뿐이다.
   var PAY_LABEL = { prepay: '선납', guarantee: '보증보험' };
-  var INSIGHT_MAX = 1000;
   function orDash(s) { return s ? s : '미등록'; }
-  function insightLines(insight) {
-    var s = str(insight);
-    if (!s) return '등록된 인사이트 없음';
-    if (s.length > INSIGHT_MAX) s = s.slice(0, INSIGHT_MAX) + '…';
-    return s.split('\n').join('\n                ');
-  }
   function messageText(type, card, changes) {
     var c = card || {};
     var name = orDash(str(c.name));
@@ -195,13 +188,11 @@
     ];
     if (type === 'new_company') {
       return ['🏢 신규 업체 등록'].concat(common, [
-        '📅 신규 등록일 : ' + orDash(str(c.registeredDate)),
-        '💡 고객 인사이트 : ' + insightLines(c.insight)
+        '📅 신규 등록일 : ' + orDash(str(c.registeredDate))
       ]).join('\n');
     }
     return ['🤝 신규 협력사 MOU 체결 완료'].concat(common, [
-      '📅 협약 체결일 : ' + orDash(str(c.mouDate)),
-      '💡 고객 인사이트 : ' + insightLines(c.insight)
+      '📅 협약 체결일 : ' + orDash(str(c.mouDate))
     ]).join('\n');
   }
 
