@@ -311,9 +311,15 @@
         tab('other', r.otherCat, r.other) + '</div>';
       var owners = '<div style="padding:10px 12px;font-size:12px;line-height:1.6;color:#4B5563">' +
         ((r.owners && r.owners.length) ? r.owners.map(function (o) { return '<div>' + esc(o.name) + ' <span class="bu-cnt">' + o.n + '건</span></div>'; }).join('') : '—') + '</div>';
+      /* 우리 POUR = 파란 테두리 틀, 타공법 = 주황 테두리 틀로 나눠서 보여준다. */
+      var frame = function (color, title, list, isOther) {
+        return '<div style="min-width:0;border:2px solid ' + color + ';border-radius:10px;background:#fff;padding:10px 12px;box-sizing:border-box">' +
+          '<div style="font-weight:700;color:' + color + ';margin-bottom:8px;font-size:13px">' + title + ' · 2026년 ' + ((list || []).length) + '건</div>' +
+          listTable(list, isOther) + '</div>';
+      };
       var detail = '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:12px;padding:12px 14px;background:#FAFBFD;border-top:1px solid #E5E7EB">' +
-        '<div style="min-width:0"><div style="font-weight:700;color:#1D4ED8;margin-bottom:6px">우리 POUR · 2026년 ' + ((r.pourList || []).length) + '건</div>' + listTable(r.pourList, false) + '</div>' +
-        '<div style="min-width:0"><div style="font-weight:700;color:#B4480A;margin-bottom:6px">타공법 · 2026년 ' + ((r.otherList || []).length) + '건</div>' + listTable(r.otherList, true) + '</div></div>';
+        frame('#2563EB', '우리 POUR', r.pourList, false) +
+        frame('#E8590C', '타공법', r.otherList, true) + '</div>';
       return '<details class="bu-cmp-row" style="border-top:1px solid #E5E7EB"><summary style="list-style:none;cursor:pointer">' +
         '<div style="' + GRID + 'font-size:13px">' + name + pourSide + otherSide + owners + '</div></summary>' + detail + '</details>';
     }).join('');
