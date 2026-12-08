@@ -226,14 +226,14 @@
 
   /* 업체 한 곳의 연도별 타공법 낙찰 요약. 공고일의 연도가 year인 행만 센다 (타공법 이용 = classifyMethod OTHER, 팝업과 같은 기준).
    * 반환 {n, amount, cat, owners}: n 건수, amount 낙찰금액 합계, cat 최다 공종(topOf), owners 타사 상위 2곳(topNOf). */
-  function otherForYear(items, companyName, year) {
+  function methodForYear(items, companyName, year, cls) {
     var key = normalizeName(companyName);
     var y = String(year);
     var n = 0, amount = 0, cats = [], owners = [];
     (items || []).forEach(function (it) {
       if (normalizeName(it[COL.partner]) !== key) return;
       if (String(it[COL.noticeDate] || '').slice(0, 4) !== y) return;
-      if (classifyMethod(it[COL.method]) !== 'OTHER') return;
+      if (classifyMethod(it[COL.method]) !== cls) return;
       n++;
       amount += toNumber(it[COL.amount]);
       cats.push(String(it[COL.work] || '').trim());
@@ -241,6 +241,16 @@
       if (o) owners.push(o);
     });
     return { n: n, amount: amount, cat: topOf(cats), owners: topNOf(owners, 2) };
+  }
+
+  /* 타공법 건 요약 (연도별). 팝업과 같은 기준: 타공법 단독 + 복수(타공 포함). */
+  function otherForYear(items, companyName, year) {
+    return methodForYear(items, companyName, year, 'OTHER');
+  }
+
+  /* POUR 단독 건 요약 (연도별). 공종은 이 POUR 낙찰 행들의 공종. */
+  function pourForYear(items, companyName, year) {
+    return methodForYear(items, companyName, year, 'POUR');
   }
 
   /* 업체별 비교 표. rows: [{name, pour, pourAmt, other, otherAmt, key, label, pourCat, otherCat, owners}]
@@ -344,7 +354,7 @@
     normalizeName: normalizeName, classifyMethod: classifyMethod, usageForPartner: usageForPartner,
     parseSummary: parseSummary, compareLabel: compareLabel, buildSectionHtml: buildSectionHtml,
     buildCompareTableHtml: buildCompareTableHtml, buildOtherSitesHtml: buildOtherSitesHtml,
-    topOf: topOf, topNOf: topNOf, otherProfile: otherProfile, otherForYear: otherForYear,
+    topOf: topOf, topNOf: topNOf, otherProfile: otherProfile, otherForYear: otherForYear, pourForYear: pourForYear,
     normSite: normSite, findAwardForSite: findAwardForSite };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.BidUsage = api;

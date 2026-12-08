@@ -158,6 +158,12 @@ test('연도별 타공 요약: 해당 연도 공고만, 타공법 이용 건(OTH
   assert.strictEqual(y.owners[0].name, '바이오크리트'); // 2건으로 최다
   assert.strictEqual(B.otherForYear(items, '테스트건설', '2025').n, 1);
   assert.strictEqual(B.otherForYear(items, '없는업체', '2026').n, 0);
+  // POUR 단독 건: 2026년 1건(7,000만), 2025년 없음
+  const p = B.pourForYear(items, '테스트건설', '2026');
+  assert.strictEqual(p.n, 1);
+  assert.strictEqual(p.amount, 70000000);
+  assert.strictEqual(p.cat.name, '슬라브');
+  assert.strictEqual(B.pourForYear(items, '테스트건설', '2025').n, 0);
 });
 
 test('업체별 비교 표(좌우 막대): 같은 눈금, 우리/타공 머리글, 최다 건수 막대는 100%', () => {
