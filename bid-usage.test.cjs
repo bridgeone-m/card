@@ -142,3 +142,20 @@ test('업체별 비교 표: 업체명 이스케이프, 비교 라벨 표시, 빈
   assert.ok(html.includes('2건'));
   assert.ok(B.buildCompareTableHtml([]).includes('표시할 업체가 없습니다'));
 });
+
+test('업체별 비교 표(좌우 막대): 같은 눈금, 우리/타공 머리글, 최다 건수 막대는 100%', () => {
+  const rows = [
+    { name: 'A', pour: 9, pourAmt: 0, other: 37, otherAmt: 0, key: 'more', label: '많음', pourCat: { name: '재도장', n: 17 }, otherCat: { name: '기타', n: 10 }, owners: [{ name: '바이오크리트', n: 11 }] },
+    { name: 'B', pour: 2, pourAmt: 0, other: 30, otherAmt: 0, key: 'more', label: '많음', pourCat: null, otherCat: null, owners: [] },
+  ];
+  const html = B.buildCompareTableHtml(rows);
+  assert.ok(html.includes('← 우리 POUR 시공실적'));
+  assert.ok(html.includes('타공법 실적 →'));
+  // 최다 건수(37)가 막대 100%: calc((100% - 70px) * 1.0000)
+  assert.ok(html.includes('calc((100% - 70px) * 1.0000)'));
+  // 9건은 37건의 0.2432배
+  assert.ok(html.includes('calc((100% - 70px) * 0.2432)'));
+  // 빈 값은 '—'
+  assert.ok(html.includes('—'));
+  assert.ok(html.includes('바이오크리트'));
+});

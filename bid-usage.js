@@ -233,17 +233,44 @@
       return (list && list.length) ? list.map(function (o) { return esc(o.name) + ' <span class="bu-cnt">' + o.n + '건</span>'; }).join(' · ') : '—';
     };
     if (!rows || !rows.length) return '<div class="bu-empty">표시할 업체가 없습니다.</div>';
+    /* 좌우 막대는 같은 눈금을 쓴다: 전체 최대 건수를 기준으로 비율을 정한다. */
+    var max = 0;
+    rows.forEach(function (r) { max = Math.max(max, r.pour || 0, r.other || 0); });
+    var ratio = function (n) { return max ? (n || 0) / max : 0; };
+    var barW = function (n) { return 'calc((100% - 70px) * ' + ratio(n).toFixed(4) + ')'; };
+    var GRID = 'display:grid;grid-template-columns:180px minmax(220px,1fr) minmax(220px,1fr) 170px 180px;align-items:center;';
+    var LEFT = 'border-right:2px solid #CBD5E1;';
+    var head = '<div style="' + GRID + 'background:#F3F4F6;font-size:12px;font-weight:700;color:#374151">' +
+      '<div style="padding:9px 12px">업체명 · 비교</div>' +
+      '<div style="padding:9px 12px;text-align:right;color:#1D4ED8;' + LEFT + '">← 우리 POUR 시공실적</div>' +
+      '<div style="padding:9px 12px;color:#B4480A">타공법 실적 →</div>' +
+      '<div style="padding:9px 12px">메인 공종</div>' +
+      '<div style="padding:9px 12px">타사 (공법 보유사)</div></div>';
     var body = rows.map(function (r) {
-      return '<tr><td>' + esc(r.name) + '</td>' +
-        '<td class="bu-num">' + r.pour + '건 · ' + esc(money(r.pourAmt)) + '</td>' +
-        '<td>' + catText(r.pourCat) + '</td>' +
-        '<td class="bu-num">' + r.other + '건 · ' + esc(money(r.otherAmt)) + '</td>' +
-        '<td>' + catText(r.otherCat) + '</td>' +
-        '<td>' + ownerText(r.owners) + '</td>' +
-        '<td><span class="bu-chip is-' + esc(r.key) + '">' + esc(r.label) + '</span></td></tr>';
+      var name = '<div style="padding:10px 12px"><div style="font-weight:700;font-size:13px">' + esc(r.name) + '</div>' +
+        '<div style="margin-top:4px"><span class="bu-chip is-' + esc(r.key) + '">' + esc(r.label) + '</span></div></div>';
+      /* 우리 POUR: 막대가 가운데 선 쪽(오른쪽 끝)에 붙고, 건수는 막대 왼쪽에 둔다. */
+      var pourSide = '<div style="padding:10px 12px;display:flex;flex-direction:column;align-items:flex-end;gap:3px;' + LEFT + '">' +
+        '<div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;width:100%">' +
+        '<span style="font-variant-numeric:tabular-nums;font-weight:700;color:#1D4ED8;white-space:nowrap">' + r.pour + '건</span>' +
+        '<i style="display:block;height:14px;width:' + barW(r.pour) + ';background:#2563EB;border-radius:3px"></i></div>' +
+        '<div style="font-size:12px;color:#6B7280">' + esc(money(r.pourAmt)) + '</div></div>';
+      /* 타공법: 막대가 가운데 선에서 시작해 오른쪽으로 뻗고, 건수는 막대 오른쪽에 둔다. */
+      var otherSide = '<div style="padding:10px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:3px">' +
+        '<div style="display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%">' +
+        '<i style="display:block;height:14px;width:' + barW(r.other) + ';background:#E8590C;border-radius:3px"></i>' +
+        '<span style="font-variant-numeric:tabular-nums;font-weight:700;color:#B4480A;white-space:nowrap">' + r.other + '건</span></div>' +
+        '<div style="font-size:12px;color:#6B7280">' + esc(money(r.otherAmt)) + '</div></div>';
+      var main = '<div style="padding:10px 12px;font-size:12px;line-height:1.7;color:#374151">' +
+        '<div><span style="color:#1D4ED8;font-weight:700">우리</span> ' + catText(r.pourCat) + '</div>' +
+        '<div><span style="color:#B4480A;font-weight:700">타공</span> ' + catText(r.otherCat) + '</div></div>';
+      var owners = '<div style="padding:10px 12px;font-size:12px;line-height:1.6;color:#4B5563">' + ownerText(r.owners) + '</div>';
+      return '<div style="' + GRID + 'border-top:1px solid #E5E7EB;font-size:13px">' + name + pourSide + otherSide + main + owners + '</div>';
     }).join('');
-    return '<table class="bu-table bu-cmp-table"><thead><tr><th>업체명</th><th>우리 POUR 시공실적</th><th>우리 최다 공종</th><th>타공법 실적</th><th>타공법 최다 공종</th><th>타사 (공법 보유사)</th><th>비교</th></tr></thead><tbody>' +
-      body + '</tbody></table>';
+    /* 좁은 화면에서는 가로로 밀어서 본다. 표 자체는 최소 폭을 지킨다. */
+    return '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch">' +
+      '<div class="bu-cmp-table" style="min-width:820px;border:1px solid #E5E7EB;border-radius:10px;overflow:hidden;background:#fff">' +
+      head + body + '</div></div>';
   }
 
   /* 현장명 비교용 표기 정리: 공백·괄호·구두점, 끝의 "아파트"를 없애고 소문자로. */
