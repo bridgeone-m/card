@@ -150,6 +150,12 @@
     return promise.then(function (r) {
       var text = r && r.ok ? label + ' 발송 완료' : (r && r.status === 'in_progress' ? '이미 보내는 중입니다' : (r && r.status === 'skipped' ? '자동 발송이 꺼져 있습니다' : label + ' 발송 실패 · 확인 후 다시 시도할 수 있습니다'));
       toast(text);
+      // 실패 이유를 팝업으로 바로 보여 준다(토스트는 금방 사라져서 원인을 알 수 없었다).
+      if (r && !r.ok && r.status !== 'in_progress' && r.status !== 'skipped') {
+        window.alert(label + ' 발송 실패\n\n실패 이유 코드: ' + (r.code || '없음') + '\n상태: ' + (r.status || '없음'));
+      } else if (r && r.ok) {
+        window.alert(label + ' 발송 완료\n\n상태: ' + (r.status || '') + (r.sentAt ? '\n시각: ' + r.sentAt : ''));
+      }
       state.preview = null;
       render();
       return r;
