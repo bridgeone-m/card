@@ -200,6 +200,32 @@
       body + '</tbody></table>';
   }
 
+  /* 현장명 비교용 표기 정리: 공백·괄호·구두점, 끝의 "아파트"를 없애고 소문자로. */
+  function normSite(name) {
+    return String(name || '').replace(/\s+/g, '').replace(/[()\[\]·\-_.,]/g, '')
+      .replace(/아파트$/, '').toLowerCase();
+  }
+
+  /* 시공실적 한 건(업체 + 현장명)에 맞는 낙찰 기록을 찾는다. 같은 업체 행 중 현장명이 같거나 한쪽이 다른 쪽을 포함하면 맞다고 본다.
+   * 여러 건이면 공고일이 최근인 것을 best로 고르고 count로 전체 건수를 돌려준다. 없으면 null. */
+  function findAwardForSite(items, companyName, siteName) {
+    var key = normalizeName(companyName);
+    var s = normSite(siteName);
+    if (!key || s.length < 2) return null;
+    var hits = [];
+    (items || []).forEach(function (it) {
+      if (normalizeName(it[COL.partner]) !== key) return;
+      var t = normSite(it[COL.site]);
+      if (!t) return;
+      var same = t === s || (t.length >= 4 && s.length >= 4 && (t.indexOf(s) >= 0 || s.indexOf(t) >= 0));
+      if (!same) return;
+      hits.push({ amount: toNumber(it[COL.amount]), site: it[COL.site] || '', noticeDate: it[COL.noticeDate] || '', work: it[COL.work] || '' });
+    });
+    if (!hits.length) return null;
+    hits.sort(function (a, b) { return String(b.noticeDate).localeCompare(String(a.noticeDate)); });
+    return { best: hits[0], count: hits.length, all: hits };
+  }
+
   /* 타공법 낙찰 현장 목록 (토탈창 팝업용). u: usageForPartner 결과. 최근순, 전부 표시. */
   function buildOtherSitesHtml(u) {
     var money = function (n) { return n ? (n / 100000000).toFixed(2).replace(/\.?0+$/, '') + '억' : '0원'; };
@@ -219,7 +245,8 @@
   var api = { COL: COL, RATIO_MORE: RATIO_MORE, RATIO_LESS: RATIO_LESS, parseCsv: parseCsv, toObjects: toObjects,
     normalizeName: normalizeName, classifyMethod: classifyMethod, usageForPartner: usageForPartner,
     parseSummary: parseSummary, compareLabel: compareLabel, buildSectionHtml: buildSectionHtml,
-    buildCompareTableHtml: buildCompareTableHtml, buildOtherSitesHtml: buildOtherSitesHtml };
+    buildCompareTableHtml: buildCompareTableHtml, buildOtherSitesHtml: buildOtherSitesHtml,
+    normSite: normSite, findAwardForSite: findAwardForSite };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.BidUsage = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -40794,18 +40794,42 @@ window.SHIN2_CRM_APP_INIT = function(){
     });
     const filtered = filterConstructionRecords(yearRecords, filter, summary.otherCatNames);
     tableWrap.innerHTML = !filtered.length ? `<div class="pi-note">조건에 맞는 시공실적이 없습니다.</div>` : `
-      <table class="cdash-pour-table"><thead><tr><th>년도</th><th>공종</th><th>지역 / 아파트</th><th>세대수</th><th>특허번호</th></tr></thead>
+      <table class="cdash-pour-table"><thead><tr><th>년도</th><th>공종</th><th>지역 / 아파트</th><th>세대수</th><th>특허번호</th><th>낙찰금액</th></tr></thead>
         <tbody>
-          ${filtered.map(r=> `<tr>
+          ${filtered.map((r,i)=> `<tr>
             <td>${esc(r.year)}</td>
             <td>${esc(fmtCategoryDisplay(r.category))}</td>
             <td>${esc(fmtLocation(r.region, r.city, r.client))}</td>
             <td>${esc(fmtHouseholds(r.households))}</td>
             <td>${esc(fmtPatentDisplay(r.patentNo))}</td>
+            <td class="constr-award-cell" data-award-idx="${i}">${r.year === 2026 ? '…' : ''}</td>
           </tr>`).join('')}
         </tbody>
       </table>
     `;
+    fillConstructionAwards(co, filtered);
+  }
+  // 시공실적 표의 "낙찰금액" 칸: 2026년 실적 행만 분석_낙찰상세 시트에서 업체 + 현장명으로 찾아 채운다(읽기 전용, 10분 캐시).
+  // 표가 다시 그려지면 이전 조회 결과는 버린다(토큰 비교).
+  let constructionAwardToken = 0;
+  async function fillConstructionAwards(co, rows){
+    const token = ++constructionAwardToken;
+    const cells = Array.from(document.querySelectorAll('#constrModalTableWrap [data-award-idx]'));
+    if(!cells.length || !window.BidUsage || !co) return;
+    let items;
+    try{ items = await getBidItemsCached(); }
+    catch(e){ cells.forEach(c=> { if(c.textContent === '…'){ c.textContent = '—'; c.title = '낙찰 자료를 불러오지 못했습니다'; } }); return; }
+    if(token !== constructionAwardToken) return;
+    const BU = window.BidUsage;
+    const money = n => (n / 100000000).toFixed(2).replace(/\.?0+$/, '') + '억';
+    cells.forEach(c=>{
+      const r = rows[Number(c.getAttribute('data-award-idx'))];
+      if(!r || r.year !== 2026){ c.textContent = ''; return; }
+      const m = BU.findAwardForSite(items, co.name, r.client);
+      if(!m || !m.best.amount){ c.textContent = '—'; c.title = '낙찰 시트에서 찾지 못함'; return; }
+      c.textContent = money(m.best.amount) + (m.count > 1 ? ' 외 ' + (m.count - 1) + '건' : '');
+      c.title = m.all.map(a=> a.noticeDate + ' · ' + a.site + ' · ' + money(a.amount)).join('\n');
+    });
   }
 
   /* ==========================================================================

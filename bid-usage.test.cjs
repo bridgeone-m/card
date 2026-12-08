@@ -118,6 +118,21 @@ test('타공법 현장 목록: 최근순, 합계, 이스케이프, 빈 목록 �
   assert.ok(B.buildOtherSitesHtml(B.usageForPartner([], 'X')).includes('확인된 타공법'));
 });
 
+test('시공실적 현장 매칭: 업체 + 현장명 포함 관계로 낙찰금액을 찾고, 여럿이면 최근 공고일을 고른다', () => {
+  const items = [
+    { '협력사명': '(주)석민이앤씨', '공고일': '2025-12-23', '현장명': '동탄역시범한화꿈에그린프레스티지', '공종': '슬라브', '낙찰금액': '1043900000', '공고상 공법구분': 'POUR 단독', '명단구분': 'MOU명부' },
+    { '협력사명': '석민이앤씨', '공고일': '2026-02-10', '현장명': '동탄역시범한화꿈에그린프레스티지아파트', '공종': '슬라브', '낙찰금액': '500000000', '공고상 공법구분': 'POUR 단독', '명단구분': 'MOU명부' },
+    { '협력사명': '다른업체', '공고일': '2026-03-01', '현장명': '동탄역시범한화꿈에그린프레스티지', '공종': '슬라브', '낙찰금액': '999', '공고상 공법구분': 'POUR 단독', '명단구분': 'MOU명부' }
+  ];
+  const m = B.findAwardForSite(items, '(주)석민이앤씨', '동탄역시범한화꿈에그린프레스티지아파트');
+  assert.ok(m);
+  assert.strictEqual(m.count, 2);
+  assert.strictEqual(m.best.amount, 500000000); // 2026-02-10 이 더 최근
+  assert.strictEqual(B.findAwardForSite(items, '(주)석민이앤씨', '전혀다른아파트'), null);
+  assert.strictEqual(B.findAwardForSite(items, '없는업체', '동탄역시범한화꿈에그린프레스티지'), null);
+  assert.strictEqual(B.findAwardForSite(items, '(주)석민이앤씨', ''), null);
+});
+
 test('업체별 비교 표: 업체명 이스케이프, 비교 라벨 표시, 빈 목록 안내', () => {
   const html = B.buildCompareTableHtml([{ name: '<i>X</i>', pour: 2, pourAmt: 200000000, other: 5, otherAmt: 500000000, key: 'more', label: '많음' }]);
   assert.ok(!html.includes('<i>X</i>'));
