@@ -11937,7 +11937,6 @@ html body .om-sort-btn:focus-visible{ outline:2px solid #1B4480; outline-offset:
     <div id="mapDistributionModalRoot"></div>
     <!-- §다가오는 미팅 카드(2026-11) — 지도 아래(오른쪽 열)에 오늘 이후 예정된 1·2차 미팅을
          날짜순으로 보여 준다. 저장된 예정일(buildProgressStages의 m1/m2)을 읽기만 한다. -->
-    <aside class="crm-upcoming-card" id="crmUpcomingMeetings" aria-label="다가오는 미팅"></aside>
     <!-- §상단 헤더 재정리 라운드 2(신규) — 사용자가 빨간 X로 지적한 "고객 N" 큰 타이틀
          영역을 화면에서 완전히 뺐다. #crmListTitle에 여러 렌더 함수(renderList/
          L2→L3 전환 탭/신규 협약사 탭)가 조건 없이 textContent·innerHTML을 그대로
@@ -12085,7 +12084,7 @@ html body .om-sort-btn:focus-visible{ outline:2px solid #1B4480; outline-offset:
   <div id="cardView" style="display:none;"></div>
   <!-- §업무관리 탭 1차 구축 라운드 §1/§15: listView/cardView와 완전히 별개인 세 번째 최상위
        view — 읽기 전용, companies/activities를 매번 새로 조회만 한다(별도 저장소 없음). -->
-  <div id="workQueueView" style="display:none;"></div>
+  <div id="workQueueView" style="display:none;"><div id="workQueueMain"></div><aside class="crm-upcoming-card" id="crmUpcomingMeetings" aria-label="다가오는 미팅"></aside></div>
   <!-- §1차미팅 메일 자동발송 라운드(신규): listView/cardView/workQueueView와 완전히
        별개인 네 번째 최상위 view — 메일 발신자/문구 템플릿 + EmailJS 연동 설정 전용. -->
   <div id="mailSettingsView" style="display:none;"></div>
@@ -31933,8 +31932,8 @@ window.SHIN2_CRM_APP_INIT = function(){
     if(by.q){
       if(by.q.state === 'done') done = { text:'질문서 회신', date: by.q.dateDisplay };
       else if(has(by.q.dateDisplay)) done = { text:'질문서 발송', date: by.q.dateDisplay };
-    // 예정 미팅(1차/2차 미팅 예정)은 이 칸에서 빼고 오른쪽 "미팅 일정" 칸(workqMeetingCellHtml)에 보여준다.
     }
+    // 예정 미팅(1차/2차 미팅 예정)은 이 칸에서 빼고 오른쪽 "미팅 일정" 칸(workqMeetingCellHtml)에 보여준다.
     [['m1','1차미팅'],['m2','2차미팅']].forEach(([k,label])=>{
       const x = by[k]; if(!x) return;
       if(x.state === 'done') done = { text: label + ' 완료', date: x.dateDisplay };
@@ -32476,7 +32475,8 @@ window.SHIN2_CRM_APP_INIT = function(){
   // 먼저 확인" 한 줄. 큰 배너/카드/차트 없음(§3/§4/§16). 업체명 클릭은 openCardFromWorkQueue로
   // 기존 openCard(companyId)를 그대로 연다(§11, 새 상세화면/신규 업체 생성 없음).
   function renderWorkQueueView(){
-    const wrap = document.getElementById('workQueueView');
+    // 다가오는 미팅 카드(#crmUpcomingMeetings)는 #workQueueView 안의 형제 칸에 있어서, 이 목록을 다시 그려도 사라지지 않는다.
+    const wrap = document.getElementById('workQueueMain');
     if(!wrap) return;
     // §업무관리 검색 한글 IME 재수정 라운드 — 한글 조합 중에는 input DOM을 절대 교체하지
     // 않는다. 어떤 경로로 들어온 재렌더든(검색 디바운스/필터/자동완성) 여기서 한 번에
