@@ -11619,9 +11619,6 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
   html body #chartOverlay .agr-led-item{ display:inline-flex; align-items:baseline; gap:5px; font-size:12.5px; }
   html body #chartOverlay .agr-led-k{ color:#5B6B82; font-weight:600; }
   html body #chartOverlay .agr-led-v{ color:#0F2B57; font-weight:800; font-variant-numeric:tabular-nums; }
-  html body .crm-list-col .co-table-head:has(> .col-otherm), html body .crm-list-col .co-row:has(> .col-otherm){
-    grid-template-columns: minmax(0,22fr) minmax(0,14fr) minmax(0,17fr) minmax(0,13fr) minmax(0,13fr) minmax(0,10fr) minmax(0,11fr) !important;
-  }
   html body .crm-list-col .col-otherm{ min-width:0; font-size:12px; text-align:left; white-space:nowrap; overflow:hidden; }
   html body .om-cell{ display:inline-flex; flex-direction:row; gap:6px; align-items:center; white-space:nowrap; }
   html body .om-chip{ font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:999px; background:#F1F5F9; color:#4A5D7A; }
@@ -11691,6 +11688,24 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
   html body #listView #crmKpiStrip.kpi-strip .kpi-item{ min-width:0 !important; width:auto !important; padding:10px 8px !important; }
   html body #listView #crmKpiStrip.kpi-strip .kpi-item-value{ font-size:18px !important; }
 }
+/* 토탈창 목록 7칸 한 줄 (타공법 비율 칸 포함). 미디어 블록 밖에 둬야 적용된다. */
+@media (min-width: 641px){
+  /* 선택자를 높여 1101px 이상 블록의 #listView 규칙보다 우선하게 한다 */
+  html body #listView .crm-list-col #crmCoTableHead.co-table-head:has(> .col-otherm), html body #listView .crm-list-col .co-list .co-row:has(> .col-otherm){
+    grid-template-columns: minmax(0,22fr) minmax(0,14fr) minmax(0,17fr) minmax(0,13fr) minmax(0,13fr) minmax(0,10fr) minmax(0,11fr) !important;
+  }
+  html body .crm-list-col .co-table-head .col-otherm{ overflow:visible !important; }
+}
+/* 토탈창 목록이 화면 높이 안에서 스크롤되게 한다. 목록 격자가 내용 높이만큼 늘어나 아래 업체가 안 보이던 문제 수정. */
+@media (min-width: 901px){
+  html body #listView > .crm-main-grid{ height:100% !important; min-height:0 !important; max-height:100% !important; }
+}
+/* 타공법 비율 옆 작은 정렬 버튼 (높은순 / 낮은순) */
+html body .om-sort{ display:inline-flex; gap:3px; margin-left:4px; vertical-align:middle; white-space:nowrap; }
+html body .om-sort-btn{ font-size:10.5px; font-weight:700; line-height:1.2; padding:2px 5px; border-radius:6px; border:1px solid #DCE3EE; background:#fff; color:#5B6B82; cursor:pointer; font-family:inherit; }
+html body .om-sort-btn:hover{ color:#0F2B57; border-color:#B8C6D9; }
+html body .om-sort-btn.is-on{ background:#0F2B57; border-color:#0F2B57; color:#fff; }
+html body .om-sort-btn:focus-visible{ outline:2px solid #1B4480; outline-offset:2px; }
 </style>
 </head>
 <body>
@@ -12018,7 +12033,7 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
         <div class="co-table-head" id="crmCoTableHead">
           <div class="col-name">업체명</div>
           <div class="col-pour">최근 실적</div>
-          <div class="col-otherm">타공법 비율</div>
+          <div class="col-otherm">타공법 비율 <span class="om-sort" role="group" aria-label="타공법 비율 정렬"><button type="button" class="om-sort-btn" data-om-sort="otherRatioDesc" aria-pressed="false">높은순</button><button type="button" class="om-sort-btn" data-om-sort="otherRatioAsc" aria-pressed="false">낮은순</button></span></div>
           <div class="col-revenue-combo col-total-revenue-head" id="totalRevenueSortHeader">매출 <span class="total-revenue-sort-arrow" id="totalRevenueSortArrow"></span><button type="button" class="col-help-btn" data-col-help="totalRevenue" aria-label="총매출 설명 보기" aria-expanded="false" aria-controls="colHelpPop">i</button></div>
           <div class="col-request">최근 요청<button type="button" class="col-help-btn" data-col-help="request" aria-label="최근 요청 설명 보기" aria-expanded="false" aria-controls="colHelpPop">i</button></div>
           <div class="col-trend">최근 흐름<button type="button" class="col-help-btn" data-col-help="trend" aria-label="최근 흐름 설명 보기" aria-expanded="false" aria-controls="colHelpPop">i</button></div>
@@ -22236,6 +22251,21 @@ window.SHIN2_CRM_APP_INIT = function(){
         const ra = D.getCompanyTotalRevenueAllYears(a.co); const rb = D.getCompanyTotalRevenueAllYears(b.co);
         const va = (ra && !ra.ambiguous && typeof ra.total === 'number') ? ra.total : null;
         const vb = (rb && !rb.ambiguous && typeof rb.total === 'number') ? rb.total : null;
+        const ga = va == null ? 1 : 0, gb = vb == null ? 1 : 0;
+        if(ga !== gb) return ga - gb;
+        if(ga === 1) return String(a.co.name||'').localeCompare(String(b.co.name||''), 'ko');
+        return dir * (va - vb) || String(a.co.name||'').localeCompare(String(b.co.name||''), 'ko');
+      });
+    } else if(sortMode === 'otherRatioDesc' || sortMode === 'otherRatioAsc'){
+      // 타공법 비율 헤더 옆 "높은순/낮은순" 정렬: 타공 건 ÷ (POUR+타공) 비율. 자료가 없는 업체는 항상 맨 뒤.
+      const dir = sortMode === 'otherRatioDesc' ? -1 : 1;
+      const ratioOf = (co)=>{
+        const m = (otherSummaryMap && window.BidUsage) ? otherSummaryMap[window.BidUsage.normalizeName(co.name)] : null;
+        if(!m || !(m.pour + m.other)) return null;
+        return m.other / (m.pour + m.other);
+      };
+      rows.sort((a,b)=>{
+        const va = ratioOf(a.co), vb = ratioOf(b.co);
         const ga = va == null ? 1 : 0, gb = vb == null ? 1 : 0;
         if(ga !== gb) return ga - gb;
         if(ga === 1) return String(a.co.name||'').localeCompare(String(b.co.name||''), 'ko');
@@ -54253,6 +54283,22 @@ if(!window.__mapxRowDelegated){
   // 공유한다 — 헤더를 클릭하면 드롭다운도 "총 매출순"으로 맞춰 보여준다(오름차순일 때도
   // 드롭다운엔 별도 옵션이 없어 "총 매출순"으로 표시되지만 실제 정렬은 오름차순이 적용됨,
   // 화살표가 정확한 방향을 보여준다).
+  // 타공법 비율 옆 "높은순/낮은순" 버튼: 같은 버튼을 다시 누르면 기본(총 실적순)으로 돌아간다. 헤더가 다시 그려져도 동작하도록 문서 위임.
+  function updateOtherRatioSortButtons(){
+    document.querySelectorAll('.om-sort-btn[data-om-sort]').forEach(b=>{
+      const on = sortMode === b.getAttribute('data-om-sort');
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  document.addEventListener('click', e=>{
+    const b = e.target && e.target.closest ? e.target.closest('.om-sort-btn[data-om-sort]') : null;
+    if(!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const key = b.getAttribute('data-om-sort');
+    sortMode = (sortMode === key) ? 'yearPour' : key;
+    currentPage = 1; renderList(); updateOtherRatioSortButtons(); updateTotalRevenueSortArrow();
+  }, true);
   const totalRevenueSortHeader = document.getElementById('totalRevenueSortHeader');
   if(totalRevenueSortHeader){
     totalRevenueSortHeader.addEventListener('click', ()=>{
