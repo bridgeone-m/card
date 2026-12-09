@@ -169,16 +169,16 @@ function formatMessage(card) {
   var c = normalizeCard(card);
   var v = valueOrDash;
   return [
-    '🤝 신규 협력사 MOU 체결 완료',
+    '■ 신규 협력사 MOU 체결 완료',
     '[' + v(c.name) + ']',
-    '👤 대표자 : ' + v(c.repName),
-    '🏡 주소 : ' + v(c.address),
-    '📱 휴대폰 : ' + v(c.mobile),
-    '📞 회사전화 : ' + v(c.phone),
-    '📩 이메일 : ' + v(c.email),
-    '📋 사업자등록번호 : ' + v(c.bizRegNo),
-    '💰 거래유형 : ' + payTermsLabel(c.payTermsType),
-    '📅 협약 체결일 : ' + v(c.mouDate)
+    '■ 대표자 : ' + v(c.repName),
+    '■ 주소 : ' + v(c.address),
+    '■ 휴대폰 : ' + v(c.mobile),
+    '■ 회사전화 : ' + v(c.phone),
+    '■ 이메일 : ' + v(c.email),
+    '■ 사업자등록번호 : ' + v(c.bizRegNo),
+    '■ 거래유형 : ' + payTermsLabel(c.payTermsType),
+    '■ 협약 체결일 : ' + v(c.mouDate)
   ].join('\n');
 }
 
@@ -187,25 +187,25 @@ function formatNewCompany(card) {
   var c = normalizeCard(card);
   var v = valueOrDash;
   return [
-    '🏢 신규 업체 등록',
+    '■ 신규 업체 등록',
     '[' + v(c.name) + ']',
-    '👤 대표자 : ' + v(c.repName),
-    '🏡 주소 : ' + v(c.address),
-    '📱 휴대폰 : ' + v(c.mobile),
-    '📞 회사전화 : ' + v(c.phone),
-    '📩 이메일 : ' + v(c.email),
-    '📋 사업자등록번호 : ' + v(c.bizRegNo),
-    '💰 거래유형 : ' + payTermsLabel(c.payTermsType),
-    '📅 신규 등록일 : ' + v(c.registeredDate)
+    '■ 대표자 : ' + v(c.repName),
+    '■ 주소 : ' + v(c.address),
+    '■ 휴대폰 : ' + v(c.mobile),
+    '■ 회사전화 : ' + v(c.phone),
+    '■ 이메일 : ' + v(c.email),
+    '■ 사업자등록번호 : ' + v(c.bizRegNo),
+    '■ 거래유형 : ' + payTermsLabel(c.payTermsType),
+    '■ 신규 등록일 : ' + v(c.registeredDate)
   ].join('\n');
 }
 
 // 고객정보 수정 양식. 실제로 바뀐 항목만 들어오고(카드가 계산), 항목마다 변경 전·후를 한 줄로 보여준다.
 function formatCustomerUpdate(card, changes) {
   var c = normalizeCard(card);
-  var lines = ['✏️ 고객정보 변경 알림', '[' + valueOrDash(c.name) + ']'];
+  var lines = ['■ 고객정보 변경 알림', '[' + valueOrDash(c.name) + ']'];
   changes.forEach(function (ch) {
-    lines.push('📝 ' + ch.label + ' : 변경 전) ' + valueOrDash(ch.before) + ' / 변경 후) ' + valueOrDash(ch.after));
+    lines.push('■ ' + ch.label + ' : 변경 전) ' + valueOrDash(ch.before) + ' / 변경 후) ' + valueOrDash(ch.after));
   });
   return lines.join('\n');
 }

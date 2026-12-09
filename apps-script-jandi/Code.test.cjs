@@ -90,12 +90,12 @@ test('성공: 한 번 보내고 헤더·본문을 맞춘다, 응답에 웹훅 �
   assert.equal(call.url, WEBHOOK);
   assert.equal(call.params.headers.Accept, 'application/vnd.tosslab.jandi-v2+json');
   const body = JSON.parse(call.params.payload).body.split('\n');
-  assert.equal(body[0], '🤝 신규 협력사 MOU 체결 완료');
+  assert.equal(body[0], '■ 신규 협력사 MOU 체결 완료');
   assert.equal(body[1], '[테스트 가상업체]');
-  assert.equal(body[4], '📱 휴대폰 : 010-0000-0000');
-  assert.equal(body[5], '📞 회사전화 : 미등록');
-  assert.equal(body[8], '💰 거래유형 : 선납');
-  assert.equal(body[9], '📅 협약 체결일 : 2026.12.01');
+  assert.equal(body[4], '■ 휴대폰 : 010-0000-0000');
+  assert.equal(body[5], '■ 회사전화 : 미등록');
+  assert.equal(body[8], '■ 거래유형 : 선납');
+  assert.equal(body[9], '■ 협약 체결일 : 2026.12.01');
   assert.equal(body.length, 10, 'MOU 양식은 인사이트 줄 없이 10줄이다');
   assert.ok(!body.some(l => l.includes('고객 인사이트')), '인사이트 줄이 없어야 한다');
   assert.ok(!JSON.stringify(r).includes('SECRET-PATH'));
@@ -183,9 +183,9 @@ test('신규 업체: 전용 웹훅으로만 보내고 양식을 맞춘다', () =
   assert.equal(env.calls.webhook.length, 1);
   assert.equal(env.calls.webhook[0].url, NEW_WEBHOOK);
   const body = JSON.parse(env.calls.webhook[0].params.payload).body.split('\n');
-  assert.equal(body[0], '🏢 신규 업체 등록');
+  assert.equal(body[0], '■ 신규 업체 등록');
   assert.equal(body[1], '[테스트 가상업체]');
-  assert.equal(body[9], '📅 신규 등록일 : 2026.12.08');
+  assert.equal(body[9], '■ 신규 등록일 : 2026.12.08');
   assert.ok(!JSON.stringify(r).includes('SECRET-NEW'));
 });
 
@@ -219,10 +219,10 @@ test('고객정보 수정: 변경 전·후 항목만 한 메시지로 보낸다(
   assert.equal(env.calls.webhook.length, 1);
   assert.equal(env.calls.webhook[0].url, WEBHOOK);
   const body = JSON.parse(env.calls.webhook[0].params.payload).body.split('\n');
-  assert.equal(body[0], '✏️ 고객정보 변경 알림');
+  assert.equal(body[0], '■ 고객정보 변경 알림');
   assert.equal(body[1], '[테스트 가상업체]');
-  assert.equal(body[2], '📝 대표자 : 변경 전) 홍길동 / 변경 후) 김철수');
-  assert.equal(body[3], '📝 휴대폰 : 변경 전) 미등록 / 변경 후) 010-1111-2222');
+  assert.equal(body[2], '■ 대표자 : 변경 전) 홍길동 / 변경 후) 김철수');
+  assert.equal(body[3], '■ 휴대폰 : 변경 전) 미등록 / 변경 후) 010-1111-2222');
   assert.equal(body.length, 4);
 });
 

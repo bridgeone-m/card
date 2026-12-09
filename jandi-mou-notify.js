@@ -172,29 +172,29 @@
     var c = card || {};
     var name = orDash(str(c.name));
     if (type === 'customer_update') {
-      var lines = ['✏️ 고객정보 변경 알림', '[' + name + ']'];
+      var lines = ['■ 고객정보 변경 알림', '[' + name + ']'];
       (changes || []).forEach(function (ch) {
-        lines.push('📝 ' + str(ch.label) + ' : 변경 전) ' + orDash(str(ch.before)) + ' / 변경 후) ' + orDash(str(ch.after)));
+        lines.push('■ ' + str(ch.label) + ' : 변경 전) ' + orDash(str(ch.before)) + ' / 변경 후) ' + orDash(str(ch.after)));
       });
       return lines.join('\n');
     }
     var common = [
       '[' + name + ']',
-      '👤 대표자 : ' + orDash(str(c.repName)),
-      '🏡 주소 : ' + orDash(str(c.address)),
-      '📱 휴대폰 : ' + orDash(str(c.mobile)),
-      '📞 회사전화 : ' + orDash(str(c.phone)),
-      '📩 이메일 : ' + orDash(str(c.email)),
-      '📋 사업자등록번호 : ' + orDash(str(c.bizRegNo)),
-      '💰 거래유형 : ' + (PAY_LABEL[str(c.payTermsType)] || '미등록')
+      '■ 대표자 : ' + orDash(str(c.repName)),
+      '■ 주소 : ' + orDash(str(c.address)),
+      '■ 휴대폰 : ' + orDash(str(c.mobile)),
+      '■ 회사전화 : ' + orDash(str(c.phone)),
+      '■ 이메일 : ' + orDash(str(c.email)),
+      '■ 사업자등록번호 : ' + orDash(str(c.bizRegNo)),
+      '■ 거래유형 : ' + (PAY_LABEL[str(c.payTermsType)] || '미등록')
     ];
     if (type === 'new_company') {
-      return ['🏢 신규 업체 등록'].concat(common, [
-        '📅 신규 등록일 : ' + orDash(str(c.registeredDate))
+      return ['■ 신규 업체 등록'].concat(common, [
+        '■ 신규 등록일 : ' + orDash(str(c.registeredDate))
       ]).join('\n');
     }
-    return ['🤝 신규 협력사 MOU 체결 완료'].concat(common, [
-      '📅 협약 체결일 : ' + orDash(str(c.mouDate))
+    return ['■ 신규 협력사 MOU 체결 완료'].concat(common, [
+      '■ 협약 체결일 : ' + orDash(str(c.mouDate))
     ]).join('\n');
   }
 
