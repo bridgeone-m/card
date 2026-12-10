@@ -207,3 +207,22 @@ test('업체 450곳은 200행씩 세 번에 나눠 보낸다', async () => {
   const up = calls.filter((c) => c.action === 'upsertCompanies');
   assert.deepEqual(up.map((c) => c.rows.length), [200, 200, 50]);
 });
+
+test('companyRow: 질문서 발송일·회신일 분리, 회신 완료인데 날짜 모르면 미확인, 발송 전은 빈 칸', () => {
+  const sentReplied = L.companyRow({ id: 'c1', name: 'a' }, [], stagesOf(['done', '2026.01.05'], NONE, NONE, NONE), NOW,
+    { questionnaire: () => ({ sent: '2026.01.05', reply: '2026.01.09' }) });
+  assert.equal(sentReplied['질문서 발송일'], '2026.01.05');
+  assert.equal(sentReplied['질문서 회신일'], '2026.01.09');
+  const replyNoDay = L.companyRow({ id: 'c2', name: 'b' }, [], stagesOf(['done', '완료'], NONE, NONE, NONE), NOW, {});
+  assert.equal(replyNoDay['질문서 회신일'], '미확인');
+  assert.equal(replyNoDay['질문서 발송일'], '미확인');
+  const sentOnly = L.companyRow({ id: 'c3', name: 'c' }, [], stagesOf(['waiting', '2026.02.01'], NONE, NONE, NONE), NOW,
+    { questionnaire: () => ({ sent: '2026.02.01', reply: '' }) });
+  assert.equal(sentOnly['질문서 발송일'], '2026.02.01');
+  assert.equal(sentOnly['질문서 회신일'], '');
+  const notSent = L.companyRow({ id: 'c4', name: 'd' }, [], stagesOf(NONE, NONE, NONE, NONE), NOW, {});
+  assert.equal(notSent['질문서 발송일'], '');
+  assert.equal(notSent['질문서 회신일'], '');
+  assert.ok(L.COMPANY_HEADERS.indexOf('질문서 발송일') > -1 && L.COMPANY_HEADERS.indexOf('질문서 회신일') > -1);
+  assert.equal(L.COMPANY_HEADERS.indexOf('질문서일'), -1);
+});

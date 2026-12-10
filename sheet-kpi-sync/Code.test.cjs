@@ -92,7 +92,7 @@ function post(ctx, body) {
 
 const COMPANY_ROW = (over) => Object.assign({
   '업체ID': 'c1', 'B2B코드': 'B2B001', '업체명': '가업체', '지역': '부산광역시 동래구', '담당자': '',
-  '최초 등록일': '2026.03.05', '질문서일': '', '1차미팅일': '', '2차미팅일': '', 'MOU 체결일': '',
+  '최초 등록일': '2026.03.05', '질문서 발송일': '', '질문서 회신일': '', '1차미팅일': '', '2차미팅일': '', 'MOU 체결일': '',
   '거래유형': '선납', '협약 단계': '질문서 전', '지원 단계': '', '최종 수정일': '2026.12.01', '동기화 일시': '2026-12-10T09:00:00.000Z'
 }, over || {});
 
@@ -132,9 +132,9 @@ test('MOU 체결일은 새 날짜가 오면 갱신되고, 비어 있는 값으�
   const { ctx, tabs } = makeEnv();
   post(ctx, { idToken: 'x', action: 'upsertCompanies', rows: [COMPANY_ROW({ 'MOU 체결일': '2026.03.10' })] });
   post(ctx, { idToken: 'x', action: 'upsertCompanies', rows: [COMPANY_ROW({ 'MOU 체결일': '' })] });
-  assert.equal(tabs.get('업체별 종합현황').data[1][9], '2026.03.10');
+  assert.equal(tabs.get('업체별 종합현황').data[1][10], '2026.03.10');
   post(ctx, { idToken: 'x', action: 'upsertCompanies', rows: [COMPANY_ROW({ 'MOU 체결일': '2026.04.01' })] });
-  assert.equal(tabs.get('업체별 종합현황').data[1][9], '2026.04.01');
+  assert.equal(tabs.get('업체별 종합현황').data[1][10], '2026.04.01');
 });
 
 test('단계 이력과 이용 기록은 같은 키를 두 번 쓰지 않는다', () => {
@@ -165,7 +165,7 @@ test('setupSheets: 탭 네 개를 만들고 월별 KPI에 집계 수식을 둔�
   assert.equal(r.ok, true);
   assert.deepEqual([...tabs.keys()].sort(), ['단계별 변경 이력', '서비스 이용 이력', '업체별 종합현황', '월별 KPI'].sort());
   const kpi = tabs.get('월별 KPI');
-  assert.match(kpi.data[1][1], /COUNTIFS\('업체별 종합현황'!\$J:\$J/);
+  assert.match(kpi.data[1][1], /COUNTIFS\('업체별 종합현황'!\$K:\$K/);
   assert.match(kpi.data[1][2], /기술자문문의/);
   kpi.data[1][5] = '0.305';
   ctx.setupSheets();

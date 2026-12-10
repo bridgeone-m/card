@@ -36252,6 +36252,13 @@ window.SHIN2_CRM_APP_INIT = function(){
     companies: ()=> D.loadCompanies(),
     requests: ()=> D.buildSheetRequestsIndex(),
     stages: (co)=> buildProgressStages(co),
+    // 질문서 발송일·회신일을 따로 준다. 발송일은 회신이 끝난 뒤에도 남아 있어야 한다.
+    questionnaire: (co)=>{
+      const nm = resolveNewMouForCompany(co) || {};
+      const sent = parsePartnerDateLabel(nm.qSentLabel) || parsePartnerDateLabel(questionnaireMailSentLabel(co));
+      const reply = parsePartnerDateLabel(questionnaireReplyLabelFor(co, nm));
+      return { sent: sent ? sent.display : '', reply: reply ? reply.display : '' };
+    },
     b2bCodeOf: ()=> ''  // 협약업체 코드(B2B) 필드가 확인되면 여기서 연결한다(아직 미확인)
   };
   // 화면을 연 뒤 30초쯤 한 번 동기화한다. 엔드포인트가 없으면 바로 끝난다.

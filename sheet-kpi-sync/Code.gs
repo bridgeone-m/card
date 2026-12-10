@@ -18,13 +18,16 @@ var MAX_ROWS_PER_CALL = 200;
 var LOCK_WAIT_MS = 20000;
 
 var HEADERS = {
-  company: ['업체ID', 'B2B코드', '업체명', '지역', '담당자', '최초 등록일', '질문서일', '1차미팅일', '2차미팅일', 'MOU 체결일', '거래유형', '협약 단계', '지원 단계', '최종 수정일', '동기화 일시'],
+  company: ['업체ID', 'B2B코드', '업체명', '지역', '담당자', '최초 등록일', '질문서 발송일', '질문서 회신일', '1차미팅일', '2차미팅일', 'MOU 체결일', '거래유형', '협약 단계', '지원 단계', '최종 수정일', '동기화 일시'],
   event: ['이벤트키', '업체ID', '업체명', '단계', '변경 전', '변경 후', '변경일시', '변경 사유'],
   usage: ['이용키', '업체ID', '업체명', '서비스 유형', '이용 월', '이용일시', '관련 현장', '최초 이용 여부']
 };
 
+// MOU 체결일 열 문자(예: K). 열 순서가 바뀌어도 KPI 수식이 어긋나지 않도록 머리글에서 계산한다.
+var MOU_COL = String.fromCharCode(64 + HEADERS.company.indexOf('MOU 체결일') + 1);
+
 // 날짜가 들어가는 칸. 이미 값이 있으면 새 값이 비었거나 "미확인"이어도 덮어쓰지 않는다(최초 진입일 보존).
-var KEEP_IF_KNOWN = ['최초 등록일', '질문서일', '1차미팅일', '2차미팅일', 'MOU 체결일'];
+var KEEP_IF_KNOWN = ['최초 등록일', '질문서 발송일', '질문서 회신일', '1차미팅일', '2차미팅일', 'MOU 체결일'];
 
 function doGet(e) {
   return jsonOut({ ok: false, code: 'METHOD_NOT_ALLOWED' });
@@ -144,6 +147,17 @@ function ensureSheet(tabName, headers) {
     sheet.getRange(1, 1, sheet.getMaxRows(), headers.length).setNumberFormat('@');
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
     sheet.setFrozenRows(1);
+    return sheet;
+  }
+  // 이미 있는 탭의 머리글이 새 열 구성과 다르면, 데이터가 없을 때만 머리글을 바꾼다.
+  // 데이터가 있는 상태에서 바꾸면 열이 어긋나 기존 값을 잘못 덮어쓰므로 멈춘다.
+  var have = sheet.getRange(1, 1, 1, headers.length).getValues()[0].map(String);
+  var same = headers.every(function (h, i) { return have[i] === h; });
+  if (!same) {
+    if (sheet.getLastRow() > 1) {
+      throw new Error('머리글 불일치: "' + tabName + '" 탭에 데이터가 있습니다. 탭을 비운 뒤 setupSheets를 다시 실행하세요.');
+    }
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
   }
   return sheet;
 }
@@ -165,7 +179,7 @@ function setupSheets() {
     var r = rows.length + 2;
     rows.push([
       month,
-      "=COUNTIFS('" + TAB_COMPANY + "'!$J:$J, SUBSTITUTE($A" + r + ",\"-\",\".\")&\"*\")",
+      "=COUNTIFS('" + TAB_COMPANY + "'!$" + MOU_COL + ":$" + MOU_COL + ", SUBSTITUTE($A" + r + ",\"-\",\".\")&\"*\")",
       "=COUNTIFS('" + TAB_USAGE + "'!$D:$D,\"기술자문문의\",'" + TAB_USAGE + "'!$E:$E,$A" + r + ")",
       "=COUNTIFS('" + TAB_USAGE + "'!$D:$D,\"컨설팅요청_통합\",'" + TAB_USAGE + "'!$E:$E,$A" + r + ")+COUNTIFS('" + TAB_USAGE + "'!$D:$D,\"공법설명회이력\",'" + TAB_USAGE + "'!$E:$E,$A" + r + ")",
       "=COUNTIFS('" + TAB_USAGE + "'!$E:$E,$A" + r + ")",

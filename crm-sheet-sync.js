@@ -15,7 +15,7 @@
   var L2_TABS = ['컨설팅요청_통합', '공법설명회이력'];
   var PAY_LABEL = { prepay: '선납', guarantee: '보증보험' };
 
-  var COMPANY_HEADERS = ['업체ID', 'B2B코드', '업체명', '지역', '담당자', '최초 등록일', '질문서일', '1차미팅일', '2차미팅일', 'MOU 체결일', '거래유형', '협약 단계', '지원 단계', '최종 수정일', '동기화 일시'];
+  var COMPANY_HEADERS = ['업체ID', 'B2B코드', '업체명', '지역', '담당자', '최초 등록일', '질문서 발송일', '질문서 회신일', '1차미팅일', '2차미팅일', 'MOU 체결일', '거래유형', '협약 단계', '지원 단계', '최종 수정일', '동기화 일시'];
   var EVENT_HEADERS = ['이벤트키', '업체ID', '업체명', '단계', '변경 전', '변경 후', '변경일시', '변경 사유'];
   var USAGE_HEADERS = ['이용키', '업체ID', '업체명', '서비스 유형', '이용 월', '이용일시', '관련 현장', '최초 이용 여부'];
 
@@ -81,11 +81,25 @@
     return { region: regionOf(co.address), pay: PAY_LABEL[str(co.payTerms && co.payTerms.type)] || '' };
   }
 
+  // 질문서 발송일·회신일. 앱에 날짜가 있으면 그 값을 쓰고, 없는데 완료/발송 상태면 미확인으로 쓴다(날짜를 짐작하지 않는다).
+  function questionnaireDays(snap, o, co) {
+    var qd = null;
+    try { qd = typeof o.questionnaire === 'function' ? o.questionnaire(co) : null; } catch (e) { qd = null; }
+    qd = qd || {};
+    var st = snap.q ? snap.q.state : '';
+    // 회신 완료(done)면 발송은 이미 된 것이므로 날짜가 없으면 미확인. 대기(waiting)는 발송 여부를 모르니 빈 칸.
+    return {
+      sent: str(qd.sent) || (snap.q && snap.q.day) || (st === 'done' ? '미확인' : ''),
+      reply: str(qd.reply) || (st === 'done' ? '미확인' : '')
+    };
+  }
+
   // ① 업체별 종합현황 한 행. 담당자 이름·전화·이메일은 보내지 않는다(개인정보 최소화).
   function companyRow(co, reqs, stages, nowIso, opts) {
     var snap = stageSnapshot(stages);
     var extra = regionAndPay(co);
     var o = opts || {};
+    var qd = questionnaireDays(snap, o, co);
     var mouDone = !!(snap.mou && snap.mou.state === 'done');
     return {
       '업체ID': str(co.id),
@@ -94,7 +108,8 @@
       '지역': extra.region,
       '담당자': '',
       '최초 등록일': co.createdAt ? dayText(co.createdAt) : '미확인',
-      '질문서일': snap.q ? snap.q.day : '',
+      '질문서 발송일': qd.sent,
+      '질문서 회신일': qd.reply,
       '1차미팅일': snap.m1 ? snap.m1.day : '',
       '2차미팅일': snap.m2 ? snap.m2.day : '',
       'MOU 체결일': mouDone ? (snap.mou.day || '미확인') : '',
@@ -215,7 +230,7 @@
       var companies = bridge.companies() || [];
       var idx = bridge.requests ? bridge.requests() : null;
       var companyRows = [], eventRows = [], usageAll = [];
-      var opts = { b2bCodeOf: bridge.b2bCodeOf };
+      var opts = { b2bCodeOf: bridge.b2bCodeOf, questionnaire: bridge.questionnaire };
       companies.forEach(function (co) {
         if (!co || co.id == null) return;
         var id = String(co.id);
