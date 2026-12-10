@@ -226,3 +226,19 @@ test('companyRow: 질문서 발송일·회신일 분리, 회신 완료인데 날
   assert.ok(L.COMPANY_HEADERS.indexOf('질문서 발송일') > -1 && L.COMPANY_HEADERS.indexOf('질문서 회신일') > -1);
   assert.equal(L.COMPANY_HEADERS.indexOf('질문서일'), -1);
 });
+
+test('companyRow: 삭제된 업체도 행에 들어가며 삭제 여부·삭제일·사유를 적는다', () => {
+  const del = L.companyRow({ id: 'c1', name: 'a', deletedAt: '2026-05-01T09:00:00', deleteReason: '중복 등록' }, [], stagesOf(NONE, NONE, NONE, NONE), NOW, {});
+  assert.equal(del['삭제 여부'], '삭제');
+  assert.equal(del['삭제 사유'], '중복 등록');
+  assert.match(del['삭제일'], /2026/);
+  const agr = L.companyRow({ id: 'c2', name: 'b', deletedAt: '2026-05-02T09:00:00', deleteType: 'agreementInvalidated' }, [], stagesOf(NONE, NONE, NONE, NONE), NOW, {});
+  assert.equal(agr['삭제 여부'], '협약 무효');
+  const pending = L.companyRow({ id: 'c3', name: 'c', deletedAt: '2026-05-03T09:00:00', permanentDeletePending: { requestedAt: NOW } }, [], stagesOf(NONE, NONE, NONE, NONE), NOW, {});
+  assert.equal(pending['삭제 여부'], '영구삭제 대기');
+  const live = L.companyRow({ id: 'c4', name: 'd' }, [], stagesOf(NONE, NONE, NONE, NONE), NOW, {});
+  assert.equal(live['삭제 여부'], '활성');
+  assert.equal(live['삭제일'], '');
+  assert.equal(live['삭제 사유'], '');
+  assert.ok(L.COMPANY_HEADERS.indexOf('삭제 사유') > -1 && L.COMPANY_HEADERS.indexOf('동기화 일시') === L.COMPANY_HEADERS.length - 1);
+});

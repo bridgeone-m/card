@@ -36250,7 +36250,8 @@ window.SHIN2_CRM_APP_INIT = function(){
   // §구글시트 KPI 연동(crm-sheet-sync.js) — 저장된 업체·요청 기록을 시트로 단방향 전송하는 다리.
   // 엔드포인트(crmSheetConfig.js)가 비어 있으면 아무것도 보내지 않는다. 시트에서 Firebase로 되돌리지 않는다.
   window.SHIN2_CRM_SHEET_BRIDGE = {
-    companies: ()=> D.loadCompanies().filter(c=> c && !c.deletedAt && !c.permanentDeletePending),
+    // 삭제된 업체도 보낸다(삭제 여부·삭제일·삭제 사유 열로 구분).
+    companies: ()=> D.loadCompanies(),
     requests: ()=> D.buildSheetRequestsIndex(),
     stages: (co)=> buildProgressStages(co),
     // 질문서 발송일·회신일을 따로 준다. 발송일은 회신이 끝난 뒤에도 남아 있어야 한다.
