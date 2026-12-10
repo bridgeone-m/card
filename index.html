@@ -36246,6 +36246,16 @@ window.SHIN2_CRM_APP_INIT = function(){
       return window.SHIN2_JANDI_MOU.messageText('customer_update', card, changes || []);
     }
   };
+  // §구글시트 KPI 연동(crm-sheet-sync.js) — 저장된 업체·요청 기록을 시트로 단방향 전송하는 다리.
+  // 엔드포인트(crmSheetConfig.js)가 비어 있으면 아무것도 보내지 않는다. 시트에서 Firebase로 되돌리지 않는다.
+  window.SHIN2_CRM_SHEET_BRIDGE = {
+    companies: ()=> D.loadCompanies(),
+    requests: ()=> D.buildSheetRequestsIndex(),
+    stages: (co)=> buildProgressStages(co),
+    b2bCodeOf: ()=> ''  // 협약업체 코드(B2B) 필드가 확인되면 여기서 연결한다(아직 미확인)
+  };
+  // 화면을 연 뒤 30초쯤 한 번 동기화한다. 엔드포인트가 없으면 바로 끝난다.
+  setTimeout(()=>{ try{ if(window.SHIN2_CRM_SHEET) window.SHIN2_CRM_SHEET.syncNow(window.SHIN2_CRM_SHEET_BRIDGE); }catch(e){} }, 30000);
   // 체결 업체의 잔디 발송 상태 줄. 실패 기록이 있을 때만 재발송 버튼을 보인다(예전 업체 소급 발송 방지).
   function agrMouNoticeHtml(co){
     const n = co && co.jandiMouNotice;
@@ -55465,6 +55475,8 @@ else { window.addEventListener('shin2-crm-gate-passed', window.SHIN2_CRM_APP_INI
 <script src="questionnaire-review.js"></script>
 <script src="bid-usage.js"></script>
 <script src="jandi-mou-notify.js"></script>
+<script src="crmSheetConfig.js"></script>
+<script src="crm-sheet-sync.js"></script>
 <script src="contract-esign.js"></script>
 <script src="b2b-kpi-calc.js"></script>
 <script src="b2b-kpi-store.js"></script>

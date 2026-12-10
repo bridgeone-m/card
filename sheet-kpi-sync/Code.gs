@@ -1,0 +1,197 @@
+/**
+ * 고객관리카드 → 구글시트 KPI 분석용 수신 웹 앱 (단방향, 읽기·집계용).
+ * 이 스크립트는 Firebase에 아무것도 쓰지 않는다. 시트에서 Firebase로 되돌리는 경로도 없다.
+ *
+ * 스크립트 속성(값은 코드에 두지 않는다. 속성 화면에서만 입력):
+ *   FIREBASE_API_KEY   Firebase 웹 API 키 (토큰 확인용)
+ *   CARD_SHARED_UID    고객관리카드 공용 계정의 Firebase uid (이 계정만 쓸 수 있다)
+ *
+ * 한 번만: setupSheets()를 Apps Script 편집기에서 실행해 탭과 머리글을 만든다.
+ * 요청 형식: POST { idToken, action, rows: [...] }  (action: upsertCompanies | appendStageEvents | appendUsage)
+ */
+
+var TAB_COMPANY = '업체별 종합현황';
+var TAB_EVENT = '단계별 변경 이력';
+var TAB_USAGE = '서비스 이용 이력';
+var TAB_KPI = '월별 KPI';
+var MAX_ROWS_PER_CALL = 200;
+var LOCK_WAIT_MS = 20000;
+
+var HEADERS = {
+  company: ['업체ID', 'B2B코드', '업체명', '지역', '담당자', '최초 등록일', '질문서일', '1차미팅일', '2차미팅일', 'MOU 체결일', '거래유형', '협약 단계', '지원 단계', '최종 수정일', '동기화 일시'],
+  event: ['이벤트키', '업체ID', '업체명', '단계', '변경 전', '변경 후', '변경일시', '변경 사유'],
+  usage: ['이용키', '업체ID', '업체명', '서비스 유형', '이용 월', '이용일시', '관련 현장', '최초 이용 여부']
+};
+
+// 날짜가 들어가는 칸. 이미 값이 있으면 새 값이 비었거나 "미확인"이어도 덮어쓰지 않는다(최초 진입일 보존).
+var KEEP_IF_KNOWN = ['최초 등록일', '질문서일', '1차미팅일', '2차미팅일', 'MOU 체결일'];
+
+function doGet(e) {
+  return jsonOut({ ok: false, code: 'METHOD_NOT_ALLOWED' });
+}
+
+function doPost(e) {
+  var out;
+  try {
+    var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    out = handleRequest(body);
+  } catch (err) {
+    out = { ok: false, code: 'BAD_REQUEST' };
+  }
+  return jsonOut(out);
+}
+
+function handleRequest(body) {
+  var props = PropertiesService.getScriptProperties();
+  var uid = verifyIdToken(body.idToken, props.getProperty('FIREBASE_API_KEY'));
+  if (!uid) return { ok: false, code: 'AUTH' };
+  if (uid !== props.getProperty('CARD_SHARED_UID')) return { ok: false, code: 'FORBIDDEN' };
+
+  var rows = Array.isArray(body.rows) ? body.rows : [];
+  if (rows.length === 0 || rows.length > MAX_ROWS_PER_CALL) return { ok: false, code: 'BAD_BATCH' };
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(LOCK_WAIT_MS);
+  try {
+    if (body.action === 'upsertCompanies') {
+      return { ok: true, counts: upsertByKey(TAB_COMPANY, HEADERS.company, '업체ID', rows) };
+    }
+    if (body.action === 'appendStageEvents') {
+      return { ok: true, counts: appendByKey(TAB_EVENT, HEADERS.event, '이벤트키', rows) };
+    }
+    if (body.action === 'appendUsage') {
+      return { ok: true, counts: appendByKey(TAB_USAGE, HEADERS.usage, '이용키', rows) };
+    }
+    return { ok: false, code: 'BAD_ACTION' };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// 업체 행: 업체ID가 있으면 그 행을 고치고, 없으면 새 행을 붙인다.
+function upsertByKey(tabName, headers, keyName, rows) {
+  var sheet = ensureSheet(tabName, headers);
+  var index = indexKeys(sheet, headers, keyName);
+  var inserted = 0, updated = 0;
+  rows.forEach(function (row) {
+    var key = String(row[keyName] == null ? '' : row[keyName]);
+    if (!key) return;
+    if (index[key]) {
+      var rowNo = index[key];
+      var current = sheet.getRange(rowNo, 1, 1, headers.length).getValues()[0];
+      var merged = headers.map(function (h, i) {
+        var next = cell(row[h]);
+        if (KEEP_IF_KNOWN.indexOf(h) >= 0 && isKnown(current[i]) && !isKnown(next)) return current[i];
+        if (KEEP_IF_KNOWN.indexOf(h) >= 0 && isKnown(current[i]) && h === '최초 등록일') return current[i];
+        return next;
+      });
+      sheet.getRange(rowNo, 1, 1, headers.length).setValues([merged]);
+      updated++;
+    } else {
+      var newRow = sheet.getLastRow() + 1;
+      sheet.getRange(newRow, 1, 1, headers.length).setValues([headers.map(function (h) { return cell(row[h]); })]);
+      index[key] = newRow;
+      inserted++;
+    }
+  });
+  return { inserted: inserted, updated: updated };
+}
+
+// 이벤트·이용 기록: 이미 있는 키는 건너뛴다(기록은 한 번 쓰면 바꾸지 않는다).
+function appendByKey(tabName, headers, keyName, rows) {
+  var sheet = ensureSheet(tabName, headers);
+  var index = indexKeys(sheet, headers, keyName);
+  var inserted = 0, skipped = 0;
+  rows.forEach(function (row) {
+    var key = String(row[keyName] == null ? '' : row[keyName]);
+    if (!key || index[key]) { skipped++; return; }
+    var newRow = sheet.getLastRow() + 1;
+    sheet.getRange(newRow, 1, 1, headers.length).setValues([headers.map(function (h) { return cell(row[h]); })]);
+    index[key] = newRow;
+    inserted++;
+  });
+  return { inserted: inserted, skipped: skipped };
+}
+
+function indexKeys(sheet, headers, keyName) {
+  var index = {};
+  var last = sheet.getLastRow();
+  if (last > 1) {
+    var col = headers.indexOf(keyName) + 1;
+    sheet.getRange(2, col, last - 1, 1).getValues().forEach(function (r, i) {
+      if (r[0] !== '' && r[0] !== null) index[String(r[0])] = i + 2;
+    });
+  }
+  return index;
+}
+
+function cell(v) {
+  if (v === null || v === undefined) return '';
+  return String(v);
+}
+
+function isKnown(v) {
+  var s = cell(v).trim();
+  return s !== '' && s !== '미확인';
+}
+
+// 탭이 없으면 만든다. 모든 칸을 텍스트 형식으로 둬서 날짜가 자동 변환되지 않게 한다.
+function ensureSheet(tabName, headers) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(tabName);
+  if (!sheet) {
+    sheet = ss.insertSheet(tabName);
+    sheet.getRange(1, 1, sheet.getMaxRows(), headers.length).setNumberFormat('@');
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+// 한 번만 실행. 탭 세 개와 월별 KPI 탭을 만든다.
+// KPI1·KPI2·KPI3은 팀장님 CSV 파이프라인 값을 F열에 직접 입력한다(이 시트가 계산하지 않는다).
+function setupSheets() {
+  ensureSheet(TAB_COMPANY, HEADERS.company);
+  ensureSheet(TAB_EVENT, HEADERS.event);
+  ensureSheet(TAB_USAGE, HEADERS.usage);
+
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var kpi = ss.getSheetByName(TAB_KPI) || ss.insertSheet(TAB_KPI);
+  // F열(KPI1·2·3 수동 입력값)은 지우지 않는다. 다시 실행해도 입력해 둔 값이 남도록 A~E만 쓴다.
+  kpi.getRange(1, 1, 1, 6).setValues([['월', '신규 협약 체결 수', '기술자문 문의 건수', '내역서·설명회 요청 건수', '전체 요청 건수', 'KPI1·2·3 (팀장님 CSV 값 입력)']]);
+  var rows = [];
+  for (var m = 1; m <= 12; m++) {
+    var month = '2026-' + (m < 10 ? '0' + m : String(m));
+    var r = rows.length + 2;
+    rows.push([
+      month,
+      "=COUNTIFS('" + TAB_COMPANY + "'!$J:$J, SUBSTITUTE($A" + r + ",\"-\",\".\")&\"*\")",
+      "=COUNTIFS('" + TAB_USAGE + "'!$D:$D,\"기술자문문의\",'" + TAB_USAGE + "'!$E:$E,$A" + r + ")",
+      "=COUNTIFS('" + TAB_USAGE + "'!$D:$D,\"컨설팅요청_통합\",'" + TAB_USAGE + "'!$E:$E,$A" + r + ")+COUNTIFS('" + TAB_USAGE + "'!$D:$D,\"공법설명회이력\",'" + TAB_USAGE + "'!$E:$E,$A" + r + ")",
+      "=COUNTIFS('" + TAB_USAGE + "'!$E:$E,$A" + r + ")",
+      ''
+    ]);
+  }
+  kpi.getRange(2, 1, rows.length, 5).setValues(rows.map(function (r) { return r.slice(0, 5); }));
+  kpi.getRange(rows.length + 3, 1).setValue('주의: 건수는 요청 기록 기준이며 업체·단지·공종 단위 KPI2(기회)와 다릅니다. KPI2 60일 값은 팀장님 CSV에서 F열에 입력하세요.');
+  return { ok: true, tabs: [TAB_COMPANY, TAB_EVENT, TAB_USAGE, TAB_KPI] };
+}
+
+// Firebase 로그인 토큰 확인: accounts:lookup 이 사용자 정보를 돌려주면 유효하다. 웹 API 키는 공개 값이다.
+function verifyIdToken(idToken, apiKey) {
+  if (!idToken || !apiKey) return null;
+  var res = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(apiKey), {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify({ idToken: String(idToken) }),
+    muteHttpExceptions: true
+  });
+  if (res.getResponseCode() !== 200) return null;
+  var data = JSON.parse(res.getContentText());
+  var user = data && data.users && data.users[0];
+  return user && !user.disabled ? user.localId : null;
+}
+
+function jsonOut(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}

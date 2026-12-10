@@ -1,0 +1,354 @@
+// 고객관리카드 → 구글시트 KPI 분석용 단방향 동기화 (crm-sheet-sync).
+// 원본은 Firebase다. 이 모듈은 Firebase에서 읽은 값을 시트로 보내기만 하고, 시트에서 되돌리는 경로는 없다.
+// 엔드포인트(crmSheetConfig.js의 endpoint)가 비어 있으면 아무것도 보내지 않는다.
+// 마지막으로 보낸 값(비교 기준)과 보내지 못한 묶음(재시도 큐)은 이 기기의 localStorage에만 둔다.
+// 과거 날짜를 알 수 없으면 현재 날짜를 넣지 않고 "미확인"으로 적는다.
+(function (root) {
+  'use strict';
+
+  var STATE_KEY = 'shin2.crmSheet.state.v1';
+  var BATCH_SIZE = 200;
+  var TIMEOUT_MS = 20000;
+  var DATE_RE = /^(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})$/;
+  var STAGE_KEYS = ['q', 'm1', 'm2', 'mou'];
+  var L1_TAB = '기술자문문의';
+  var L2_TABS = ['컨설팅요청_통합', '공법설명회이력'];
+  var PAY_LABEL = { prepay: '선납', guarantee: '보증보험' };
+
+  var COMPANY_HEADERS = ['업체ID', 'B2B코드', '업체명', '지역', '담당자', '최초 등록일', '질문서일', '1차미팅일', '2차미팅일', 'MOU 체결일', '거래유형', '협약 단계', '지원 단계', '최종 수정일', '동기화 일시'];
+  var EVENT_HEADERS = ['이벤트키', '업체ID', '업체명', '단계', '변경 전', '변경 후', '변경일시', '변경 사유'];
+  var USAGE_HEADERS = ['이용키', '업체ID', '업체명', '서비스 유형', '이용 월', '이용일시', '관련 현장', '최초 이용 여부'];
+
+  function str(v) { return v == null ? '' : String(v).trim(); }
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  // 날짜는 시트에 "YYYY.MM.DD" 텍스트로 쓴다. 시트가 날짜로 바꾸면 월별 집계가 어긋난다.
+  function dayText(iso) {
+    var d = new Date(iso);
+    if (!iso || isNaN(d.getTime())) return '미확인';
+    return d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate());
+  }
+  function monthText(iso) {
+    var d = new Date(iso);
+    if (!iso || isNaN(d.getTime())) return '';
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1);
+  }
+  // 단계 날짜 표시값을 "YYYY.MM.DD"로 맞춘다. 날짜 형식이 아니면 빈 값(알 수 없음).
+  function normDay(display) {
+    var m = DATE_RE.exec(str(display));
+    if (!m) return '';
+    return m[1] + '.' + pad(m[2]) + '.' + pad(m[3]);
+  }
+  // 완료(done)이거나 발송만 된 상태(waiting)의 날짜만 사실로 본다. 예정(scheduled)은 날짜를 쓰지 않는다.
+  function stageDay(st) {
+    if (!st || (st.state !== 'done' && st.state !== 'waiting')) return '';
+    return normDay(st.dateDisplay);
+  }
+  function regionOf(address) {
+    return str(address).split(/\s+/).filter(Boolean).slice(0, 2).join(' ');
+  }
+
+  // buildProgressStages(co) 결과([{key,state,dateDisplay}])를 단계별 상태 묶음으로 줄인다.
+  function stageSnapshot(stages) {
+    var out = {};
+    (Array.isArray(stages) ? stages : []).forEach(function (st) {
+      if (!st || STAGE_KEYS.indexOf(st.key) < 0) return;
+      out[st.key] = { state: str(st.state), day: stageDay(st) };
+    });
+    return out;
+  }
+  function agreementStage(snap) {
+    if (snap.mou && snap.mou.state === 'done') return 'MOU 체결';
+    if (snap.m2 && snap.m2.state === 'done') return '2차미팅 완료';
+    if (snap.m1 && snap.m1.state === 'done') return '1차미팅 완료';
+    if (snap.q && snap.q.state === 'done') return '질문서 회신';
+    if (snap.q && snap.q.day) return '질문서 발송';
+    return '질문서 전';
+  }
+  // 지원 단계(1·2단계)는 요청 기록으로 판정한다. 3·4단계(공고·낙찰·판매)는 이 앱에 없어 시트 밖에서 채운다.
+  function supportStage(reqs) {
+    var hasL1 = false, hasL2 = false;
+    (reqs || []).forEach(function (r) {
+      var t = str(r.requestType || r.sourceSheet);
+      if (t === L1_TAB) hasL1 = true;
+      else if (L2_TABS.indexOf(t) >= 0) hasL2 = true;
+    });
+    if (hasL2) return '2단계 요청';
+    if (hasL1) return '1단계 문의';
+    return '';
+  }
+  function regionAndPay(co) {
+    return { region: regionOf(co.address), pay: PAY_LABEL[str(co.payTerms && co.payTerms.type)] || '' };
+  }
+
+  // ① 업체별 종합현황 한 행. 담당자 이름·전화·이메일은 보내지 않는다(개인정보 최소화).
+  function companyRow(co, reqs, stages, nowIso, opts) {
+    var snap = stageSnapshot(stages);
+    var extra = regionAndPay(co);
+    var o = opts || {};
+    var mouDone = !!(snap.mou && snap.mou.state === 'done');
+    return {
+      '업체ID': str(co.id),
+      'B2B코드': str(typeof o.b2bCodeOf === 'function' ? o.b2bCodeOf(co) : ''),
+      '업체명': str(co.name),
+      '지역': extra.region,
+      '담당자': '',
+      '최초 등록일': co.createdAt ? dayText(co.createdAt) : '미확인',
+      '질문서일': snap.q ? snap.q.day : '',
+      '1차미팅일': snap.m1 ? snap.m1.day : '',
+      '2차미팅일': snap.m2 ? snap.m2.day : '',
+      'MOU 체결일': mouDone ? (snap.mou.day || '미확인') : '',
+      '거래유형': extra.pay,
+      '협약 단계': agreementStage(snap),
+      '지원 단계': supportStage(reqs),
+      '최종 수정일': co.updatedAt ? dayText(co.updatedAt) : '미확인',
+      '동기화 일시': nowIso
+    };
+  }
+
+  function usageKey(co, r) {
+    var type = str(r.requestType || r.sourceSheet);
+    if (r.sourceId) return type + '|' + str(r.sourceId);
+    return [str(co.id), type, str(r.requestDate), str(r.siteName)].join('|');
+  }
+  // ③ 서비스 이용 이력: 요청 한 건당 한 행. 가장 이른 요청에만 "최초 이용 여부 = Y".
+  function usageRows(co, reqs) {
+    var valid = (reqs || []).filter(function (r) {
+      return r && r.requestDate && !isNaN(new Date(r.requestDate).getTime());
+    }).sort(function (a, b) { return String(a.requestDate).localeCompare(String(b.requestDate)); });
+    return valid.map(function (r, i) {
+      return {
+        '이용키': usageKey(co, r),
+        '업체ID': str(co.id),
+        '업체명': str(co.name),
+        '서비스 유형': str(r.requestType || r.sourceSheet),
+        '이용 월': monthText(r.requestDate),
+        '이용일시': new Date(r.requestDate).toISOString(),
+        '관련 현장': str(r.siteName),
+        '최초 이용 여부': i === 0 ? 'Y' : 'N'
+      };
+    });
+  }
+
+  function stateText(st) {
+    if (!st || (st.state !== 'done' && st.state !== 'waiting' && st.state !== 'scheduled')) return '미진행';
+    if (st.state === 'done') return st.day ? '완료 ' + st.day : '완료';
+    if (st.state === 'waiting') return st.day ? '발송 ' + st.day : '대기';
+    return '예정';
+  }
+  // ② 단계별 변경 이력. 처음 본 업체는 기준만 저장하고 이력은 만들지 않는다(과거 이력을 지어내지 않기 위해서).
+  function stageEvents(co, prevSnap, nextSnap, nowIso) {
+    var out = [];
+    STAGE_KEYS.forEach(function (k) {
+      var before = stateText(prevSnap && prevSnap[k]);
+      var after = stateText(nextSnap && nextSnap[k]);
+      if (before === after) return;
+      out.push({
+        '이벤트키': [str(co.id), k, after].join('|'),
+        '업체ID': str(co.id),
+        '업체명': str(co.name),
+        '단계': k,
+        '변경 전': before,
+        '변경 후': after,
+        '변경일시': nowIso,
+        '변경 사유': '화면 저장 감지 (실제 변경 시각이 아님)'
+      });
+    });
+    return out;
+  }
+
+  function fingerprint(row) {
+    return Object.keys(row).filter(function (k) { return k !== '동기화 일시'; }).sort()
+      .map(function (k) { return k + '=' + row[k]; }).join('\u0001');
+  }
+  function emptyState() {
+    return { companies: {}, stages: {}, usage: {}, queue: [] };
+  }
+  function normalizeState(s) {
+    if (!s || typeof s !== 'object') return emptyState();
+    return {
+      companies: s.companies || {},
+      stages: s.stages || {},
+      usage: s.usage || {},
+      queue: Array.isArray(s.queue) ? s.queue : []
+    };
+  }
+
+  function createCrmSheetSync(deps) {
+    var storage = deps.storage;
+    var doFetch = deps.fetch;
+    var getToken = deps.getToken;
+    var nowFn = deps.now || function () { return new Date().toISOString(); };
+    var running = false;
+
+    function endpoint() {
+      var c = typeof deps.config === 'function' ? deps.config() : deps.config;
+      return str(c && c.endpoint);
+    }
+    function load() {
+      try {
+        var raw = storage && storage.getItem(STATE_KEY);
+        return normalizeState(raw ? JSON.parse(raw) : null);
+      } catch (e) {
+        return emptyState();
+      }
+    }
+    function save(state) {
+      try {
+        storage.setItem(STATE_KEY, JSON.stringify(state));
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+    function enqueue(state, action, rows) {
+      for (var i = 0; i < rows.length; i += BATCH_SIZE) {
+        state.queue.push({ action: action, rows: rows.slice(i, i + BATCH_SIZE) });
+      }
+    }
+    function requestsOf(idx, id) {
+      var list = idx && typeof idx.get === 'function' ? idx.get(id) : (idx && idx[id]);
+      return Array.isArray(list) ? list : [];
+    }
+    // 바뀐 업체·새 단계 이력·새 이용 기록만 골라 큐에 넣는다. 보낸 값은 바로 기준으로 저장한다.
+    function collect(bridge, state, nowIso) {
+      var companies = bridge.companies() || [];
+      var idx = bridge.requests ? bridge.requests() : null;
+      var companyRows = [], eventRows = [], usageAll = [];
+      var opts = { b2bCodeOf: bridge.b2bCodeOf };
+      companies.forEach(function (co) {
+        if (!co || co.id == null) return;
+        var id = String(co.id);
+        var stages, reqs, row, snap;
+        try {
+          stages = bridge.stages ? bridge.stages(co) : [];
+          reqs = requestsOf(idx, id);
+          row = companyRow(co, reqs, stages, nowIso, opts);
+          snap = stageSnapshot(stages);
+        } catch (e) {
+          return; // 한 업체의 계산이 실패해도 나머지는 계속 보낸다
+        }
+        if (state.companies[id] !== fingerprint(row)) {
+          companyRows.push(row);
+          state.companies[id] = fingerprint(row);
+        }
+        if (state.stages[id]) {
+          eventRows = eventRows.concat(stageEvents(co, state.stages[id], snap, nowIso));
+        }
+        state.stages[id] = snap;
+        usageRows(co, reqs).forEach(function (u) {
+          if (state.usage[u['이용키']]) return;
+          state.usage[u['이용키']] = 1;
+          usageAll.push(u);
+        });
+      });
+      enqueue(state, 'upsertCompanies', companyRows);
+      enqueue(state, 'appendStageEvents', eventRows);
+      enqueue(state, 'appendUsage', usageAll);
+      return { companies: companyRows.length, events: eventRows.length, usage: usageAll.length };
+    }
+
+    async function post(batch) {
+      var url = endpoint();
+      var token;
+      try {
+        token = await getToken();
+      } catch (e) {
+        return { ok: false, code: 'AUTH' };
+      }
+      var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, TIMEOUT_MS) : null;
+      try {
+        var res = await doFetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ idToken: token, action: batch.action, rows: batch.rows }),
+          signal: ctrl ? ctrl.signal : undefined
+        });
+        var data = await res.json();
+        if (data && data.ok) return { ok: true };
+        return { ok: false, code: (data && data.code) || 'REJECTED' };
+      } catch (e) {
+        return { ok: false, code: e && e.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK' };
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+    // 큐 맨 앞부터 보낸다. 하나라도 실패하면 멈추고, 남은 묶음은 다음 동기화 때 다시 보낸다.
+    async function flush(state) {
+      var sent = 0;
+      while (state.queue.length) {
+        var batch = state.queue[0];
+        var r = await post(batch);
+        if (!r.ok) return { sent: sent, failed: r };
+        state.queue.shift();
+        sent += batch.rows.length;
+        save(state);
+      }
+      return { sent: sent, failed: null };
+    }
+    function pendingRows(state) {
+      return state.queue.reduce(function (n, b) { return n + b.rows.length; }, 0);
+    }
+
+    async function syncNow(bridge) {
+      if (!endpoint()) return { ok: false, status: 'NOT_CONFIGURED', sent: 0, pending: 0 };
+      if (running) return { ok: false, status: 'IN_PROGRESS', sent: 0, pending: 0 };
+      if (!bridge || typeof bridge.companies !== 'function') return { ok: false, status: 'NO_BRIDGE', sent: 0, pending: 0 };
+      running = true;
+      try {
+        var state = load();
+        var nowIso = nowFn();
+        var planned;
+        try {
+          planned = collect(bridge, state, nowIso);
+        } catch (e) {
+          return { ok: false, status: 'ERROR', sent: 0, pending: pendingRows(state) };
+        }
+        save(state);
+        var res = await flush(state);
+        save(state);
+        return {
+          ok: !res.failed,
+          status: res.failed ? 'PENDING' : 'DONE',
+          code: res.failed ? res.failed.code : null,
+          sent: res.sent,
+          pending: pendingRows(state),
+          planned: planned
+        };
+      } finally {
+        running = false;
+      }
+    }
+
+    return { syncNow: syncNow, pendingRows: function () { return pendingRows(load()); } };
+  }
+
+  var api = {
+    createCrmSheetSync: createCrmSheetSync,
+    companyRow: companyRow,
+    usageRows: usageRows,
+    stageEvents: stageEvents,
+    stageSnapshot: stageSnapshot,
+    agreementStage: agreementStage,
+    supportStage: supportStage,
+    fingerprint: fingerprint,
+    COMPANY_HEADERS: COMPANY_HEADERS,
+    EVENT_HEADERS: EVENT_HEADERS,
+    USAGE_HEADERS: USAGE_HEADERS,
+    BATCH_SIZE: BATCH_SIZE
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.SHIN2_CRM_SHEET_LIB = api;
+
+  if (typeof window !== 'undefined') {
+    root.SHIN2_CRM_SHEET = createCrmSheetSync({
+      storage: root.localStorage,
+      fetch: function (url, opts) { return root.fetch(url, opts); },
+      config: function () { return root.SHIN2_CRM_SHEET_CONFIG || {}; },
+      getToken: function () {
+        return root.SHIN2_CONTRACT_AUTH ? root.SHIN2_CONTRACT_AUTH.sharedToken() : Promise.reject(new Error('AUTH'));
+      }
+    });
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

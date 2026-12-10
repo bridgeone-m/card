@@ -1,0 +1,209 @@
+'use strict';
+// crm-sheet-sync.js 단위 테스트: 행 만들기, 변경 감지, 재시도 큐, 설정 꺼짐. 실제 네트워크 호출은 없다.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const L = require('./crm-sheet-sync.js');
+
+const NOW = '2026-12-10T09:00:00.000Z';
+
+function st(key, state, dateDisplay) {
+  return { key: key, state: state, dateDisplay: dateDisplay || '' };
+}
+function stagesOf(q, m1, m2, mou) {
+  return [st('q', q[0], q[1]), st('m1', m1[0], m1[1]), st('m2', m2[0], m2[1]), st('mou', mou[0], mou[1])];
+}
+const NONE = ['waiting', ''];
+
+test('companyRow: 등록일이 없으면 미확인, 있으면 날짜', () => {
+  const noDate = L.companyRow({ id: 'c1', name: '가업체', address: '부산광역시 동래구 온천동' }, [], stagesOf(NONE, NONE, NONE, NONE), NOW, {});
+  assert.equal(noDate['최초 등록일'], '미확인');
+  const withDate = L.companyRow({ id: 'c2', name: '나업체', createdAt: '2026-03-05T12:00:00' }, [], stagesOf(NONE, NONE, NONE, NONE), NOW, {});
+  assert.equal(withDate['최초 등록일'], '2026.03.05');
+});
+
+test('companyRow: MOU 체결일은 완료된 날짜만, 완료인데 날짜 모르면 미확인, 미체결은 빈 칸', () => {
+  const done = L.companyRow({ id: 'c1', name: 'a' }, [], stagesOf(NONE, NONE, NONE, ['done', '2026-3-7']), NOW, {});
+  assert.equal(done['MOU 체결일'], '2026.03.07');
+  const doneNoDay = L.companyRow({ id: 'c2', name: 'b' }, [], stagesOf(NONE, NONE, NONE, ['done', '완료']), NOW, {});
+  assert.equal(doneNoDay['MOU 체결일'], '미확인');
+  const notYet = L.companyRow({ id: 'c3', name: 'c' }, [], stagesOf(NONE, NONE, NONE, NONE), NOW, {});
+  assert.equal(notYet['MOU 체결일'], '');
+});
+
+test('companyRow: 예정(scheduled) 날짜는 사실로 쓰지 않는다', () => {
+  const row = L.companyRow({ id: 'c1', name: 'a' }, [], stagesOf(NONE, ['scheduled', '2026.12.20'], NONE, NONE), NOW, {});
+  assert.equal(row['1차미팅일'], '');
+});
+
+test('companyRow: 개인정보(담당자·전화·이메일)는 행에 넣지 않는다', () => {
+  const row = L.companyRow({ id: 'c1', name: 'a', repName: '홍길동', mobile: '010-1111-2222', email: 'x@y.z', contactName: '김담당' }, [], stagesOf(NONE, NONE, NONE, NONE), NOW, {});
+  const text = JSON.stringify(row);
+  assert.ok(!text.includes('홍길동') && !text.includes('010-1111') && !text.includes('x@y.z') && !text.includes('김담당'));
+  assert.equal(row['담당자'], '');
+});
+
+test('companyRow: 거래유형 라벨, 지역은 앞 두 단어, B2B코드 옵션 연결', () => {
+  const row = L.companyRow({ id: 'c1', name: 'a', address: '서울특별시 강남구 테헤란로 1', payTerms: { type: 'guarantee' } }, [], stagesOf(NONE, NONE, NONE, NONE), NOW, { b2bCodeOf: () => 'B2B007' });
+  assert.equal(row['지역'], '서울특별시 강남구');
+  assert.equal(row['거래유형'], '보증보험');
+  assert.equal(row['B2B코드'], 'B2B007');
+});
+
+test('agreementStage: 단계 순서대로 판정', () => {
+  assert.equal(L.agreementStage(L.stageSnapshot(stagesOf(NONE, NONE, NONE, NONE))), '질문서 전');
+  assert.equal(L.agreementStage(L.stageSnapshot(stagesOf(['waiting', '2026.01.02'], NONE, NONE, NONE))), '질문서 발송');
+  assert.equal(L.agreementStage(L.stageSnapshot(stagesOf(['done', '2026.01.05'], ['done', '2026.02.01'], NONE, NONE))), '1차미팅 완료');
+  assert.equal(L.agreementStage(L.stageSnapshot(stagesOf(['done', '2026.01.05'], ['done', '2026.02.01'], ['done', '2026.03.01'], ['done', '2026.03.10']))), 'MOU 체결');
+});
+
+test('supportStage: 1단계 문의 → 2단계 요청, 샘플 요청은 지원 단계에 안 든다', () => {
+  assert.equal(L.supportStage([{ requestType: '기술자문문의' }]), '1단계 문의');
+  assert.equal(L.supportStage([{ requestType: '기술자문문의' }, { requestType: '컨설팅요청_통합' }]), '2단계 요청');
+  assert.equal(L.supportStage([{ requestType: '샘플카달로그요청' }]), '');
+  assert.equal(L.supportStage([]), '');
+});
+
+test('usageRows: 날짜순, 첫 요청만 최초 이용 Y, 날짜 없는 기록은 건너뜀', () => {
+  const co = { id: 'c1', name: 'a' };
+  const rows = L.usageRows(co, [
+    { requestType: '컨설팅요청_통합', requestDate: '2026-07-10T01:00:00.000Z', siteName: '단지B', sourceId: 'X2' },
+    { requestType: '기술자문문의', requestDate: '2026-06-01T01:00:00.000Z', siteName: '단지A', sourceId: 'X1' },
+    { requestType: '기술자문문의', requestDate: '', siteName: '단지C', sourceId: 'X3' }
+  ]);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0]['서비스 유형'], '기술자문문의');
+  assert.equal(rows[0]['최초 이용 여부'], 'Y');
+  assert.equal(rows[1]['최초 이용 여부'], 'N');
+  assert.equal(rows[0]['이용키'], '기술자문문의|X1');
+  assert.equal(rows[0]['이용 월'], '2026-06');
+});
+
+test('stageEvents: 바뀐 단계만 이력이 되고, 같으면 없다', () => {
+  const co = { id: 'c1', name: 'a' };
+  const before = L.stageSnapshot(stagesOf(NONE, NONE, NONE, NONE));
+  const after = L.stageSnapshot(stagesOf(NONE, NONE, NONE, ['done', '2026.03.10']));
+  const ev = L.stageEvents(co, before, after, NOW);
+  assert.equal(ev.length, 1);
+  assert.equal(ev[0]['단계'], 'mou');
+  assert.equal(ev[0]['변경 후'], '완료 2026.03.10');
+  assert.equal(ev[0]['변경 전'], '대기');
+  assert.equal(L.stageEvents(co, after, after, NOW).length, 0);
+});
+
+// ---- 동기화 실행 (가짜 저장소·가짜 fetch) ----
+
+function fakeStorage() {
+  const m = new Map();
+  return {
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => { m.set(k, String(v)); },
+    raw: m
+  };
+}
+function fakeBridge(companies, requests) {
+  return {
+    companies: () => companies,
+    requests: () => requests || new Map(),
+    stages: (co) => co._stages,
+    b2bCodeOf: () => ''
+  };
+}
+function co(id, extra) {
+  return Object.assign({ id: id, name: '업체' + id, _stages: stagesOf(NONE, NONE, NONE, NONE) }, extra || {});
+}
+function makeSync(opts) {
+  const o = Object.assign({ endpoint: 'https://mock.invalid/exec', ok: true, tokenFails: false }, opts || {});
+  const calls = [];
+  const sync = L.createCrmSheetSync({
+    storage: o.storage || fakeStorage(),
+    config: () => ({ endpoint: o.endpoint }),
+    getToken: () => (o.tokenFails ? Promise.reject(new Error('AUTH')) : Promise.resolve('tok')),
+    fetch: async (url, init) => {
+      const body = JSON.parse(init.body);
+      calls.push({ url, action: body.action, rows: body.rows, token: body.idToken });
+      const okNow = typeof o.ok === 'function' ? o.ok(calls.length) : o.ok;
+      return { json: async () => (okNow ? { ok: true } : { ok: false, code: 'SERVER' }) };
+    },
+    now: () => NOW
+  });
+  return { sync, calls, storage: o.storage };
+}
+
+test('설정이 비어 있으면 아무것도 보내지 않는다', async () => {
+  const { sync, calls } = makeSync({ endpoint: '' });
+  const r = await sync.syncNow(fakeBridge([co('c1')]));
+  assert.equal(r.status, 'NOT_CONFIGURED');
+  assert.equal(calls.length, 0);
+});
+
+test('첫 동기화는 업체 행을 보내고 이력은 만들지 않는다(기준만 저장)', async () => {
+  const storage = fakeStorage();
+  const { sync, calls } = makeSync({ storage });
+  const r = await sync.syncNow(fakeBridge([co('c1'), co('c2')]));
+  assert.equal(r.status, 'DONE');
+  assert.equal(r.sent, 2);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].action, 'upsertCompanies');
+  assert.equal(calls[0].token, 'tok');
+});
+
+test('두 번째 동기화는 바뀐 것이 없으면 아무것도 보내지 않는다', async () => {
+  const storage = fakeStorage();
+  const { sync, calls } = makeSync({ storage });
+  await sync.syncNow(fakeBridge([co('c1')]));
+  const before = calls.length;
+  const r = await sync.syncNow(fakeBridge([co('c1')]));
+  assert.equal(r.status, 'DONE');
+  assert.equal(calls.length, before);
+});
+
+test('MOU가 체결되면 다음 동기화에서 단계 이력 한 건을 보낸다', async () => {
+  const storage = fakeStorage();
+  const { sync, calls } = makeSync({ storage });
+  await sync.syncNow(fakeBridge([co('c1')]));
+  const changed = co('c1', { _stages: stagesOf(NONE, NONE, NONE, ['done', '2026.03.10']) });
+  await sync.syncNow(fakeBridge([changed]));
+  const ev = calls.filter((c) => c.action === 'appendStageEvents');
+  assert.equal(ev.length, 1);
+  assert.equal(ev[0].rows.length, 1);
+  assert.equal(ev[0].rows[0]['단계'], 'mou');
+});
+
+test('실패하면 묶음을 큐에 남기고, 다음 동기화에서 이어서 보낸다', async () => {
+  const storage = fakeStorage();
+  let serverOk = false;
+  const { sync, calls } = makeSync({ storage, ok: () => serverOk });
+  const first = await sync.syncNow(fakeBridge([co('c1'), co('c2')]));
+  assert.equal(first.status, 'PENDING');
+  assert.equal(first.code, 'SERVER');
+  assert.equal(first.pending, 2);
+  assert.ok(JSON.parse(storage.getItem('shin2.crmSheet.state.v1')).queue.length >= 1, '큐가 저장소에 남아야 한다');
+  serverOk = true;
+  const second = await sync.syncNow(fakeBridge([co('c1'), co('c2')]));
+  assert.equal(second.status, 'DONE');
+  assert.equal(second.pending, 0);
+  assert.equal(second.sent, 2);
+  // 첫 시도 1회 실패 + 재시도 1회 성공 = 호출 2회 (같은 묶음을 다시 보낸다)
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].rows.length, 2);
+  assert.equal(calls[1].rows.length, 2);
+});
+
+test('로그인 토큰을 못 얻으면 AUTH로 멈추고 큐에 남긴다', async () => {
+  const { sync, calls } = makeSync({ tokenFails: true });
+  const r = await sync.syncNow(fakeBridge([co('c1')]));
+  assert.equal(r.status, 'PENDING');
+  assert.equal(r.code, 'AUTH');
+  assert.equal(calls.length, 0);
+  assert.equal(r.pending, 1);
+});
+
+test('업체 450곳은 200행씩 세 번에 나눠 보낸다', async () => {
+  const list = [];
+  for (let i = 1; i <= 450; i++) list.push(co('c' + i));
+  const { sync, calls } = makeSync();
+  const r = await sync.syncNow(fakeBridge(list));
+  assert.equal(r.status, 'DONE');
+  const up = calls.filter((c) => c.action === 'upsertCompanies');
+  assert.deepEqual(up.map((c) => c.rows.length), [200, 200, 50]);
+});
