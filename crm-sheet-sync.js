@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
 
-  var STATE_KEY = 'shin2.crmSheet.state.v1';
+  var STATE_KEY = 'shin2.crmSheet.state.v2';
   var BATCH_SIZE = 200;
   var TIMEOUT_MS = 20000;
   var DATE_RE = /^(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})$/;

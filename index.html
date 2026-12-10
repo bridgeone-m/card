@@ -14278,6 +14278,7 @@ window.SHIN2_ADMIN_VAULT = {"v":1,"it":310000,"s":"LR69gP2hfdC4DCenIz+Grw==","iv
       async function saveSheetRequestsBatch(items){
         if(!currentUid) throw Object.assign(new Error('로그인이 필요합니다.'), { code:'NOT_AUTHENTICATED' });
         if(!items || !items.length) return { ok:true, saved:0 };
+        if(window.SHIN2_SCHEDULE_CRM_SHEET_SYNC) window.SHIN2_SCHEDULE_CRM_SHEET_SYNC();
         const CHUNK = 400;
         let saved = 0;
         for(let i=0;i<items.length;i+=CHUNK){
@@ -15154,7 +15155,7 @@ window.SHIN2_RECEIVABLES_2024_SNAPSHOT = []; // 2024년 미수금 원본 파일 
   // 축소 저장에서만 { allowShrink:true }로 넘긴다. writeArr의 축소 방지 가드(§37, 실제
   // 데이터 유실 버그를 막던 안전장치)는 그대로 살아있고, 이 함수의 일반 호출부는 opts를
   // 넘기지 않으므로 기존 보호 동작에 전혀 영향이 없다.
-  function saveCompanies(list, opts){ writeArr(CO_KEY, list, opts); _crmNormNameCountsCache = null; } // §37: 화면 개편과 무관하게 항상 이 키 그대로 유지
+  function saveCompanies(list, opts){ writeArr(CO_KEY, list, opts); _crmNormNameCountsCache = null; if(window.SHIN2_SCHEDULE_CRM_SHEET_SYNC) window.SHIN2_SCHEDULE_CRM_SHEET_SYNC(); } // §37: 화면 개편과 무관하게 항상 이 키 그대로 유지
   function findCompany(id){ const f = readArrShared(CO_KEY).find(c=> c.id === id); return f ? cloneRecord(f) : null; }
   // §주식회사 표기 정규화 라운드(신규) — 사용자 요청: 업체명/이전상호(formerNames)에 들어가는
   // "㈜"(반각 기호)와 "（주）"(전각 괄호+주)를 전부 반각 "(주)" 표기로 통일해서 저장한다.
@@ -36249,7 +36250,7 @@ window.SHIN2_CRM_APP_INIT = function(){
   // §구글시트 KPI 연동(crm-sheet-sync.js) — 저장된 업체·요청 기록을 시트로 단방향 전송하는 다리.
   // 엔드포인트(crmSheetConfig.js)가 비어 있으면 아무것도 보내지 않는다. 시트에서 Firebase로 되돌리지 않는다.
   window.SHIN2_CRM_SHEET_BRIDGE = {
-    companies: ()=> D.loadCompanies(),
+    companies: ()=> D.loadCompanies().filter(c=> c && !c.deletedAt && !c.permanentDeletePending),
     requests: ()=> D.buildSheetRequestsIndex(),
     stages: (co)=> buildProgressStages(co),
     // 질문서 발송일·회신일을 따로 준다. 발송일은 회신이 끝난 뒤에도 남아 있어야 한다.
@@ -36261,6 +36262,15 @@ window.SHIN2_CRM_APP_INIT = function(){
     },
     b2bCodeOf: ()=> ''  // 협약업체 코드(B2B) 필드가 확인되면 여기서 연결한다(아직 미확인)
   };
+  // 업체·요청 기록이 저장될 때마다 4초 뒤 한 번 동기화한다. 연속 저장은 한 번으로 묶는다.
+  window.SHIN2_SCHEDULE_CRM_SHEET_SYNC = function(){
+    clearTimeout(window.__shin2CrmSheetTimer);
+    window.__shin2CrmSheetTimer = setTimeout(function(){
+      try{ if(window.SHIN2_CRM_SHEET) window.SHIN2_CRM_SHEET.syncNow(window.SHIN2_CRM_SHEET_BRIDGE); }catch(e){}
+    }, 4000);
+  };
+  // 다른 기기에서 바뀐 내용이 들어올 때도 같은 방식으로 동기화한다.
+  window.addEventListener('shin2-crm-cloud-update', function(){ window.SHIN2_SCHEDULE_CRM_SHEET_SYNC(); });
   // 화면을 연 뒤 30초쯤 한 번 동기화한다. 엔드포인트가 없으면 바로 끝난다.
   setTimeout(()=>{ try{ if(window.SHIN2_CRM_SHEET) window.SHIN2_CRM_SHEET.syncNow(window.SHIN2_CRM_SHEET_BRIDGE); }catch(e){} }, 30000);
   // 체결 업체의 잔디 발송 상태 줄. 실패 기록이 있을 때만 재발송 버튼을 보인다(예전 업체 소급 발송 방지).

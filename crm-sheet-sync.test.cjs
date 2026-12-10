@@ -177,7 +177,7 @@ test('실패하면 묶음을 큐에 남기고, 다음 동기화에서 이어서 
   assert.equal(first.status, 'PENDING');
   assert.equal(first.code, 'SERVER');
   assert.equal(first.pending, 2);
-  assert.ok(JSON.parse(storage.getItem('shin2.crmSheet.state.v1')).queue.length >= 1, '큐가 저장소에 남아야 한다');
+  assert.ok(JSON.parse(storage.getItem('shin2.crmSheet.state.v2')).queue.length >= 1, '큐가 저장소에 남아야 한다');
   serverOk = true;
   const second = await sync.syncNow(fakeBridge([co('c1'), co('c2')]));
   assert.equal(second.status, 'DONE');
