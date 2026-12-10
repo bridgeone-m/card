@@ -240,7 +240,7 @@ test('companyRow: 삭제된 업체도 행에 들어가며 삭제 여부·삭제�
   assert.equal(live['삭제 여부'], '활성');
   assert.equal(live['삭제일'], '');
   assert.equal(live['삭제 사유'], '');
-  assert.ok(L.COMPANY_HEADERS.indexOf('삭제 사유') > -1 && L.COMPANY_HEADERS.indexOf('동기화 일시') === L.COMPANY_HEADERS.length - 1);
+  assert.ok(L.COMPANY_HEADERS.indexOf('삭제 사유') > -1 && L.COMPANY_HEADERS.indexOf('동기화 일시') === 15);
 });
 
 test('미팅: 진행일은 기록된 날짜, 예정일은 따로 쓰고, 완료인데 날짜가 없으면 미확인', () => {
@@ -256,5 +256,5 @@ test('미팅: 진행일은 기록된 날짜, 예정일은 따로 쓰고, 완료�
   assert.equal(none['1차미팅일'], '');
   assert.equal(none['2차미팅 예정일'], '');
   assert.ok(L.COMPANY_HEADERS.indexOf('1차미팅 예정일') > -1 && L.COMPANY_HEADERS.indexOf('2차미팅 예정일') > -1);
-  assert.equal(L.COMPANY_HEADERS[L.COMPANY_HEADERS.length - 1], '동기화 일시');
+  assert.equal(L.COMPANY_HEADERS[L.COMPANY_HEADERS.length - 1], '2차미팅 예정일');
 });

@@ -151,6 +151,44 @@ test('단계 이력과 이용 기록은 같은 키를 두 번 쓰지 않는다',
   assert.equal(tabs.get('서비스 이용 이력').getLastRow(), 2);
 });
 
+test('예전 16열 시트에 데이터가 있어도 새 열만 뒤에 덧붙이고 기존 값은 그대로 둔다', () => {
+  const { ctx, tabs } = makeEnv();
+  const OLD = ['업체ID', 'B2B코드', '업체명', '지역', '담당자', '최초 등록일', '질문서 발송일', '질문서 회신일', '1차미팅일', '2차미팅일', 'MOU 체결일', '거래유형', '협약 단계', '지원 단계', '최종 수정일', '동기화 일시'];
+  const sheet = makeSheet('업체별 종합현황');
+  sheet.data.push(OLD.slice());
+  sheet.data.push(['c9', '', '옛업체', '', '', '2026.01.01', '2026.02.01', '', '2026.03.05', '', '', '', '질문서 전', '', '미확인', '2026-12-01T00:00:00.000Z']);
+  tabs.set('업체별 종합현황', sheet);
+
+  const r = post(ctx, { idToken: 'x', action: 'upsertCompanies', rows: [
+    COMPANY_ROW({ '업체ID': 'c9', '업체명': '옛업체(갱신)', '삭제 여부': '활성', '1차미팅 예정일': '2026.12.20' }),
+    COMPANY_ROW({ '업체ID': 'c1', '삭제 여부': '삭제', '삭제일': '2026.12.11', '삭제 사유': '중복 등록' })
+  ] });
+  assert.equal(r.ok, true);
+  assert.deepEqual(sheet.data[0], [...OLD, '삭제 여부', '삭제일', '삭제 사유', '1차미팅 예정일', '2차미팅 예정일']);
+  // 기존 행: 같은 업체ID면 제자리에서 고친다. 기존 날짜 칸은 새 값이 비어 있으면 그대로 둔다.
+  assert.equal(sheet.data[1][2], '옛업체(갱신)');
+  assert.equal(sheet.data[1][8], '2026.03.05');
+  assert.equal(sheet.data[1][16], '활성');
+  assert.equal(sheet.data[1][19], '2026.12.20');
+  // 새 업체는 아래 행에 붙고 삭제 정보가 들어간다.
+  assert.equal(sheet.data[2][0], 'c1');
+  assert.equal(sheet.data[2][17], '2026.12.11');
+  assert.equal(sheet.data[2][18], '중복 등록');
+  assert.equal(sheet.getLastRow(), 3);
+});
+
+test('머리글이 다르고 데이터가 있으면 덮어쓰지 않고 멈춘다', () => {
+  const { ctx, tabs } = makeEnv();
+  const sheet = makeSheet('업체별 종합현황');
+  sheet.data.push(['업체ID', '다른열', '업체명']);
+  sheet.data.push(['c9', 'x', '옛업체']);
+  tabs.set('업체별 종합현황', sheet);
+  const r = post(ctx, { idToken: 'x', action: 'upsertCompanies', rows: [COMPANY_ROW()] });
+  assert.equal(r.ok, false);
+  assert.equal(sheet.data[0][1], '다른열');
+  assert.equal(sheet.data[1][2], '옛업체');
+});
+
 test('배치가 비었거나 200행을 넘으면 거절', () => {
   const { ctx } = makeEnv();
   assert.equal(post(ctx, { idToken: 'x', action: 'upsertCompanies', rows: [] }).code, 'BAD_BATCH');

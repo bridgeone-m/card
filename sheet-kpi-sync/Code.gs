@@ -18,7 +18,8 @@ var MAX_ROWS_PER_CALL = 200;
 var LOCK_WAIT_MS = 20000;
 
 var HEADERS = {
-  company: ['업체ID', 'B2B코드', '업체명', '지역', '담당자', '최초 등록일', '질문서 발송일', '질문서 회신일', '1차미팅일', '2차미팅일', 'MOU 체결일', '거래유형', '협약 단계', '지원 단계', '최종 수정일', '삭제 여부', '삭제일', '삭제 사유', '동기화 일시'],
+  // 앞 16열은 예전 시트와 같은 순서다. 새 열은 뒤에만 덧붙인다(기존 열 위치와 데이터를 옮기지 않기 위해).
+  company: ['업체ID', 'B2B코드', '업체명', '지역', '담당자', '최초 등록일', '질문서 발송일', '질문서 회신일', '1차미팅일', '2차미팅일', 'MOU 체결일', '거래유형', '협약 단계', '지원 단계', '최종 수정일', '동기화 일시', '삭제 여부', '삭제일', '삭제 사유', '1차미팅 예정일', '2차미팅 예정일'],
   event: ['이벤트키', '업체ID', '업체명', '단계', '변경 전', '변경 후', '변경일시', '변경 사유'],
   usage: ['이용키', '업체ID', '업체명', '서비스 유형', '이용 월', '이용일시', '관련 현장', '최초 이용 여부']
 };
@@ -149,16 +150,21 @@ function ensureSheet(tabName, headers) {
     sheet.setFrozenRows(1);
     return sheet;
   }
-  // 이미 있는 탭의 머리글이 새 열 구성과 다르면, 데이터가 없을 때만 머리글을 바꾼다.
-  // 데이터가 있는 상태에서 바꾸면 열이 어긋나 기존 값을 잘못 덮어쓰므로 멈춘다.
+  // 이미 있는 탭의 머리글을 새 열 구성과 맞춘다.
+  // 1) 칸이 비어 있는 곳(새로 늘어난 열)에만 머리글을 채운다. 기존 열과 데이터는 그대로 둔다.
+  // 2) 이미 적힌 머리글이 다르면: 데이터가 없을 때만 바꾸고, 데이터가 있으면 멈춘다(열이 어긋나 값을 잘못 덮어쓰지 않도록).
   var have = sheet.getRange(1, 1, 1, headers.length).getValues()[0].map(String);
-  var same = headers.every(function (h, i) { return have[i] === h; });
-  if (!same) {
+  var clash = headers.some(function (h, i) { return have[i] !== '' && have[i] !== h; });
+  if (clash) {
     if (sheet.getLastRow() > 1) {
-      throw new Error('머리글 불일치: "' + tabName + '" 탭에 데이터가 있습니다. 탭을 비운 뒤 setupSheets를 다시 실행하세요.');
+      throw new Error('머리글 불일치: "' + tabName + '" 탭에 데이터가 있습니다. 기존 열 순서를 확인하세요.');
     }
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    return sheet;
   }
+  var merged = headers.map(function (h, i) { return have[i] !== '' ? have[i] : h; });
+  var changed = merged.some(function (v, i) { return v !== have[i]; });
+  if (changed) sheet.getRange(1, 1, 1, headers.length).setValues([merged]);
   return sheet;
 }
 
