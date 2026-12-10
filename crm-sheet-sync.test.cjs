@@ -242,3 +242,19 @@ test('companyRow: 삭제된 업체도 행에 들어가며 삭제 여부·삭제�
   assert.equal(live['삭제 사유'], '');
   assert.ok(L.COMPANY_HEADERS.indexOf('삭제 사유') > -1 && L.COMPANY_HEADERS.indexOf('동기화 일시') === L.COMPANY_HEADERS.length - 1);
 });
+
+test('미팅: 진행일은 기록된 날짜, 예정일은 따로 쓰고, 완료인데 날짜가 없으면 미확인', () => {
+  const meetings = () => ({ m1Actual: '2026.03.05', m1Scheduled: '', m2Scheduled: '2026.12.20', m2Actual: '' });
+  const row = L.companyRow({ id: 'c1', name: 'a' }, [], stagesOf(NONE, ['done', '2026-03-05'], ['scheduled', '2026.12.20'], NONE), NOW, { meetings });
+  assert.equal(row['1차미팅일'], '2026.03.05');
+  assert.equal(row['2차미팅일'], '');
+  assert.equal(row['2차미팅 예정일'], '2026.12.20');
+  assert.equal(row['1차미팅 예정일'], '');
+  const noDate = L.companyRow({ id: 'c2', name: 'b' }, [], stagesOf(NONE, ['done', '완료'], NONE, NONE), NOW, { meetings: () => ({}) });
+  assert.equal(noDate['1차미팅일'], '미확인');
+  const none = L.companyRow({ id: 'c3', name: 'c' }, [], stagesOf(NONE, NONE, NONE, NONE), NOW, {});
+  assert.equal(none['1차미팅일'], '');
+  assert.equal(none['2차미팅 예정일'], '');
+  assert.ok(L.COMPANY_HEADERS.indexOf('1차미팅 예정일') > -1 && L.COMPANY_HEADERS.indexOf('2차미팅 예정일') > -1);
+  assert.equal(L.COMPANY_HEADERS[L.COMPANY_HEADERS.length - 1], '동기화 일시');
+});

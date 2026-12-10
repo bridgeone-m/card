@@ -15,7 +15,7 @@
   var L2_TABS = ['컨설팅요청_통합', '공법설명회이력'];
   var PAY_LABEL = { prepay: '선납', guarantee: '보증보험' };
 
-  var COMPANY_HEADERS = ['업체ID', 'B2B코드', '업체명', '지역', '담당자', '최초 등록일', '질문서 발송일', '질문서 회신일', '1차미팅일', '2차미팅일', 'MOU 체결일', '거래유형', '협약 단계', '지원 단계', '최종 수정일', '삭제 여부', '삭제일', '삭제 사유', '동기화 일시'];
+  var COMPANY_HEADERS = ['업체ID', 'B2B코드', '업체명', '지역', '담당자', '최초 등록일', '질문서 발송일', '질문서 회신일', '1차미팅일', '2차미팅일', 'MOU 체결일', '거래유형', '협약 단계', '지원 단계', '최종 수정일', '삭제 여부', '삭제일', '삭제 사유', '1차미팅 예정일', '2차미팅 예정일', '동기화 일시'];
   var EVENT_HEADERS = ['이벤트키', '업체ID', '업체명', '단계', '변경 전', '변경 후', '변경일시', '변경 사유'];
   var USAGE_HEADERS = ['이용키', '업체ID', '업체명', '서비스 유형', '이용 월', '이용일시', '관련 현장', '최초 이용 여부'];
 
@@ -102,6 +102,18 @@
     return '삭제';
   }
 
+  // 미팅 날짜는 앱이 실제로 기록한 값만 쓴다(업체 기록의 완료일·예정일). 없는 날짜는 만들지 않는다.
+  function readMeetings(o, co) {
+    if (typeof o.meetings !== 'function') return {};
+    try { return o.meetings(co) || {}; } catch (e) { return {}; }
+  }
+  // 진행일: 기록된 날짜가 있으면 그 값, 완료로 표시됐는데 날짜가 없으면 '미확인', 아니면 빈 칸.
+  function meetingActualDay(stage, actual) {
+    var a = str(actual);
+    if (a) return a;
+    return stage && stage.state === 'done' ? '미확인' : '';
+  }
+
   // ① 업체별 종합현황 한 행. 담당자 이름·전화·이메일은 보내지 않는다(개인정보 최소화).
   function companyRow(co, reqs, stages, nowIso, opts) {
     var snap = stageSnapshot(stages);
@@ -118,8 +130,8 @@
       '최초 등록일': co.createdAt ? dayText(co.createdAt) : '미확인',
       '질문서 발송일': qd.sent,
       '질문서 회신일': qd.reply,
-      '1차미팅일': snap.m1 ? snap.m1.day : '',
-      '2차미팅일': snap.m2 ? snap.m2.day : '',
+      '1차미팅일': meetingActualDay(snap.m1, readMeetings(o, co).m1Actual),
+      '2차미팅일': meetingActualDay(snap.m2, readMeetings(o, co).m2Actual),
       'MOU 체결일': mouDone ? (snap.mou.day || '미확인') : '',
       '거래유형': extra.pay,
       '협약 단계': agreementStage(snap),
@@ -128,6 +140,8 @@
       '삭제 여부': deletionStatus(co),
       '삭제일': co.deletedAt ? dayText(co.deletedAt) : '',
       '삭제 사유': str(co.deleteReason),
+      '1차미팅 예정일': str(readMeetings(o, co).m1Scheduled),
+      '2차미팅 예정일': str(readMeetings(o, co).m2Scheduled),
       '동기화 일시': nowIso
     };
   }
@@ -241,7 +255,7 @@
       var companies = bridge.companies() || [];
       var idx = bridge.requests ? bridge.requests() : null;
       var companyRows = [], eventRows = [], usageAll = [];
-      var opts = { b2bCodeOf: bridge.b2bCodeOf, questionnaire: bridge.questionnaire };
+      var opts = { b2bCodeOf: bridge.b2bCodeOf, questionnaire: bridge.questionnaire, meetings: bridge.meetings };
       companies.forEach(function (co) {
         if (!co || co.id == null) return;
         var id = String(co.id);

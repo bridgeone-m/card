@@ -36254,6 +36254,19 @@ window.SHIN2_CRM_APP_INIT = function(){
     companies: ()=> D.loadCompanies(),
     requests: ()=> D.buildSheetRequestsIndex(),
     stages: (co)=> buildProgressStages(co),
+    // 미팅 예정일·진행일을 업체 기록에서 읽는다(이름 매칭 없이, 업체 자신의 기록 우선). 없는 날짜는 빈 값.
+    meetings: (co)=>{
+      const nm = resolveNewMouForCompany(co) || {};
+      const sc = (co.partnerDashboard && co.partnerDashboard.stageCorrections) || {};
+      const dayOf = (v)=>{ const p = parsePartnerDateLabel(v); return p ? p.display : ''; };
+      const corrOf = (key, status)=>{ const c = sc[key]; return c && c.status === status ? dayOf(c.dateText) : ''; };
+      return {
+        m1Scheduled: corrOf('m1Scheduled', 'scheduled') || dayOf(nm.m1ScheduledLabel),
+        m1Actual: corrOf('m1Done', 'done') || dayOf(nm.m1Label),
+        m2Scheduled: corrOf('m2Scheduled', 'scheduled') || dayOf(nm.m2ScheduledLabel),
+        m2Actual: corrOf('m2Done', 'done') || dayOf(nm.m2Label)
+      };
+    },
     // 질문서 발송일·회신일을 따로 준다. 발송일은 회신이 끝난 뒤에도 남아 있어야 한다.
     questionnaire: (co)=>{
       const nm = resolveNewMouForCompany(co) || {};
