@@ -6,9 +6,11 @@
 (function (root) {
   'use strict';
 
-  var STATE_KEY = 'shin2.crmSheet.state.v2';
-  var BATCH_SIZE = 200;
-  var TIMEOUT_MS = 20000;
+  // v3: 묶음 크기를 줄이면서 기존 큐(200행 묶음)를 버리고 전부 다시 계산한다. 단계 기준선도 새로 잡는다.
+  var STATE_KEY = 'shin2.crmSheet.state.v3';
+  // 수신 쪽은 한 번에 행마다 시트를 쓰므로, 묶음이 크면 20초 안에 끝나지 않는다. 짧은 묶음 + 넉넉한 제한 시간.
+  var BATCH_SIZE = 25;
+  var TIMEOUT_MS = 60000;
   var DATE_RE = /^(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})$/;
   var STAGE_KEYS = ['q', 'm1', 'm2', 'mou'];
   var L1_TAB = '기술자문문의';

@@ -177,7 +177,7 @@ test('실패하면 묶음을 큐에 남기고, 다음 동기화에서 이어서 
   assert.equal(first.status, 'PENDING');
   assert.equal(first.code, 'SERVER');
   assert.equal(first.pending, 2);
-  assert.ok(JSON.parse(storage.getItem('shin2.crmSheet.state.v2')).queue.length >= 1, '큐가 저장소에 남아야 한다');
+  assert.ok(JSON.parse(storage.getItem('shin2.crmSheet.state.v3')).queue.length >= 1, '큐가 저장소에 남아야 한다');
   serverOk = true;
   const second = await sync.syncNow(fakeBridge([co('c1'), co('c2')]));
   assert.equal(second.status, 'DONE');
@@ -198,14 +198,18 @@ test('로그인 토큰을 못 얻으면 AUTH로 멈추고 큐에 남긴다', asy
   assert.equal(r.pending, 1);
 });
 
-test('업체 450곳은 200행씩 세 번에 나눠 보낸다', async () => {
+test('업체 450곳은 묶음 크기(BATCH_SIZE)씩 나눠 보내고, 묶음은 짧게 유지한다', async () => {
   const list = [];
   for (let i = 1; i <= 450; i++) list.push(co('c' + i));
   const { sync, calls } = makeSync();
+  const n = L.BATCH_SIZE;
+  assert.ok(n <= 50, '수신 쪽이 한 번에 쓰는 행이 많으면 20초 제한을 넘는다');
   const r = await sync.syncNow(fakeBridge(list));
   assert.equal(r.status, 'DONE');
   const up = calls.filter((c) => c.action === 'upsertCompanies');
-  assert.deepEqual(up.map((c) => c.rows.length), [200, 200, 50]);
+  const expected = [];
+  for (let left = 450; left > 0; left -= n) expected.push(Math.min(n, left));
+  assert.deepEqual(up.map((c) => c.rows.length), expected);
 });
 
 test('companyRow: 질문서 발송일·회신일 분리, 회신 완료인데 날짜 모르면 미확인, 발송 전은 빈 칸', () => {
