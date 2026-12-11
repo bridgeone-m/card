@@ -364,7 +364,13 @@
       try {
         var state = load();
         var nowIso = nowFn();
-        if (full) { state.companies = {}; state.usage = {}; }
+        // 업체·이용 묶음은 아래에서 전부 다시 만들므로 대기 중인 예전 묶음은 버린다(두 번 누르면 두 배가 되지 않도록).
+        // 단계 이력 묶음은 다시 만들 수 없으므로 그대로 둔다.
+        if (full) {
+          state.companies = {};
+          state.usage = {};
+          state.queue = state.queue.filter(function (b) { return b.action === 'appendStageEvents'; });
+        }
         var planned;
         try {
           planned = collect(bridge, state, nowIso);

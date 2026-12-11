@@ -347,3 +347,13 @@ test('시트 대조: 시트가 실패하면 FAILED와 코드, 엔드포인트가
   const none = makeSync({ endpoint: '' });
   assert.equal((await none.sync.reconcile(fakeBridge([co('c1')]))).status, 'NOT_CONFIGURED');
 });
+
+test('전체 동기화를 두 번 눌러도 대기 행이 두 배가 되지 않는다', async () => {
+  const { sync } = makeSync({ ok: false });
+  const bridge = fakeBridge([co('c1'), co('c2')]);
+  const first = await sync.fullSync(bridge);
+  const pendingFirst = first.pending;
+  const second = await sync.fullSync(bridge);
+  assert.equal(second.pending, pendingFirst);
+  assert.equal(sync.pendingRows(), pendingFirst);
+});
