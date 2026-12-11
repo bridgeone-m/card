@@ -263,7 +263,8 @@ test('미팅: 진행일은 기록된 날짜, 예정일은 따로 쓰고, 완료�
   assert.equal(none['1차미팅일'], '');
   assert.equal(none['2차미팅 예정일'], '');
   assert.ok(L.COMPANY_HEADERS.indexOf('1차미팅 예정일') > -1 && L.COMPANY_HEADERS.indexOf('2차미팅 예정일') > -1);
-  assert.equal(L.COMPANY_HEADERS[L.COMPANY_HEADERS.length - 1], '2차미팅 예정일');
+  assert.equal(L.COMPANY_HEADERS[L.COMPANY_HEADERS.length - 1], '잔디 정보변경 알림');
+  assert.ok(L.COMPANY_HEADERS.indexOf('잔디 MOU 알림') > -1);
 });
 
 test('협약 단계: 질문서 회신이 있으면 질문서 회신, 단계 객체({stages})로 와도 같은 결과', () => {
@@ -356,4 +357,12 @@ test('전체 동기화를 두 번 눌러도 대기 행이 두 배가 되지 않�
   const second = await sync.fullSync(bridge);
   assert.equal(second.pending, pendingFirst);
   assert.equal(sync.pendingRows(), pendingFirst);
+});
+test("잔디 발송 기록: 발송 완료일·실패·확인 필요를 글로 쓰고, 기록이 없으면 빈 칸", () => {
+  const base = { id: "c1", name: "가" };
+  const row = (extra) => L.companyRow(Object.assign({}, base, extra), [], stagesOf(NONE, NONE, NONE, NONE), NOW, {});
+  assert.equal(row({ jandiMouNotice: { status: "sent", at: "2026-12-10T12:00:00" } })["잔디 MOU 알림"], "발송 완료 2026.12.10");
+  assert.equal(row({ jandiNewCompanyNotice: { status: "failed", at: "2026-12-10T12:00:00" } })["잔디 신규 업체 알림"], "발송 실패");
+  assert.equal(row({ jandiUpdateNotice: { status: "unknown", at: "2026-12-10T12:00:00" } })["잔디 정보변경 알림"], "발송 확인 필요");
+  assert.equal(row({})["잔디 MOU 알림"], "");
 });
