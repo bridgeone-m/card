@@ -36290,6 +36290,7 @@ window.SHIN2_CRM_APP_INIT = function(){
   (function(){
     const CODE_TEXT = { AUTH:'로그인 확인 필요', NETWORK:'네트워크 오류', TIMEOUT:'시간 초과', SERVER:'서버 오류', NOT_CONFIGURED:'연결 설정 없음', IN_PROGRESS:'자동 동기화 진행 중', FAILED:'시트 확인 실패', PENDING:'일부 보내기 대기', ERROR:'계산 오류', BAD_BATCH:'묶음 오류', BAD_ACTION:'알 수 없는 요청' };
     const fmtTime = (iso)=>{ const d = new Date(iso); if(!iso || isNaN(d.getTime())) return ''; return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+    let note = '';
     const statusEl = ()=> document.getElementById('crmSheetSyncStatus');
     const render = ()=>{
       const el = statusEl(); if(!el || !window.SHIN2_CRM_SHEET) return;
@@ -36299,17 +36300,19 @@ window.SHIN2_CRM_APP_INIT = function(){
       if(s.pending) parts.push('대기 '+s.pending+'행');
       if(l && l.status !== 'DONE') parts.push(CODE_TEXT[l.code] || CODE_TEXT[l.status] || l.status);
       if(l && l.at) parts.push(fmtTime(l.at)+' 동기화');
+      if(note) parts.push(note);
       el.textContent = parts.join(' · ');
     };
     const run = async ()=>{
       const btn = document.getElementById('crmSheetSyncBtn'), el = statusEl();
       if(!btn || !window.SHIN2_CRM_SHEET) return;
-      btn.disabled = true; if(el) el.textContent = '동기화 중… 이 창을 닫지 마세요';
+      btn.disabled = true; note = ''; if(el) el.textContent = '동기화 중… 이 창을 닫지 마세요';
       try{
         const r = await window.SHIN2_CRM_SHEET.fullSync(window.SHIN2_CRM_SHEET_BRIDGE);
-        if(r && r.status === 'IN_PROGRESS'){ if(el) el.textContent = '자동 동기화가 끝난 뒤 다시 눌러 주세요'; return; }
-        await window.SHIN2_CRM_SHEET.reconcile(window.SHIN2_CRM_SHEET_BRIDGE);
-      }catch(e){ if(el) el.textContent = '동기화 실패'; }
+        if(r && r.status === 'IN_PROGRESS'){ note = '자동 동기화가 끝난 뒤 다시 눌러 주세요'; return; }
+        const rc = await window.SHIN2_CRM_SHEET.reconcile(window.SHIN2_CRM_SHEET_BRIDGE);
+        if(rc && !rc.ok) note = rc.code === 'BAD_BATCH' ? '시트 대조는 수신 코드 갱신 후 가능' : '시트 확인 실패(' + (CODE_TEXT[rc.code] || rc.code || rc.status) + ')';
+      }catch(e){ note = '동기화 실패'; }
       finally{ btn.disabled = false; render(); }
     };
     document.addEventListener('click', (e)=>{ if(e.target && e.target.closest && e.target.closest('#crmSheetSyncBtn')) run(); });
