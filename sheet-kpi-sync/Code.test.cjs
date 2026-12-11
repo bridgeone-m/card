@@ -272,3 +272,25 @@ test('이용 기록 묶음도 새 행은 한 번에 붙이고, 이미 있는 키
   assert.equal(sheet.getLastRow(), 5);
   assert.equal(sheet.data[4][0], 'k4');
 });
+
+test('검증 요약: 업체별 삭제 여부·날짜 칸과 이력 탭 행 수만 돌려주고 시트는 바꾸지 않는다', () => {
+  const { ctx, tabs } = makeEnv();
+  post(ctx, { idToken: 'x', action: 'upsertCompanies', rows: [
+    COMPANY_ROW({ '업체ID': 'c1', '업체명': '가업체', '질문서 발송일': '2026-03-01', 'MOU 체결일': '2026-04-02', '1차미팅일': '2026-03-10', '삭제 여부': '활성' }),
+    COMPANY_ROW({ '업체ID': 'c2', '업체명': '나업체', '삭제 여부': '삭제', '삭제일': '2026-05-01' })
+  ] });
+  post(ctx, { idToken: 'x', action: 'appendUsage', rows: [{ '이용키': 'k1', '업체ID': 'c1', '서비스 유형': '기술자문문의', '이용 월': '2026-06' }, { '이용키': 'k2', '업체ID': 'c2', '서비스 유형': '컨설팅요청_통합', '이용 월': '2026-06' }] });
+  const before = JSON.stringify([...tabs.values()].map((s) => s.data));
+  const r = post(ctx, { idToken: 'x', action: 'verifySummary' });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.companies.map((c) => c.id), ['c1', 'c2']);
+  assert.equal(r.companies[0].q, '2026-03-01');
+  assert.equal(r.companies[0].mou, '2026-04-02');
+  assert.equal(r.companies[0].m1, '2026-03-10');
+  assert.deepEqual(r.statusCounts, { '활성': 1, '삭제': 1 });
+  assert.equal(r.usageRows, 2);
+  assert.deepEqual(r.usageByType, { '기술자문문의': 1, '컨설팅요청_통합': 1 });
+  assert.equal(r.eventRows, 0);
+  assert.equal(r.companies[0].name, undefined);
+  assert.equal(JSON.stringify([...tabs.values()].map((s) => s.data)), before);
+});

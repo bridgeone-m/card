@@ -7,7 +7,9 @@
  *   CARD_SHARED_UID    고객관리카드 공용 계정의 Firebase uid (이 계정만 쓸 수 있다)
  *
  * 한 번만: setupSheets()를 Apps Script 편집기에서 실행해 탭과 머리글을 만든다.
- * 요청 형식: POST { idToken, action, rows: [...] }  (action: upsertCompanies | appendStageEvents | appendUsage)
+ * 요청 형식: POST { idToken, action, rows: [...] }
+ *   쓰기: upsertCompanies | appendStageEvents | appendUsage
+ *   읽기 전용(시트를 바꾸지 않음): listCompanyIds | verifySummary
  */
 
 var TAB_COMPANY = '업체별 종합현황';
@@ -52,11 +54,11 @@ function handleRequest(body) {
   if (uid !== props.getProperty('CARD_SHARED_UID')) return { ok: false, code: 'FORBIDDEN' };
 
   // 읽기 전용: 업체 시트의 업체ID 목록과 중복 ID를 돌려준다. 시트는 바꾸지 않는다.
-  if (body.action === 'listCompanyIds') {
+  if (body.action === 'listCompanyIds' || body.action === 'verifySummary') {
     var readLock = LockService.getScriptLock();
     readLock.waitLock(LOCK_WAIT_MS);
     try {
-      return listCompanyIds();
+      return body.action === 'listCompanyIds' ? listCompanyIds() : verifySummary();
     } finally {
       readLock.releaseLock();
     }
@@ -101,6 +103,55 @@ function listCompanyIds() {
     });
   }
   return { ok: true, ids: ids, duplicateIds: duplicateIds };
+}
+
+// 검증용 읽기 전용 요약. 업체ID·삭제 여부·날짜 칸과 이력 탭의 행 수만 돌려준다(업체명·담당자 등은 싣지 않는다).
+function verifySummary() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var hc = HEADERS.company;
+  var col = function (name) { return hc.indexOf(name); };
+  var companies = [], statusCounts = {};
+  var sheet = ss.getSheetByName(TAB_COMPANY);
+  if (sheet && sheet.getLastRow() > 1) {
+    readBlock(sheet, hc.length).forEach(function (r) {
+      var id = cell(r[col('업체ID')]);
+      if (!id) return;
+      var del = cell(r[col('삭제 여부')]);
+      statusCounts[del] = (statusCounts[del] || 0) + 1;
+      companies.push({
+        id: id, del: del,
+        q: cell(r[col('질문서 발송일')]), qr: cell(r[col('질문서 회신일')]),
+        m1: cell(r[col('1차미팅일')]), m2: cell(r[col('2차미팅일')]),
+        m1s: cell(r[col('1차미팅 예정일')]), m2s: cell(r[col('2차미팅 예정일')]),
+        mou: cell(r[col('MOU 체결일')]),
+        agr: cell(r[col('협약 단계')]), sup: cell(r[col('지원 단계')]), type: cell(r[col('거래유형')])
+      });
+    });
+  }
+  var eventsByStage = {}, usageByType = {}, eventRows = 0, usageRows = 0;
+  var ev = ss.getSheetByName(TAB_EVENT);
+  if (ev && ev.getLastRow() > 1) {
+    readBlock(ev, HEADERS.event.length).forEach(function (r) {
+      if (!cell(r[0])) return;
+      eventRows++;
+      var st = cell(r[HEADERS.event.indexOf('단계')]);
+      eventsByStage[st] = (eventsByStage[st] || 0) + 1;
+    });
+  }
+  var us = ss.getSheetByName(TAB_USAGE);
+  if (us && us.getLastRow() > 1) {
+    readBlock(us, HEADERS.usage.length).forEach(function (r) {
+      if (!cell(r[0])) return;
+      usageRows++;
+      var t = cell(r[HEADERS.usage.indexOf('서비스 유형')]);
+      usageByType[t] = (usageByType[t] || 0) + 1;
+    });
+  }
+  return {
+    ok: true, companies: companies, statusCounts: statusCounts,
+    eventRows: eventRows, eventsByStage: eventsByStage,
+    usageRows: usageRows, usageByType: usageByType
+  };
 }
 
 // 업체 행: 업체ID가 있으면 그 행을 고치고, 없으면 새 행을 붙인다.

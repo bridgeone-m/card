@@ -11361,9 +11361,12 @@ body:not(.crm-admin-mode) #crmPourImportBtn{ display:none !important; }
 .crm-toolrow-bottom .list-sort-select{ flex:none; width:auto !important; min-width:120px !important; height:34px !important; font-size:12px; border:1px solid #dce5ef; border-radius:8px; background:#fff; padding:0 8px; }
 .crm-toolrow-bottom .kpi-trash-summary-btn{ flex:none; height:34px; width:34px; }
 /* §구글시트 동기화 버튼 라운드(신규) — 전체 다시 보내기 + 시트 대조. 결과는 버튼 옆 한 줄로만 보인다. */
-.crm-toolrow-bottom .crm-sheet-sync-btn{ flex:none; height:34px; padding:0 10px; font-size:12px; border:1px solid #dce5ef; border-radius:8px; background:#fff; color:#334155; cursor:pointer; white-space:nowrap; }
-.crm-toolrow-bottom .crm-sheet-sync-btn:disabled{ opacity:.6; cursor:default; }
-.crm-toolrow-bottom .crm-sheet-sync-status{ flex:none; max-width:440px; font-size:11.5px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.crm-toolrow-bottom .crm-sheet-sync-status{ flex:none; max-width:300px; font-size:11px; color:#94a3b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.crm-toolrow-bottom .crm-sheet-sync-status.is-error{ color:#b91c1c; }
+/* 시트 전체 동기화는 관리자 모드에서만 보인다(일반 직원 화면에는 자동 동기화만 있다). */
+body:not(.crm-admin-mode) .crm-sheet-admin-only{ display:none !important; }
+.crm-sheet-sync-detail{ font-size:11.5px; color:#64748b; line-height:1.5; padding:4px 14px 8px; }
+.crm-sheet-sync-detail:empty{ display:none; }
 
 /* §내부직원·관리자 로그인 분리(신규) — 내부직원(관리자 모드 아님)은 고객관리 화면만 */
 body:not(.crm-admin-mode) #crmTabWorkQueue,
@@ -11940,6 +11943,8 @@ html body .om-sort-btn:focus-visible{ outline:2px solid #1B4480; outline-offset:
         <button type="button" class="gnav-drawer-item" id="gnavDrawerTabWorkQueue">MOU 진행상황</button>
         <button type="button" class="gnav-drawer-item" id="gnavDrawerTabMailSettings">메일 설정</button>
         <button type="button" class="gnav-drawer-item" id="gnavDrawerExport">내보내기</button>
+        <button type="button" class="gnav-drawer-item crm-sheet-admin-only" id="gnavDrawerSheetSync" title="고객관리카드 전체를 구글 시트로 다시 보내고, 시트와 맞춰 봅니다">구글 시트 전체 동기화</button>
+        <div class="crm-sheet-sync-detail crm-sheet-admin-only" id="crmSheetSyncDetail" aria-live="polite"></div>
         <button type="button" class="gnav-drawer-item crm-admin-mode-btn" id="gnavDrawerAdminMode">관리자 모드 켜기</button>
         <button type="button" class="gnav-drawer-item crm-staff-signout-item" id="gnavDrawerSignOut">로그아웃</button>
       </nav>
@@ -12028,7 +12033,6 @@ html body .om-sort-btn:focus-visible{ outline:2px solid #1B4480; outline-offset:
                  (최근 활동 컬럼과 같은 값)를 그대로 내림차순 정렬만 한다. -->
             <option value="newPartnerActivity" id="crmSortOptNewActivity" hidden>최근 활동순</option>
           </select>
-              <button type="button" class="crm-sheet-sync-btn" id="crmSheetSyncBtn" title="고객관리카드 전체를 구글 시트로 다시 보내고, 시트와 맞춰 봅니다">시트 동기화</button>
               <span class="crm-sheet-sync-status" id="crmSheetSyncStatus" aria-live="polite"></span>
               <button type="button" class="kpi-trash-summary-btn" id="crmTrashSummaryBtn" title="쓰레기통(협약종료·삭제된 업체)" aria-label="쓰레기통(협약종료·삭제된 업체)">
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -36292,21 +36296,30 @@ window.SHIN2_CRM_APP_INIT = function(){
     const fmtTime = (iso)=>{ const d = new Date(iso); if(!iso || isNaN(d.getTime())) return ''; return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
     let note = '';
     const statusEl = ()=> document.getElementById('crmSheetSyncStatus');
+    const detailEl = ()=> document.getElementById('crmSheetSyncDetail');
+    // 화면 줄은 마지막 동기화 시각만 작게 보인다. 문제가 있을 때만 이유를 붉게 보인다(정상일 때 팝업·안내 없음).
+    // 시트 대조 수치(누락·중복·대기)는 관리자 모드의 상세 줄에만 보인다.
     const render = ()=>{
       const el = statusEl(); if(!el || !window.SHIN2_CRM_SHEET) return;
       const s = window.SHIN2_CRM_SHEET.status(); const c = s.check; const l = s.last;
+      const bad = !!note || !!(l && l.status && l.status !== 'DONE');
+      el.classList.toggle('is-error', bad);
+      if(bad){
+        el.textContent = (note || CODE_TEXT[l.code] || CODE_TEXT[l.status] || l.status) + ' · 관리자 모드에서 확인';
+      } else {
+        el.textContent = l && l.at ? fmtTime(l.at) + ' 시트 동기화' : '';
+      }
+      const d = detailEl(); if(!d) return;
       const parts = [];
       if(c) parts.push('시트 '+c.sheetCount+'/'+c.appCount+'곳', '누락 '+c.missing, '중복 '+c.duplicates);
       if(s.pending) parts.push('대기 '+s.pending+'행');
-      if(l && l.status !== 'DONE') parts.push(CODE_TEXT[l.code] || CODE_TEXT[l.status] || l.status);
-      if(l && l.at) parts.push(fmtTime(l.at)+' 동기화');
       if(note) parts.push(note);
-      el.textContent = parts.join(' · ');
+      d.textContent = parts.join(' · ');
     };
     const run = async ()=>{
-      const btn = document.getElementById('crmSheetSyncBtn'), el = statusEl();
+      const btn = document.getElementById('gnavDrawerSheetSync');
       if(!btn || !window.SHIN2_CRM_SHEET) return;
-      btn.disabled = true; note = ''; if(el) el.textContent = '동기화 중… 이 창을 닫지 마세요';
+      btn.disabled = true; note = ''; const d = detailEl(); if(d) d.textContent = '동기화 중… 이 창을 닫지 마세요';
       try{
         const r = await window.SHIN2_CRM_SHEET.fullSync(window.SHIN2_CRM_SHEET_BRIDGE);
         if(r && r.status === 'IN_PROGRESS'){ note = '자동 동기화가 끝난 뒤 다시 눌러 주세요'; return; }
@@ -36315,7 +36328,9 @@ window.SHIN2_CRM_APP_INIT = function(){
       }catch(e){ note = '동기화 실패'; }
       finally{ btn.disabled = false; render(); }
     };
-    document.addEventListener('click', (e)=>{ if(e.target && e.target.closest && e.target.closest('#crmSheetSyncBtn')) run(); });
+    document.addEventListener('click', (e)=>{ if(e.target && e.target.closest && e.target.closest('#gnavDrawerSheetSync')) run(); });
+    // 자동 동기화가 끝날 때마다 화면 줄을 다시 그린다(crm-sheet-sync.js가 이 이벤트를 보낸다).
+    window.addEventListener('shin2-crm-sheet-status', render);
     // crm-sheet-sync.js는 이 줄 뒤에서 읽히므로 load 이후에 한 번 그린다(저장된 마지막 결과만 읽고 네트워크는 쓰지 않는다).
     if(document.readyState === 'complete') render(); else window.addEventListener('load', render);
   })();

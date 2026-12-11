@@ -258,10 +258,19 @@
     function save(state) {
       try {
         storage.setItem(STATE_KEY, JSON.stringify(state));
+        notifyStatus();
         return true;
       } catch (e) {
         return false;
       }
+    }
+    // 화면이 마지막 동기화 줄을 다시 그리도록 알린다(브라우저에서만 동작, 테스트 환경에서는 건너뛴다).
+    function notifyStatus() {
+      try {
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof window.CustomEvent === 'function') {
+          window.dispatchEvent(new window.CustomEvent('shin2-crm-sheet-status'));
+        }
+      } catch (e) { /* 알림 실패는 동기화 결과에 영향을 주지 않는다 */ }
     }
     function enqueue(state, action, rows) {
       for (var i = 0; i < rows.length; i += BATCH_SIZE) {

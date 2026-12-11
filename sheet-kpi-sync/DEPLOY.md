@@ -28,3 +28,11 @@
 - `KPI1·2·3`은 이 시트가 계산하지 않는다. 팀장님 CSV 파이프라인 값을 `월별 KPI`의 F열에 직접 입력한다.
 - 단계 이력의 "변경일시"는 카드가 변화를 감지한 시각이다. 실제 변경 시각이 아니다.
 - 첫 동기화 때 이미 있던 단계는 이력을 만들지 않고 기준으로만 저장한다(과거 이력을 지어내지 않기 위해서).
+## 배포 방식 (2026-12-11 개정, clasp 직접 배포)
+1. 연결 정보 대조: 위 CLAUDE.md 표와 같은 프로젝트·parentId·배포 ID 앞부분인지 확인한다.
+2. `sheet-kpi-sync/Code.gs`와 `appsscript.json`을 수신 프로젝트 폴더에 두고 `clasp push -f`.
+3. `clasp deploy -i <기존 배포 ID> -d "설명"`: 배포 ID가 그대로라 웹 앱 주소도 바뀌지 않는다.
+4. 확인: `listCompanyIds`가 ids를 돌려주고, `verifySummary`가 companies와 이력 행 수를 돌려주면 정상. 두 action 모두 읽기 전용이다.
+5. 카드에서 전체 동기화 후 관리자 모드 상세 줄(시트 N/M곳, 누락 0, 중복 0)을 확인한다.
+
+action 목록: upsertCompanies, appendStageEvents, appendUsage (쓰기) / listCompanyIds, verifySummary (읽기 전용)
