@@ -52,7 +52,9 @@
   // buildProgressStages(co) 결과([{key,state,dateDisplay}])를 단계별 상태 묶음으로 줄인다.
   function stageSnapshot(stages) {
     var out = {};
-    (Array.isArray(stages) ? stages : []).forEach(function (st) {
+    // 단계 배열({ key, state, dateDisplay })을 기대한다. { stages: [...] } 모양이 들어와도 배열을 꺼내 쓴다.
+    var list = Array.isArray(stages) ? stages : (stages && Array.isArray(stages.stages) ? stages.stages : []);
+    list.forEach(function (st) {
       if (!st || STAGE_KEYS.indexOf(st.key) < 0) return;
       out[st.key] = { state: str(st.state), day: stageDay(st) };
     });
@@ -181,7 +183,9 @@
   function stageEvents(co, prevSnap, nextSnap, nowIso) {
     var out = [];
     STAGE_KEYS.forEach(function (k) {
-      var before = stateText(prevSnap && prevSnap[k]);
+      // 이전 기록에 이 단계가 없으면(예: 단계 정보를 못 읽던 시기) 기준선만 잡고 변경으로 쓰지 않는다.
+      if (!prevSnap || !prevSnap[k]) return;
+      var before = stateText(prevSnap[k]);
       var after = stateText(nextSnap && nextSnap[k]);
       if (before === after) return;
       out.push({

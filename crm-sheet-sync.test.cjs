@@ -258,3 +258,20 @@ test('미팅: 진행일은 기록된 날짜, 예정일은 따로 쓰고, 완료�
   assert.ok(L.COMPANY_HEADERS.indexOf('1차미팅 예정일') > -1 && L.COMPANY_HEADERS.indexOf('2차미팅 예정일') > -1);
   assert.equal(L.COMPANY_HEADERS[L.COMPANY_HEADERS.length - 1], '2차미팅 예정일');
 });
+
+test('협약 단계: 질문서 회신이 있으면 질문서 회신, 단계 객체({stages})로 와도 같은 결과', () => {
+  const list = stagesOf(['done', '2026-03-05'], NONE, NONE, NONE);
+  const asArray = L.companyRow({ id: 'c1', name: '가업체' }, [], list, NOW, {});
+  const asObject = L.companyRow({ id: 'c1', name: '가업체' }, [], { stages: list, currentIdx: 0, hasAny: true }, NOW, {});
+  assert.equal(asArray['협약 단계'], '질문서 회신');
+  assert.equal(asObject['협약 단계'], '질문서 회신');
+});
+
+test('단계 변경 이력: 이전 기록에 단계가 없으면(기준선) 변경으로 쓰지 않는다', () => {
+  const now = { q: { state: 'done', day: '2026.03.05' } };
+  assert.deepEqual(L.stageEvents({ id: 'c1', name: 'a' }, {}, now, NOW), []);
+  const before = { q: { state: 'waiting', day: '2026.02.01' } };
+  const ev = L.stageEvents({ id: 'c1', name: 'a' }, before, now, NOW);
+  assert.equal(ev.length, 1);
+  assert.equal(ev[0]['변경 전'] !== undefined, true);
+});

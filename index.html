@@ -36253,7 +36253,8 @@ window.SHIN2_CRM_APP_INIT = function(){
     // 삭제된 업체도 보낸다(삭제 여부·삭제일·삭제 사유 열로 구분).
     companies: ()=> D.loadCompanies(),
     requests: ()=> D.buildSheetRequestsIndex(),
-    stages: (co)=> buildProgressStages(co),
+    // buildProgressStages는 { stages, currentIdx, hasAny }를 돌려준다. 동기화는 단계 배열만 쓰므로 stages를 넘긴다.
+    stages: (co)=>{ const p = buildProgressStages(co); return (p && Array.isArray(p.stages)) ? p.stages : []; },
     // 미팅 예정일·진행일을 업체 기록에서 읽는다(이름 매칭 없이, 업체 자신의 기록 우선). 없는 날짜는 빈 값.
     meetings: (co)=>{
       const nm = resolveNewMouForCompany(co) || {};
