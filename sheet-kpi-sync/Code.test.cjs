@@ -209,3 +209,24 @@ test('setupSheets: 탭 네 개를 만들고 월별 KPI에 집계 수식을 둔�
   ctx.setupSheets();
   assert.equal(kpi.data[1][5], '0.305');
 });
+
+test('업체 목록 확인: 업체ID 목록과 중복 ID를 돌려주고 시트는 바꾸지 않는다', () => {
+  const { ctx, tabs } = makeEnv();
+  post(ctx, { idToken: 'x', action: 'upsertCompanies', rows: [COMPANY_ROW(), COMPANY_ROW({ '업체ID': 'c2', '업체명': '나업체' })] });
+  // 중복 행을 일부러 하나 더 넣는다(예전 중복 기록 상황을 흉내 낸다).
+  tabs.get('업체별 종합현황').data.push(['c1'].concat(new Array(20).fill('')));
+  const before = JSON.stringify(tabs.get('업체별 종합현황').data);
+  const r = post(ctx, { idToken: 'x', action: 'listCompanyIds' });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.ids, ['c1', 'c2']);
+  assert.deepEqual(r.duplicateIds, ['c1']);
+  assert.equal(JSON.stringify(tabs.get('업체별 종합현황').data), before);
+});
+
+test('업체 목록 확인: 시트가 없으면 빈 목록, 권한이 없으면 AUTH', () => {
+  const { ctx } = makeEnv();
+  const empty = post(ctx, { idToken: 'x', action: 'listCompanyIds' });
+  assert.deepEqual(empty, { ok: true, ids: [], duplicateIds: [] });
+  const { ctx: noAuth } = makeEnv({ lookupOk: false });
+  assert.equal(post(noAuth, { idToken: 'x', action: 'listCompanyIds' }).code, 'AUTH');
+});

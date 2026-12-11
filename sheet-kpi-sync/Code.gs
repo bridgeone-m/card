@@ -51,6 +51,17 @@ function handleRequest(body) {
   if (!uid) return { ok: false, code: 'AUTH' };
   if (uid !== props.getProperty('CARD_SHARED_UID')) return { ok: false, code: 'FORBIDDEN' };
 
+  // 읽기 전용: 업체 시트의 업체ID 목록과 중복 ID를 돌려준다. 시트는 바꾸지 않는다.
+  if (body.action === 'listCompanyIds') {
+    var readLock = LockService.getScriptLock();
+    readLock.waitLock(LOCK_WAIT_MS);
+    try {
+      return listCompanyIds();
+    } finally {
+      readLock.releaseLock();
+    }
+  }
+
   var rows = Array.isArray(body.rows) ? body.rows : [];
   if (rows.length === 0 || rows.length > MAX_ROWS_PER_CALL) return { ok: false, code: 'BAD_BATCH' };
 
@@ -70,6 +81,26 @@ function handleRequest(body) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// 업체 시트의 업체ID 목록(중복 제외)과 중복된 업체ID 목록. 빈 시트면 빈 목록.
+function listCompanyIds() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TAB_COMPANY);
+  var ids = [], seen = {}, dupSeen = {}, duplicateIds = [];
+  if (sheet && sheet.getLastRow() > 1) {
+    var col = HEADERS.company.indexOf('업체ID') + 1;
+    sheet.getRange(2, col, sheet.getLastRow() - 1, 1).getValues().forEach(function (r) {
+      var key = r[0] === '' || r[0] === null || r[0] === undefined ? '' : String(r[0]);
+      if (!key) return;
+      if (seen[key]) {
+        if (!dupSeen[key]) { dupSeen[key] = 1; duplicateIds.push(key); }
+        return;
+      }
+      seen[key] = 1;
+      ids.push(key);
+    });
+  }
+  return { ok: true, ids: ids, duplicateIds: duplicateIds };
 }
 
 // 업체 행: 업체ID가 있으면 그 행을 고치고, 없으면 새 행을 붙인다.

@@ -121,6 +121,9 @@ function makeSync(opts) {
     fetch: async (url, init) => {
       const body = JSON.parse(init.body);
       calls.push({ url, action: body.action, rows: body.rows, token: body.idToken });
+      if (body.action === 'listCompanyIds') {
+        return { json: async () => (o.listFails ? { ok: false, code: 'SERVER' } : { ok: true, ids: o.sheetIds || [], duplicateIds: o.dupIds || [] }) };
+      }
       const okNow = typeof o.ok === 'function' ? o.ok(calls.length) : o.ok;
       return { json: async () => (okNow ? { ok: true } : { ok: false, code: 'SERVER' }) };
     },
@@ -289,4 +292,58 @@ test('단계 변경 이력: 이전 기록에 단계가 없으면(기준선) 변�
   const ev = L.stageEvents({ id: 'c1', name: 'a' }, before, now, NOW);
   assert.equal(ev.length, 1);
   assert.equal(ev[0]['변경 전'] !== undefined, true);
+});
+
+test('전체 동기화: 변경이 없어도 업체를 전부 다시 보내고, 단계 기준선은 유지해 가짜 이력을 만들지 않는다', async () => {
+  const { sync, calls } = makeSync();
+  const stagesDone = stagesOf(['done', '2026.03.05'], NONE, NONE, NONE);
+  await sync.syncNow(fakeBridge([co('c1', { _stages: stagesDone })]));
+  const again = await sync.syncNow(fakeBridge([co('c1', { _stages: stagesDone })]));
+  assert.equal(again.planned.companies, 0);
+  const full = await sync.fullSync(fakeBridge([co('c1', { _stages: stagesDone })]));
+  assert.equal(full.planned.companies, 1);
+  assert.equal(full.planned.events, 0);
+  assert.equal(calls.filter((c) => c.action === 'upsertCompanies').length, 2);
+});
+
+test('마지막 동기화 결과를 저장하고 화면에 보여 줄 수 있다', async () => {
+  const { sync } = makeSync();
+  await sync.syncNow(fakeBridge([co('c1'), co('c2')]));
+  const s = sync.status();
+  assert.equal(s.last.status, 'DONE');
+  assert.equal(s.last.sent, 2);
+  assert.equal(s.last.pending, 0);
+  assert.equal(s.last.at, NOW);
+  assert.equal(s.running, false);
+});
+
+test('서버가 실패하면 마지막 결과는 PENDING과 오류 코드로 남고, 대기 행 수가 보인다', async () => {
+  const { sync } = makeSync({ ok: false });
+  await sync.syncNow(fakeBridge([co('c1'), co('c2')]));
+  const s = sync.status();
+  assert.equal(s.last.status, 'PENDING');
+  assert.equal(s.last.code, 'SERVER');
+  assert.equal(s.pending, 2);
+});
+
+test('시트 대조: 앱에만 있는 업체는 누락, 중복 ID와 시트에만 있는 업체를 센다', async () => {
+  const { sync } = makeSync({ sheetIds: ['c1', 'c9'], dupIds: ['c1'] });
+  const r = await sync.reconcile(fakeBridge([co('c1'), co('c2')]));
+  assert.equal(r.status, 'DONE');
+  assert.equal(r.appCount, 2);
+  assert.equal(r.sheetCount, 2);
+  assert.equal(r.missing, 1);
+  assert.deepEqual(r.missingSample, ['c2']);
+  assert.equal(r.extra, 1);
+  assert.equal(r.duplicates, 1);
+  assert.equal(sync.status().check.missing, 1);
+});
+
+test('시트 대조: 시트가 실패하면 FAILED와 코드, 엔드포인트가 없으면 NOT_CONFIGURED', async () => {
+  const failing = makeSync({ listFails: true });
+  const f = await failing.sync.reconcile(fakeBridge([co('c1')]));
+  assert.equal(f.status, 'FAILED');
+  assert.equal(f.code, 'SERVER');
+  const none = makeSync({ endpoint: '' });
+  assert.equal((await none.sync.reconcile(fakeBridge([co('c1')]))).status, 'NOT_CONFIGURED');
 });

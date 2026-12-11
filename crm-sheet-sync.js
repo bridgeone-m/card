@@ -220,8 +220,9 @@
     return Object.keys(row).filter(function (k) { return k !== '동기화 일시'; }).sort()
       .map(function (k) { return k + '=' + row[k]; }).join('\u0001');
   }
+  // last: 마지막 동기화 결과(화면 표시용). check: 마지막 시트 대조 결과(누락·중복 수).
   function emptyState() {
-    return { companies: {}, stages: {}, usage: {}, queue: [] };
+    return { companies: {}, stages: {}, usage: {}, queue: [], last: null, check: null };
   }
   function normalizeState(s) {
     if (!s || typeof s !== 'object') return emptyState();
@@ -229,7 +230,9 @@
       companies: s.companies || {},
       stages: s.stages || {},
       usage: s.usage || {},
-      queue: Array.isArray(s.queue) ? s.queue : []
+      queue: Array.isArray(s.queue) ? s.queue : [],
+      last: s.last || null,
+      check: s.check || null
     };
   }
 
@@ -325,7 +328,7 @@
           signal: ctrl ? ctrl.signal : undefined
         });
         var data = await res.json();
-        if (data && data.ok) return { ok: true };
+        if (data && data.ok) return { ok: true, data: data };
         return { ok: false, code: (data && data.code) || 'REJECTED' };
       } catch (e) {
         return { ok: false, code: e && e.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK' };
@@ -350,24 +353,29 @@
       return state.queue.reduce(function (n, b) { return n + b.rows.length; }, 0);
     }
 
-    async function syncNow(bridge) {
+    // opts.full: 비교 기준을 비우고 업체·이용 기록을 전부 다시 보낸다(수신 쪽은 같은 키를 덮어쓰거나 건너뛴다).
+    // 단계 기준선(state.stages)은 남겨서 과거 단계 변경 이력을 가짜로 만들지 않는다.
+    async function syncNow(bridge, opts) {
       if (!endpoint()) return { ok: false, status: 'NOT_CONFIGURED', sent: 0, pending: 0 };
       if (running) return { ok: false, status: 'IN_PROGRESS', sent: 0, pending: 0 };
       if (!bridge || typeof bridge.companies !== 'function') return { ok: false, status: 'NO_BRIDGE', sent: 0, pending: 0 };
       running = true;
+      var full = !!(opts && opts.full);
       try {
         var state = load();
         var nowIso = nowFn();
+        if (full) { state.companies = {}; state.usage = {}; }
         var planned;
         try {
           planned = collect(bridge, state, nowIso);
         } catch (e) {
+          state.last = { at: nowIso, full: full, status: 'ERROR', code: null, sent: 0, pending: pendingRows(state) };
+          save(state);
           return { ok: false, status: 'ERROR', sent: 0, pending: pendingRows(state) };
         }
         save(state);
         var res = await flush(state);
-        save(state);
-        return {
+        var out = {
           ok: !res.failed,
           status: res.failed ? 'PENDING' : 'DONE',
           code: res.failed ? res.failed.code : null,
@@ -375,12 +383,63 @@
           pending: pendingRows(state),
           planned: planned
         };
+        state.last = { at: nowIso, full: full, status: out.status, code: out.code, sent: out.sent, pending: out.pending };
+        save(state);
+        return out;
       } finally {
         running = false;
       }
     }
 
-    return { syncNow: syncNow, pendingRows: function () { return pendingRows(load()); } };
+    // 시트의 업체ID 목록과 앱의 업체 목록을 맞춰 본다. 누락(앱에만 있음)·중복·시트에만 있는 업체 수를 센다. 시트는 바꾸지 않는다.
+    async function reconcile(bridge) {
+      if (!endpoint()) return { ok: false, status: 'NOT_CONFIGURED' };
+      if (!bridge || typeof bridge.companies !== 'function') return { ok: false, status: 'NO_BRIDGE' };
+      var appIds = [], inApp = {};
+      (bridge.companies() || []).forEach(function (co) {
+        if (!co || co.id == null) return;
+        var id = String(co.id);
+        if (inApp[id]) return;
+        inApp[id] = 1;
+        appIds.push(id);
+      });
+      var r = await post({ action: 'listCompanyIds' });
+      if (!r.ok) return { ok: false, status: 'FAILED', code: r.code };
+      var sheetIds = Array.isArray(r.data.ids) ? r.data.ids.map(String) : [];
+      var inSheet = {};
+      sheetIds.forEach(function (id) { inSheet[id] = 1; });
+      var missing = appIds.filter(function (id) { return !inSheet[id]; });
+      var extra = sheetIds.filter(function (id) { return !inApp[id]; });
+      var dup = Array.isArray(r.data.duplicateIds) ? r.data.duplicateIds : [];
+      var result = {
+        ok: true,
+        status: 'DONE',
+        at: nowFn(),
+        appCount: appIds.length,
+        sheetCount: sheetIds.length,
+        missing: missing.length,
+        missingSample: missing.slice(0, 20),
+        extra: extra.length,
+        duplicates: dup.length
+      };
+      var state = load();
+      state.check = result;
+      save(state);
+      return result;
+    }
+
+    function status() {
+      var s = load();
+      return { last: s.last, check: s.check, pending: pendingRows(s), running: running };
+    }
+
+    return {
+      syncNow: syncNow,
+      fullSync: function (bridge) { return syncNow(bridge, { full: true }); },
+      reconcile: reconcile,
+      status: status,
+      pendingRows: function () { return pendingRows(load()); }
+    };
   }
 
   var api = {
