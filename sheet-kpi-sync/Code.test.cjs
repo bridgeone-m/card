@@ -230,3 +230,45 @@ test('업체 목록 확인: 시트가 없으면 빈 목록, 권한이 없으면 
   const { ctx: noAuth } = makeEnv({ lookupOk: false });
   assert.equal(post(noAuth, { idToken: 'x', action: 'listCompanyIds' }).code, 'AUTH');
 });
+
+test('업체 묶음 25곳을 고쳐도 시트 쓰기는 한 번이다(행마다 쓰면 제한 시간을 넘는다)', () => {
+  const { ctx, tabs } = makeEnv();
+  const rows = [];
+  for (let i = 1; i <= 25; i++) rows.push(COMPANY_ROW({ '업체ID': 'c' + i, '업체명': '업체' + i }));
+  post(ctx, { idToken: 'x', action: 'upsertCompanies', rows: rows });
+  const sheet = tabs.get('업체별 종합현황');
+  let writes = 0;
+  const realGetRange = sheet.getRange;
+  sheet.getRange = function (...args) {
+    const rg = realGetRange.apply(sheet, args);
+    const realSet = rg.setValues;
+    rg.setValues = function (v) { writes++; return realSet.call(this, v); };
+    return rg;
+  };
+  const again = rows.map((r) => Object.assign({}, r, { '업체명': r['업체명'] + '(수정)' }));
+  const r = post(ctx, { idToken: 'x', action: 'upsertCompanies', rows: again });
+  assert.deepEqual(r.counts, { inserted: 0, updated: 25 });
+  assert.equal(writes, 1);
+  assert.equal(sheet.data[25][2], '업체25(수정)');
+  assert.equal(sheet.data[1][2], '업체1(수정)');
+});
+
+test('이용 기록 묶음도 새 행은 한 번에 붙이고, 이미 있는 키는 건너뛴다', () => {
+  const { ctx, tabs } = makeEnv();
+  const u = (k) => ({ '이용키': k, '업체ID': 'c1', '업체명': '가업체', '서비스 유형': '기술자문문의', '이용 월': '2026-06', '이용일시': '2026-06-01T00:00:00.000Z', '관련 현장': '단지A', '최초 이용 여부': 'Y' });
+  post(ctx, { idToken: 'x', action: 'appendUsage', rows: [u('k1'), u('k2')] });
+  const sheet = tabs.get('서비스 이용 이력');
+  let writes = 0;
+  const realGetRange = sheet.getRange;
+  sheet.getRange = function (...args) {
+    const rg = realGetRange.apply(sheet, args);
+    const realSet = rg.setValues;
+    rg.setValues = function (v) { writes++; return realSet.call(this, v); };
+    return rg;
+  };
+  const r = post(ctx, { idToken: 'x', action: 'appendUsage', rows: [u('k2'), u('k3'), u('k4')] });
+  assert.deepEqual(r.counts, { inserted: 2, skipped: 1 });
+  assert.equal(writes, 1);
+  assert.equal(sheet.getLastRow(), 5);
+  assert.equal(sheet.data[4][0], 'k4');
+});

@@ -106,59 +106,75 @@ function listCompanyIds() {
 // 업체 행: 업체ID가 있으면 그 행을 고치고, 없으면 새 행을 붙인다.
 function upsertByKey(tabName, headers, keyName, rows) {
   var sheet = ensureSheet(tabName, headers);
-  var index = indexKeys(sheet, headers, keyName);
-  var inserted = 0, updated = 0;
+  var data = readBlock(sheet, headers.length);
+  var index = keyIndex(data, headers.indexOf(keyName));
+  var inserted = 0, updated = 0, from = -1;
   rows.forEach(function (row) {
     var key = String(row[keyName] == null ? '' : row[keyName]);
     if (!key) return;
-    if (index[key]) {
-      var rowNo = index[key];
-      var current = sheet.getRange(rowNo, 1, 1, headers.length).getValues()[0];
-      var merged = headers.map(function (h, i) {
+    var at;
+    if (index[key] !== undefined) {
+      at = index[key];
+      var current = data[at];
+      data[at] = headers.map(function (h, i) {
         var next = cell(row[h]);
         if (KEEP_IF_KNOWN.indexOf(h) >= 0 && isKnown(current[i]) && !isKnown(next)) return current[i];
         if (KEEP_IF_KNOWN.indexOf(h) >= 0 && isKnown(current[i]) && h === '최초 등록일') return current[i];
         return next;
       });
-      sheet.getRange(rowNo, 1, 1, headers.length).setValues([merged]);
       updated++;
     } else {
-      var newRow = sheet.getLastRow() + 1;
-      sheet.getRange(newRow, 1, 1, headers.length).setValues([headers.map(function (h) { return cell(row[h]); })]);
-      index[key] = newRow;
+      data.push(headers.map(function (h) { return cell(row[h]); }));
+      at = data.length - 1;
+      index[key] = at;
       inserted++;
     }
+    if (from < 0 || at < from) from = at;
   });
+  if (from >= 0) writeBlock(sheet, headers.length, from, data);
   return { inserted: inserted, updated: updated };
 }
 
 // 이벤트·이용 기록: 이미 있는 키는 건너뛴다(기록은 한 번 쓰면 바꾸지 않는다).
 function appendByKey(tabName, headers, keyName, rows) {
   var sheet = ensureSheet(tabName, headers);
-  var index = indexKeys(sheet, headers, keyName);
-  var inserted = 0, skipped = 0;
+  var data = readBlock(sheet, headers.length);
+  var index = keyIndex(data, headers.indexOf(keyName));
+  var fresh = [], inserted = 0, skipped = 0;
   rows.forEach(function (row) {
     var key = String(row[keyName] == null ? '' : row[keyName]);
-    if (!key || index[key]) { skipped++; return; }
-    var newRow = sheet.getLastRow() + 1;
-    sheet.getRange(newRow, 1, 1, headers.length).setValues([headers.map(function (h) { return cell(row[h]); })]);
-    index[key] = newRow;
+    if (!key || index[key] !== undefined) { skipped++; return; }
+    index[key] = data.length + fresh.length;
+    fresh.push(headers.map(function (h) { return cell(row[h]); }));
     inserted++;
   });
+  if (fresh.length) sheet.getRange(data.length + 2, 1, fresh.length, headers.length).setValues(fresh);
   return { inserted: inserted, skipped: skipped };
 }
 
-function indexKeys(sheet, headers, keyName) {
-  var index = {};
+// 머리글 아래 데이터 전부를 한 번에 읽는다(행마다 읽지 않는다).
+function readBlock(sheet, width) {
   var last = sheet.getLastRow();
-  if (last > 1) {
-    var col = headers.indexOf(keyName) + 1;
-    sheet.getRange(2, col, last - 1, 1).getValues().forEach(function (r, i) {
-      if (r[0] !== '' && r[0] !== null) index[String(r[0])] = i + 2;
-    });
-  }
+  if (last < 2) return [];
+  return sheet.getRange(2, 1, last - 1, width).getValues();
+}
+
+// 업체ID(또는 키) → 데이터 안의 위치(0부터).
+function keyIndex(data, keyCol) {
+  var index = {};
+  data.forEach(function (r, i) {
+    var v = r[keyCol];
+    if (v !== '' && v !== null && v !== undefined) index[String(v)] = i;
+  });
   return index;
 }
+
+// data[from]부터 끝까지를 시트의 같은 자리에 한 번의 쓰기로 적는다.
+function writeBlock(sheet, width, from, data) {
+  var part = data.slice(from);
+  sheet.getRange(from + 2, 1, part.length, width).setValues(part);
+}
+
 
 function cell(v) {
   if (v === null || v === undefined) return '';
