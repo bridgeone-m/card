@@ -271,6 +271,17 @@ test('협약 단계: 질문서 회신이 있으면 질문서 회신, 단계 객�
   assert.equal(asObject['협약 단계'], '질문서 회신');
 });
 
+test('협약 확정: 수동 MOU 확정만 된 업체는 MOU 체결(날짜는 미확인), 협약 종료는 따로 표시', () => {
+  const manual = L.companyRow({ id: 'c1', name: 'a' }, [], stagesOf(NONE, NONE, NONE, NONE), NOW, { agreement: () => ({ mouConfirmed: true, terminated: false }) });
+  assert.equal(manual['협약 단계'], 'MOU 체결');
+  assert.equal(manual['MOU 체결일'], '미확인');
+  const ended = L.companyRow({ id: 'c2', name: 'b' }, [], stagesOf(NONE, NONE, NONE, ['done', '2026-03-07']), NOW, { agreement: () => ({ mouConfirmed: false, terminated: true }) });
+  assert.equal(ended['협약 단계'], '협약 종료');
+  const plain = L.companyRow({ id: 'c3', name: 'c' }, [], stagesOf(NONE, NONE, NONE, NONE), NOW, { agreement: () => ({ mouConfirmed: false, terminated: false }) });
+  assert.equal(plain['협약 단계'], '질문서 전');
+  assert.equal(plain['MOU 체결일'], '');
+});
+
 test('단계 변경 이력: 이전 기록에 단계가 없으면(기준선) 변경으로 쓰지 않는다', () => {
   const now = { q: { state: 'done', day: '2026.03.05' } };
   assert.deepEqual(L.stageEvents({ id: 'c1', name: 'a' }, {}, now, NOW), []);

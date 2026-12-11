@@ -36275,6 +36275,8 @@ window.SHIN2_CRM_APP_INIT = function(){
       const reply = parsePartnerDateLabel(questionnaireReplyLabelFor(co, nm));
       return { sent: sent ? sent.display : '', reply: reply ? reply.display : '' };
     },
+    // 협약 확정: 대시보드 "MOU 체결"과 같은 기준(단계 완료 또는 수동 확정), 협약 종료 여부.
+    agreement: (co)=>({ mouConfirmed: !!D.isMouManuallyConfirmed(co), terminated: !!D.isAgreementTerminated(co) }),
     b2bCodeOf: ()=> ''  // 협약업체 코드(B2B) 필드가 확인되면 여기서 연결한다(아직 미확인)
   };
   // 업체·요청 기록이 저장될 때마다 4초 뒤 한 번 동기화한다. 연속 저장은 한 번으로 묶는다.

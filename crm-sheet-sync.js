@@ -62,8 +62,18 @@
     });
     return out;
   }
-  function agreementStage(snap) {
-    if (snap.mou && snap.mou.state === 'done') return 'MOU 체결';
+  // 협약 확정 기준은 카드 대시보드의 "MOU 체결"과 같다: 단계가 완료됐거나 MOU를 수동으로 확정한 업체.
+  // 협약 종료 업체는 MOU 체결 집계에서 빠지므로 '협약 종료'로 따로 표시한다.
+  function readAgreement(o, co) {
+    var a = null;
+    try { a = typeof o.agreement === 'function' ? o.agreement(co) : null; } catch (e) { a = null; }
+    a = a || {};
+    return { mouConfirmed: a.mouConfirmed === true, terminated: a.terminated === true };
+  }
+  function agreementStage(snap, agr) {
+    var mou = (snap.mou && snap.mou.state === 'done') || (agr && agr.mouConfirmed);
+    if (mou && agr && agr.terminated) return '협약 종료';
+    if (mou) return 'MOU 체결';
     if (snap.m2 && snap.m2.state === 'done') return '2차미팅 완료';
     if (snap.m1 && snap.m1.state === 'done') return '1차미팅 완료';
     if (snap.q && snap.q.state === 'done') return '질문서 회신';
@@ -125,6 +135,7 @@
     var extra = regionAndPay(co);
     var o = opts || {};
     var qd = questionnaireDays(snap, o, co);
+    var agr = readAgreement(o, co);
     var mouDone = !!(snap.mou && snap.mou.state === 'done');
     return {
       '업체ID': str(co.id),
@@ -137,9 +148,10 @@
       '질문서 회신일': qd.reply,
       '1차미팅일': meetingActualDay(snap.m1, readMeetings(o, co).m1Actual),
       '2차미팅일': meetingActualDay(snap.m2, readMeetings(o, co).m2Actual),
-      'MOU 체결일': mouDone ? (snap.mou.day || '미확인') : '',
+      // 날짜는 단계 기록에서만 쓴다. 수동 확정만 된 업체는 날짜를 짐작하지 않고 '미확인'으로 둔다.
+      'MOU 체결일': mouDone ? (snap.mou.day || '미확인') : (agr.mouConfirmed ? '미확인' : ''),
       '거래유형': extra.pay,
-      '협약 단계': agreementStage(snap),
+      '협약 단계': agreementStage(snap, agr),
       '지원 단계': supportStage(reqs),
       '최종 수정일': co.updatedAt ? dayText(co.updatedAt) : '미확인',
       '삭제 여부': deletionStatus(co),
@@ -262,7 +274,7 @@
       var companies = bridge.companies() || [];
       var idx = bridge.requests ? bridge.requests() : null;
       var companyRows = [], eventRows = [], usageAll = [];
-      var opts = { b2bCodeOf: bridge.b2bCodeOf, questionnaire: bridge.questionnaire, meetings: bridge.meetings };
+      var opts = { b2bCodeOf: bridge.b2bCodeOf, questionnaire: bridge.questionnaire, meetings: bridge.meetings, agreement: bridge.agreement };
       companies.forEach(function (co) {
         if (!co || co.id == null) return;
         var id = String(co.id);
