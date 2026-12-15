@@ -11600,12 +11600,12 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
   .crm-list-col .list-pagination .page-btns{ grid-column:1; grid-row:1; }
   .crm-list-col .list-pagination .page-spacer{ display:none; }
 }
-/* ── 고객 상세 팝업: 데스크톱(901px 이상)은 화면 오른쪽 패널로 연다 ── */
+/* ── 고객 상세 팝업: 데스크톱(901px 이상)은 화면 가운데 팝업으로 연다(모서리 살짝 둥글게) ── */
 @media (min-width: 901px){
-  .chart-overlay{ justify-content:flex-end !important; align-items:stretch !important; padding:0 !important; background:rgba(15,23,42,.35) !important; }
+  .chart-overlay{ justify-content:center !important; align-items:center !important; padding:24px !important; background:rgba(15,23,42,.35) !important; }
   .chart-overlay .chart-panel, .chart-panel{
-    width:min(640px, 56vw) !important; max-width:640px !important; height:100dvh !important; max-height:100dvh !important;
-    border-radius:0 !important; border:0 !important; margin:0 !important; box-shadow:-12px 0 32px rgba(13,29,58,.18) !important;
+    width:min(640px, 56vw) !important; max-width:640px !important; height:auto !important; max-height:90dvh !important;
+    border-radius:14px !important; border:0 !important; margin:0 !important; box-shadow:0 24px 60px rgba(13,29,58,.22) !important;
   }
 }
 /* ── 협약진행 · 질문서 블록(진행 단계 아래) ── */
@@ -11634,10 +11634,10 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
   .chart-panel .cdet-kv-v{ font-size:13.5px !important; white-space:normal !important; }
   .chart-panel .agr-stage-row{ padding:10px 0 !important; }
 }
-/* 고객 상세 오른쪽 패널 — 선택자를 한 단계 더 구체화해 다른 규칙이 덮지 못하게 한다 (데스크톱 901px 이상) */
+/* 고객 상세 가운데 팝업 — 선택자를 한 단계 더 구체화해 다른 규칙이 덮지 못하게 한다 (데스크톱 901px 이상) */
 @media (min-width: 901px){
-  html body #chartOverlay.chart-overlay{ display:flex !important; position:fixed !important; inset:0 !important; justify-content:flex-end !important; align-items:stretch !important; padding:0 !important; }
-  html body #chartOverlay.chart-overlay > .chart-panel{ width:min(640px, 56vw) !important; min-width:0 !important; max-width:640px !important; height:100vh !important; max-height:100vh !important; margin:0 !important; border-radius:0 !important; border:0 !important; }
+  html body #chartOverlay.chart-overlay{ display:flex !important; position:fixed !important; inset:0 !important; justify-content:center !important; align-items:center !important; padding:24px !important; }
+  html body #chartOverlay.chart-overlay > .chart-panel{ width:min(640px, 56vw) !important; min-width:0 !important; max-width:640px !important; height:auto !important; max-height:90dvh !important; margin:0 !important; border-radius:14px !important; border:0 !important; }
   html body #chartOverlay #chartTabBar .cdash2-tabbar{ display:grid !important; grid-template-columns:repeat(5, minmax(0,1fr)) !important; overflow:visible !important; }
   html body #chartOverlay #chartBody{ overflow-y:auto !important; }
   /* 크기 정리: 헤더·탭·본문 글자 크기를 한 단계씩 맞춘다 */
