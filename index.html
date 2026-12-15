@@ -11604,7 +11604,7 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
 @media (min-width: 901px){
   .chart-overlay{ justify-content:center !important; align-items:center !important; padding:24px !important; background:rgba(15,23,42,.35) !important; }
   .chart-overlay .chart-panel, .chart-panel{
-    width:min(640px, 56vw) !important; max-width:640px !important; height:auto !important; max-height:90dvh !important;
+    width:min(800px, 80vw) !important; max-width:800px !important; height:auto !important; max-height:90dvh !important;
     border-radius:14px !important; border:0 !important; margin:0 !important; box-shadow:0 24px 60px rgba(13,29,58,.22) !important;
   }
 }
@@ -11637,7 +11637,7 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
 /* 고객 상세 가운데 팝업 — 선택자를 한 단계 더 구체화해 다른 규칙이 덮지 못하게 한다 (데스크톱 901px 이상) */
 @media (min-width: 901px){
   html body #chartOverlay.chart-overlay{ display:flex !important; position:fixed !important; inset:0 !important; justify-content:center !important; align-items:center !important; padding:24px !important; }
-  html body #chartOverlay.chart-overlay > .chart-panel{ width:min(640px, 56vw) !important; min-width:0 !important; max-width:640px !important; height:auto !important; max-height:90dvh !important; margin:0 !important; border-radius:14px !important; border:0 !important; }
+  html body #chartOverlay.chart-overlay > .chart-panel{ width:min(800px, 80vw) !important; min-width:0 !important; max-width:800px !important; height:auto !important; max-height:90dvh !important; margin:0 !important; border-radius:14px !important; border:0 !important; }
   html body #chartOverlay #chartTabBar .cdash2-tabbar{ display:grid !important; grid-template-columns:repeat(5, minmax(0,1fr)) !important; overflow:visible !important; }
   html body #chartOverlay #chartBody{ overflow-y:auto !important; }
   /* 크기 정리: 헤더·탭·본문 글자 크기를 한 단계씩 맞춘다 */
@@ -11723,11 +11723,11 @@ body.crm-fixed-view .crm-list-col .list-pagination{ display:grid !important; }
   html body #listView #crmKpiStrip.kpi-strip .kpi-item{ min-width:0 !important; width:auto !important; padding:10px 8px !important; }
   html body #listView #crmKpiStrip.kpi-strip .kpi-item-value{ font-size:18px !important; }
 }
-/* 토탈창 목록 7칸 한 줄 (타공법 비율 칸 포함). 미디어 블록 밖에 둬야 적용된다. */
+/* 토탈창 목록 8칸 한 줄 (타공법 비율·다음 행동 칸 포함). 미디어 블록 밖에 둬야 적용된다. */
 @media (min-width: 641px){
   /* 선택자를 높여 1101px 이상 블록의 #listView 규칙보다 우선하게 한다 */
   html body #listView .crm-list-col #crmCoTableHead.co-table-head:has(> .col-otherm), html body #listView .crm-list-col .co-list .co-row:has(> .col-otherm){
-    grid-template-columns: minmax(0,22fr) minmax(0,14fr) minmax(0,17fr) minmax(0,13fr) minmax(0,13fr) minmax(0,10fr) minmax(0,11fr) !important;
+    grid-template-columns: minmax(0,20fr) minmax(0,13fr) minmax(0,15fr) minmax(0,12fr) minmax(0,12fr) minmax(0,9fr) minmax(0,10fr) minmax(0,15fr) !important;
   }
   html body .crm-list-col .co-table-head .col-otherm{ overflow:visible !important; }
 }
@@ -12081,7 +12081,7 @@ html body .om-sort-btn:focus-visible{ outline:2px solid #1B4480; outline-offset:
           <div class="col-revenue-combo col-total-revenue-head" id="totalRevenueSortHeader">순매출 <span class="total-revenue-sort-arrow" id="totalRevenueSortArrow"></span><button type="button" class="col-help-btn" data-col-help="totalRevenue" aria-label="총매출 설명 보기" aria-expanded="false" aria-controls="colHelpPop">i</button></div>
           <div class="col-request">최근 요청<button type="button" class="col-help-btn" data-col-help="request" aria-label="최근 요청 설명 보기" aria-expanded="false" aria-controls="colHelpPop">i</button></div>
           <div class="col-trend">최근 흐름<button type="button" class="col-help-btn" data-col-help="trend" aria-label="최근 흐름 설명 보기" aria-expanded="false" aria-controls="colHelpPop">i</button></div>
-          <div class="col-contrib">실적-매출<button type="button" class="col-help-btn" data-col-help="contrib" aria-label="실적-매출 설명 보기" aria-expanded="false" aria-controls="colHelpPop">i</button></div>
+          <div class="col-contrib">실적-매출<button type="button" class="col-help-btn" data-col-help="contrib" aria-label="실적-매출 설명 보기" aria-expanded="false" aria-controls="colHelpPop">i</button></div><div class="col-next-action">다음 행동</div>
         </div>
         <div class="co-list" id="crmList"></div>
         <div class="list-pagination" id="crmPagination"></div>
@@ -25105,6 +25105,7 @@ window.SHIN2_CRM_APP_INIT = function(){
              감싸던 wrapper(.col-contrib-trend, 2줄 세로 배치)만 칸 2개로 나눴다. -->
         <div class="col-trend">${trendHtml}</div>
         <div class="col-contrib">${contribHtml}</div>
+        <div class="col-next-action">${nextActionHtml}</div>
         <!-- §단계 진행상황 이전 라운드: 이 컬럼은 목록에서 뺐다(업무관리 화면으로 이전,
              stageStepperHtml 변수/buildStageStepperHtml 함수는 그대로 계산돼 있다 —
              §"데이터 제거가 아니라 숨김" 관례 그대로). -->
