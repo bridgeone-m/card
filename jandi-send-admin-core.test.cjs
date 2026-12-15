@@ -62,3 +62,32 @@ test('재발송 정책: 실패는 바로, 확인 필요는 확인 후, 성공은
   assert.deepEqual(core.resendPolicy({ status: 'unknown' }), { can: true, confirm: true });
   assert.equal(core.resendPolicy({ status: 'sent' }).can, false);
 });
+
+test('MOU 정정 재발송: 체결일이 바뀐 성공 건만 허용, 날짜 없으면 보내지 않는다', () => {
+  const sentNone = { status: 'sent', key: 'none' };
+  const sentDate = { status: 'sent', key: '2026.12.01' };
+  // 부성건설 경우: 날짜 없이 보냈고 지금 날짜가 입력됨 → 정정 대상
+  assert.equal(core.mouCorrectionDue(sentNone, '2026.12.15'), true);
+  // 같은 날짜로 이미 보냄 → 대상 아님
+  assert.equal(core.mouCorrectionDue(sentDate, '2026.12.01'), false);
+  // 날짜가 바뀌면 정정 대상
+  assert.equal(core.mouCorrectionDue(sentDate, '2026.12.15'), true);
+  // 지금 날짜가 없으면(미등록) 정정하지 않는다 — 같은 미등록 메시지를 또 보내지 않음
+  assert.equal(core.mouCorrectionDue(sentNone, ''), false);
+  assert.equal(core.mouCorrectionDue(sentDate, null), false);
+  // 실패·확인 필요·기록 없음은 정정 규칙 대상이 아니다(재발송 버튼으로 처리)
+  assert.equal(core.mouCorrectionDue({ status: 'failed', key: 'none' }, '2026.12.15'), false);
+  assert.equal(core.mouCorrectionDue(undefined, '2026.12.15'), false);
+
+  // 수동 발송 게이트: 정정이면 허용(correction: true), 같은 날짜면 막고, 날짜 없으면 안내 문구를 보인다
+  const row = { mou: sentNone };
+  const fixed = core.canManualSend(row, 'mou', '2026.12.15');
+  assert.equal(fixed.ok, true);
+  assert.equal(fixed.correction, true);
+  assert.equal(core.canManualSend({ mou: sentDate }, 'mou', '2026.12.01').ok, false);
+  const noDate = core.canManualSend(row, 'mou', '');
+  assert.equal(noDate.ok, false);
+  assert.match(noDate.reason, /체결일을 입력/);
+  // 정정 규칙은 MOU에만 적용: 신규 업체 성공 건은 여전히 막는다
+  assert.equal(core.canManualSend({ newCompany: { status: 'sent', key: 'x' } }, 'newCompany', '2026.12.15').ok, false);
+});

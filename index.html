@@ -36078,6 +36078,13 @@ window.SHIN2_CRM_APP_INIT = function(){
     const co = D.findCompany(companyId);
     return !!(co && isConfirmedPartner(co, buildProgressStages(co)));
   }
+  // 지금 카드의 MOU 체결일(YYYY.MM.DD). 날짜가 없으면 ''. 잔디 정정 재발송 판단에 쓴다.
+  function mouCurrentDisplayDate(companyId){
+    const co = D.findCompany(companyId);
+    if(!co) return '';
+    const p = parsePartnerDateLabel(resolveMouDateText(co));
+    return p ? p.display : '';
+  }
   // 고객 인사이트 본문(잔디 메시지용). 추가 고객 메모(customerInsight.note)는 넣지 않는다.
   // 헤더 "고객 인사이트" 팝업과 같은 저장값을 읽기만 한다 — 새 저장·새 계산 없음.
   function mouNotifyInsightText(co){
@@ -36106,6 +36113,8 @@ window.SHIN2_CRM_APP_INIT = function(){
     if(trigger === 'transition' && window.SHIN2_JANDI_AUTO && !window.SHIN2_JANDI_AUTO.isOn('mou')) return { ok:false, status:'skipped', code:'AUTO_OFF' };
     const co = D.findCompany(companyId);
     if(!co || !window.SHIN2_JANDI_MOU) return { ok:false, status:'failed', code:'NOT_READY' };
+    // 정정 재발송은 체결일이 바뀐 건만 보낸다(core 규칙과 같다). 아니면 아무것도 보내지 않는다.
+    if(trigger === 'correction' && !(window.SHIN2_JANDI_ADMIN_CORE && window.SHIN2_JANDI_ADMIN_CORE.mouCorrectionDue(co.jandiMouNotice, mouCurrentDisplayDate(companyId)))) return { ok:false, status:'skipped', code:'NOT_DUE' };
     if(mouNotifyInFlight.has(companyId)) return { ok:false, status:'in_progress', code:'IN_PROGRESS' };
     mouNotifyInFlight.add(companyId);
     try{
@@ -36243,6 +36252,8 @@ window.SHIN2_CRM_APP_INIT = function(){
     notifyNewCompany: (id, trigger)=> notifyNewCompany(id, trigger),
     notifyCustomerUpdate: (id, changes, eventId, trigger)=> notifyCustomerUpdate(id, changes, eventId, trigger),
     mouConfirmed: (co)=> mouConfirmedNow(co.id),
+    // 지금 카드의 체결일(YYYY.MM.DD, 없으면 ''). 관리 화면이 정정 재발송 여부를 판단할 때 쓴다.
+    mouDisplayDate: (id)=> mouCurrentDisplayDate(id),
     // 지금 업체 정보로 만든 미리보기 문구(저장하지 않는다). 실제 발송과 같은 카드 구성을 쓴다.
     previewText: (id, type, changes)=>{
       const co = D.findCompany(id);
@@ -36353,7 +36364,12 @@ window.SHIN2_CRM_APP_INIT = function(){
     const n = co && co.jandiMouNotice;
     if(!n || !n.status || !mouConfirmedNow(co.id)) return '';
     if(n.status === 'sent'){
-      return `<span class="agr-mou-notice is-ok">잔디 알림 발송 완료 · ${esc(fmtDate(n.at))}</span>`;
+      const cur = mouCurrentDisplayDate(co.id);
+      const due = !!(window.SHIN2_JANDI_ADMIN_CORE && window.SHIN2_JANDI_ADMIN_CORE.mouCorrectionDue(n, cur));
+      const hint = (!cur && n.key === 'none') ? ' · 협약 체결일을 입력하면 정정 재발송할 수 있습니다' : '';
+      return `<span class="agr-mou-notice is-ok">잔디 알림 발송 완료 · ${esc(fmtDate(n.at))}${hint}</span>` + (due
+        ? `<button type="button" class="agr-date-chip agr-mou-notify-correct" data-agr-mou-notify-correct="1" title="협약 체결일을 반영해 잔디 알림을 다시 보냅니다">${agrIcon('send')}<span class="agr-date-chip-add">잔디 정정 재발송</span></button>`
+        : '');
     }
     return `<span class="agr-mou-notice is-error">${n.status === 'unknown' ? '잔디 알림 발송 확인 필요' : '잔디 알림 발송 실패'}</span>
       <button type="button" class="agr-date-chip agr-mou-notify-retry" data-agr-mou-notify-retry="1" title="잔디 알림을 다시 보냅니다">${agrIcon('send')}<span class="agr-date-chip-add">잔디 알림 다시 보내기</span></button>`;
@@ -39132,6 +39148,12 @@ window.SHIN2_CRM_APP_INIT = function(){
     body.querySelectorAll('[data-agr-jandi]').forEach(btn=>{
       btn.addEventListener('click', ()=>{
         if(window.SHIN2_JANDI_ADMIN && window.SHIN2_JANDI_ADMIN.openForCompany) window.SHIN2_JANDI_ADMIN.openForCompany(co.id, co.name);
+      });
+    });
+    body.querySelectorAll('[data-agr-mou-notify-correct]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        if(!mouConfirmedNow(co.id)) return;
+        notifyMouConfirmed(co.id, 'correction');
       });
     });
     body.querySelectorAll('[data-agr-mou-notify-retry]').forEach(btn=>{

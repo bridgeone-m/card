@@ -108,13 +108,32 @@
     });
   }
 
+  var DATE_DISPLAY_RE = /^\d{4}\.\d{2}\.\d{2}$/;
+
+  // MOU 정정 재발송 대상인가: 이전에 성공한 발송(sent)의 체결일 키와 지금 카드의 체결일이 다를 때만.
+  // 지금 체결일이 없으면(미등록) 보내지 않는다 — 같은 "미등록" 메시지를 또 보내지 않기 위해서다.
+  // 서버는 업체+체결일 키로 중복을 막으므로, 날짜가 바뀌면 새 키로 한 번 더 보낼 수 있다.
+  function mouCorrectionDue(notice, currentDisplay) {
+    var cur = str(currentDisplay);
+    if (!DATE_DISPLAY_RE.test(cur)) return false;
+    if (!notice || notice.status !== 'sent') return false;
+    return str(notice.key) !== cur;
+  }
+
   // 수동 발송 가능 여부. 같은 유형이 이미 성공(sent)했으면 막는다 — 의도하지 않은 중복 발송 방지.
+  // 예외: MOU 는 체결일이 바뀐 정정 재발송만 허용한다(mouCorrectionDue). currentDisplay = 지금 카드의 체결일(YYYY.MM.DD 또는 '').
   // 고객정보 수정은 수동 발송 대상이 아니다(변경 항목이 있어야 하므로).
-  function canManualSend(companyRow, type) {
+  function canManualSend(companyRow, type, currentDisplay) {
     if (type === 'customerUpdate') return { ok: false, reason: '고객정보 수정 알림은 수정 화면에서만 보낼 수 있습니다.' };
     var latest = companyRow && companyRow[type];
-    if (latest && latest.status === 'sent') return { ok: false, reason: '이미 성공적으로 보낸 건입니다. 중복 발송을 막기 위해 보내지 않습니다.' };
-    return { ok: true, reason: '' };
+    if (latest && latest.status === 'sent') {
+      if (type === 'mou' && mouCorrectionDue(latest, currentDisplay)) return { ok: true, reason: '', correction: true };
+      if (type === 'mou' && !DATE_DISPLAY_RE.test(str(currentDisplay))) {
+        return { ok: false, reason: '이미 보낸 건입니다. 협약 체결일을 입력하면 정정 재발송할 수 있습니다.' };
+      }
+      return { ok: false, reason: '이미 성공적으로 보낸 건입니다. 중복 발송을 막기 위해 보내지 않습니다.' };
+    }
+    return { ok: true, reason: '', correction: false };
   }
 
   // 재발송 가능 여부: 실패(failed)는 바로, 확인 필요(unknown)는 확인 후에만. 성공(sent)은 재발송 대상이 아니다.
@@ -134,6 +153,7 @@
     summarize: summarize,
     filterRows: filterRows,
     canManualSend: canManualSend,
+    mouCorrectionDue: mouCorrectionDue,
     resendPolicy: resendPolicy
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

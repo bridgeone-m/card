@@ -154,6 +154,29 @@ test('index.html 연결: 재발송 버튼은 실패 기록이 있는 체결 업�
   assert.match(html, /body\.querySelectorAll\('\[data-agr-mou-notify-retry\]'\)[\s\S]{0,200}notifyMouConfirmed\(co\.id, 'retry'\)/);
 });
 
+test('send: 정정 재발송(correction)은 서버에 retry 로 보낸다(자동 전환 발송과 구분)', async () => {
+  const J = loadLib();
+  const calls = [];
+  const fetchImpl = async (url, opts) => { calls.push({ url, opts }); return { ok: true, status: 200, json: async () => ({ ok: true, status: 'sent', sentAt: 'T' }) }; };
+  await J.send({ companyId: 'c1', card: { name: '가상' }, mouKey: '2026.12.15', trigger: 'correction', getToken: async () => 'TOKEN', fetchImpl });
+  assert.equal(JSON.parse(calls[0].opts.body).trigger, 'retry');
+});
+
+test('index.html 연결: 정정 재발송 버튼·핸들러·NOT_DUE 가드·체결일 다리', () => {
+  const notice = slice('agrMouNoticeHtml');
+  assert.match(notice, /mouCorrectionDue\(n, cur\)/, '정정 대상일 때만 버튼');
+  assert.match(notice, /data-agr-mou-notify-correct/);
+  assert.match(notice, /협약 체결일을 입력하면 정정 재발송할 수 있습니다/, '날짜 없이 보낸 건 안내');
+  assert.match(html, /body\.querySelectorAll\('\[data-agr-mou-notify-correct\]'\)[\s\S]{0,200}notifyMouConfirmed\(co\.id, 'correction'\)/);
+  const notify = slice('notifyMouConfirmed');
+  assert.match(notify, /trigger === 'correction'[\s\S]{0,200}code:'NOT_DUE'/, '체결일이 안 바뀌었으면 보내지 않는다');
+  assert.match(html, /mouDisplayDate: \(id\)=> mouCurrentDisplayDate\(id\)/);
+  assert.match(slice('mouCurrentDisplayDate'), /parsePartnerDateLabel\(resolveMouDateText\(co\)\)/);
+  const admin = fs.readFileSync(path.join(DIR, 'jandi-send-admin.js'), 'utf8');
+  assert.match(admin, /canManualSend\(latest, state\.manualType, b\.mouDisplayDate\(co\.id\)\)/);
+  assert.match(admin, /p\.correction \? 'correction' : 'manual'/);
+});
+
 test('notifyMouConfirmed: 실패해도 체결 상태 필드는 건드리지 않고, 발송 기록만 남긴다', async () => {
   const J = loadLib(async () => ({ ok: true, status: 200, json: async () => ({ ok: true, status: 'sent', sentAt: '2026-12-08T01:00:00.000Z' }) }));
   const co = { id: 'c1', name: '가상', repName: '홍', mobile: '010', partnerDashboard: {}, payTerms: { type: 'prepay' }, jandiMouNotice: null };

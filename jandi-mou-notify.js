@@ -122,7 +122,7 @@
     return postEvent(o, {
       companyId: o.companyId,
       mouKey: mouKeyOf(o.mouKey),
-      trigger: o.trigger === 'retry' ? 'retry' : 'transition',
+      trigger: (o.trigger === 'retry' || o.trigger === 'correction') ? 'retry' : 'transition',
       card: o.card
     });
   }

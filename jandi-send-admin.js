@@ -185,13 +185,16 @@
     var latest = {
       mou: co.jandiMouNotice, newCompany: co.jandiNewCompanyNotice
     };
-    var check = CORE().canManualSend(latest, state.manualType);
+    var check = CORE().canManualSend(latest, state.manualType, b.mouDisplayDate(co.id));
     if (state.manualType === 'mou' && !b.mouConfirmed(co)) { check = { ok: false, reason: 'MOU 체결이 확정된 업체만 보낼 수 있습니다.' }; }
     if (!check.ok) { toast(check.reason); return; }
     state.preview = {
       kind: 'manual', manual: true, companyId: co.id, type: state.manualType,
+      correction: !!check.correction,
       topic: state.manualType === 'newCompany' ? '신규 업체 전용 토픽' : '기존 MOU 체결 토픽',
-      note: co.name + ' · 지금 업체 정보로 만든 문구입니다. 보내기 전에 확인하세요.',
+      note: check.correction
+        ? co.name + ' · 협약 체결일을 반영한 정정 재발송입니다. 이전에 보낸 날짜와 다릅니다. 보내기 전에 확인하세요.'
+        : co.name + ' · 지금 업체 정보로 만든 문구입니다. 보내기 전에 확인하세요.',
       text: b.previewText(co.id, state.manualType, [])
     };
     render();
@@ -202,7 +205,7 @@
     var b = BR();
     if (!p || !p.manual || !b) return;
     if (!window.confirm('이 내용을 잔디 "' + p.topic + '"로 보낼까요?\n한 번 보내면 되돌릴 수 없습니다.')) return;
-    if (p.type === 'mou') reloadRowsAfter(b.notifyMouConfirmed(p.companyId, 'manual'), 'MOU 체결 알림');
+    if (p.type === 'mou') reloadRowsAfter(b.notifyMouConfirmed(p.companyId, p.correction ? 'correction' : 'manual'), 'MOU 체결 알림');
     else reloadRowsAfter(b.notifyNewCompany(p.companyId, 'manual'), '신규 업체 등록 알림');
   }
 
