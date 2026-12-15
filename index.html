@@ -20082,7 +20082,7 @@ window.SHIN2_CRM_APP_INIT = function(){
     const d = getDealDeclined(co);
     if(d) return { label:'미진행', cls:'is-declined', title: dealDeclinedSummaryText(d), reason: d.reason || '' };
     const h = getDealHold(co);
-    if(h) return { label: h.afterStage === 'q' ? '1차 보류' : '보류', cls:'is-hold', title: dealHoldSummaryText(h), reason: h.reason || '' };
+    if(h) return { label: dealHoldName(h), cls:'is-hold', title: dealHoldSummaryText(h), reason: h.reason || '' };
     return null;
   }
   // 고객 목록 업체명 아래 한 줄 — 보류·미진행 사유(MOU 체결·해지 전 업체만, 마우스를 올리면 날짜까지)
@@ -21967,12 +21967,15 @@ window.SHIN2_CRM_APP_INIT = function(){
   }
   // afterStage 'q' = 1차 미팅 전 보류(2026-11-17 사용자 — 1차 미팅 안내 메일 뒤 '일정 미정' 회신 등). 목록에는 '1차 보류'로 보인다.
   function dealHoldAfterLabel(h){ return h && h.afterStage === 'm2' ? '2차미팅 후' : (h && h.afterStage === 'q' ? '1차 미팅 전' : '1차미팅 후'); }
+  // 보류 이름: 1차 미팅 전 보류 = 1차 보류, 1차 미팅 뒤 2차 미팅을 멈춘 보류 = 2차 보류, 2차 미팅 뒤 = 보류.
+  function dealHoldNameOf(after){ return after === 'q' ? '1차 보류' : (after === 'm1' ? '2차 보류' : '보류'); }
+  function dealHoldName(h){ return dealHoldNameOf(h && h.afterStage); }
   // 목록에 사유를 짧게(마우스를 올리면 전체)
   function dealReasonShort(t){ const v = String(t || '').trim(); return v.length > 18 ? v.slice(0, 18) + '…' : v; }
   function dealHoldSummaryText(h){
     if(!h) return '';
     const d = h.at ? fmtDate(h.at) : '';
-    return `${dealHoldAfterLabel(h)} 보류${d ? ' · ' + d : ''}${h.reason ? ' · ' + h.reason : ''}`;
+    return `${dealHoldName(h)} · ${dealHoldAfterLabel(h)} 기준${d ? ' · ' + d : ''}${h.reason ? ' · ' + h.reason : ''}`;
   }
   /* §미진행(2026-11) — 1·2차 미팅 뒤 체결하지 않기로 한 업체. 보류와 같은 모양으로 co.dealDeclined 에 둔다
      ({ active, afterStage, reason, at, by }, 이력은 같은 co.dealHoldLog). 목록 단계 배지가 '미진행'으로 바뀌고,
@@ -38843,13 +38846,13 @@ window.SHIN2_CRM_APP_INIT = function(){
     if(!stage) return '';
     const form = `
         <div class="agr-hold-form" data-agr-hold-form data-after="${stage}" data-mode="hold" hidden>
-          <input type="text" class="agr-hold-input" maxlength="${DEAL_HOLD_REASON_MAX}" placeholder="${stage === 'q' ? '1차 보류 메모 (예: 11·12월 일정 많아 확정되면 연락 주기로)' : '보류 사유 (예: 예산 확정 대기, 내년 재검토)'}" aria-label="사유" />
+          <input type="text" class="agr-hold-input" maxlength="${DEAL_HOLD_REASON_MAX}" placeholder="${stage === 'q' ? '1차 보류 메모 (예: 11·12월 일정 많아 확정되면 연락 주기로)' : stage === 'm1' ? '2차 보류 메모 (예: 가격 민감, 추후 가격 합의되면 연락)' : '보류 사유 (예: 예산 확정 대기, 내년 재검토)'}" aria-label="사유" />
           <button type="button" class="co-text-action primary" data-agr-hold="save">보류 저장</button>
           <button type="button" class="co-text-action" data-agr-hold="cancel">취소</button>
         </div>`;
     if(h) return `
       <div class="agr-hold-box is-on">
-        <span class="agr-hold-badge">${h.afterStage === 'q' ? '1차 보류' : '보류'}</span>
+        <span class="agr-hold-badge">${dealHoldName(h)}</span>
         <span class="agr-hold-text">${esc(dealHoldAfterLabel(h))} ·${esc(h.at ? fmtDate(h.at) : '')} — ${esc(h.reason || '사유 미기재')}</span>
         <button type="button" class="co-text-action" data-agr-hold="release">보류 해제</button>
         <button type="button" class="co-text-action" data-agr-hold="open-decline" title="체결하지 않기로 한 경우">미진행으로</button>
@@ -38859,7 +38862,7 @@ window.SHIN2_CRM_APP_INIT = function(){
     const when = stage === 'm2' ? '2차 미팅 뒤' : stage === 'q' ? '1차 미팅 전(안내 메일 뒤)' : '1차 미팅 뒤';
     return `
       <div class="agr-hold-box">
-        <button type="button" class="agr-hold-btn" data-agr-hold="open-hold" title="${when} 일정이 미정이거나 다음 단계가 멈춘 경우">${stage === 'q' ? '1차 보류' : '보류'}</button>
+        <button type="button" class="agr-hold-btn" data-agr-hold="open-hold" title="${when} 일정이 미정이거나 다음 단계가 멈춘 경우">${dealHoldNameOf(stage)}</button>
         <button type="button" class="agr-hold-btn is-decline" data-agr-hold="open-decline" title="${when} 체결하지 않기로 한 경우">미진행</button>
         ${form}
         <span class="cdash-cloud-save-status" data-agr-hold-status></span>
@@ -38905,7 +38908,7 @@ window.SHIN2_CRM_APP_INIT = function(){
       form.setAttribute('data-mode', mode);
       const input = form.querySelector('input');
       const save = form.querySelector('[data-agr-hold="save"]');
-      input.placeholder = mode === 'decline' ? '미진행 사유 (예: 단가 부담, 자체 공법 사용)' : (form.getAttribute('data-after') === 'q' ? '1차 보류 메모 (예: 11·12월 일정 많아 확정되면 연락 주기로)' : '보류 사유 (예: 예산 확정 대기, 내년 재검토)');
+      input.placeholder = mode === 'decline' ? '미진행 사유 (예: 단가 부담, 자체 공법 사용)' : (form.getAttribute('data-after') === 'q' ? '1차 보류 메모 (예: 11·12월 일정 많아 확정되면 연락 주기로)' : form.getAttribute('data-after') === 'm1' ? '2차 보류 메모 (예: 가격 민감, 추후 가격 합의되면 연락)' : '보류 사유 (예: 예산 확정 대기, 내년 재검토)');
       save.textContent = mode === 'decline' ? '미진행 저장' : '보류 저장';
       save.classList.toggle('danger', mode === 'decline');
       box.querySelectorAll('[data-agr-hold^="open-"]').forEach(b=> b.hidden = true);
