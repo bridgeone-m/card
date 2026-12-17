@@ -353,6 +353,27 @@
       l3Events: sumOf(rows, function (r) { return r[phase].l3Events; })
     };
   }
+  /* 이미 계산된 업체 행(companies 의 행)을 받아 같은 공식으로 묶어 본다. 새 공식을 만들지 않는다. */
+  function summarizeRows(rows) {
+    var list = Array.isArray(rows) ? rows : [];
+    var pre = aggregatePhase(list, 'pre'), post = aggregatePhase(list, 'post');
+    var cats = {};
+    Object.keys(CATEGORY).forEach(function (k) {
+      cats[CATEGORY[k]] = list.filter(function (r) { return r.category === CATEGORY[k]; }).length;
+    });
+    return {
+      companyCount: list.length,
+      smallSample: list.length < SMALL_SAMPLE,
+      pre: pre,
+      post: post,
+      increase: {
+        l2Rate: diffOrNull(post.l2Rate, pre.l2Rate),
+        l3Rate: diffOrNull(post.l3Rate, pre.l3Rate),
+        activeRate: diffOrNull(post.activeRate, pre.activeRate)
+      },
+      categories: cats
+    };
+  }
   function buildGroup(label, members, eventsByCo, ctx, ledgerUsable, dataExcludedByCode) {
     var rowsAll = members.map(function (m) { return companyRow(m, eventsByCo[m.companyId] || [], ctx, dataExcludedByCode); });
     // 데이터 문제로 제외된 행이 있는 업체는 비활성으로 판정하지 않는다(데이터 미확인). 분모에서 빼고 목록으로 보여준다.
@@ -741,6 +762,7 @@
     mapLedgerEvents: mapLedgerEvents,
     analyzeSeminarGroups: analyzeSeminarGroups,
     analyzeCompanyAroundVisit: analyzeCompanyAroundVisit,
+    summarizeRows: summarizeRows,
     qualityReport: qualityReport,
     windowRanges: windowRanges,
     siteKeyNorm: siteKeyNorm,
