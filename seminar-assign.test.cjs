@@ -310,7 +310,7 @@ test('replacement suggestions cover unassigned targets, are at most 3 options, a
 });
 
 test('reason codes form the stable set', () => {
-  assert.deepEqual(A.REASON_CODES, ['no_reply', 'never_sent', 'no_available_pair', 'no_slot_in_period', 'outside_window', 'no_coordinates_for_route', 'excluded_by_admin']);
+  assert.deepEqual(A.REASON_CODES, ['no_reply', 'never_sent', 'no_available_pair', 'no_slot_in_period', 'outside_window', 'no_coordinates_for_route', 'excluded_by_admin', 'response_review']);
 });
 
 // ---------- 고정조·유동조 ----------
@@ -438,4 +438,45 @@ test('cancelConfirmed on a visit that is not confirmed returns not_confirmed', (
   const res = A.cancelConfirmed(A.emptyState(), 'NOPE', '사유');
   assert.equal(res.ok, false);
   assert.equal(res.code, 'not_confirmed');
+});
+
+test('fixed mode: a staff member listed in two teams is never double-booked; the later team is skipped with a warning', () => {
+  const r = run({
+    seminar: sem({ teamMode: 'fixed' }),
+    staff: staffN(4),
+    teams: [{ teamId: 'T-A', staffIds: ['S1', 'S2'] }, { teamId: 'T-B', staffIds: ['S2', 'S3'] }],
+    targets: [tgt('X1', { prefs: ['2027-03-02'] }), tgt('X2', { prefs: ['2027-03-03'] })]
+  });
+  assert.ok(r.warnings.some((w) => w.code === 'team_duplicate_staff'), 'duplicate staff is reported');
+  r.proposals.forEach((p) => {
+    assert.equal(p.teamId, 'T-A', 'only the first team is used');
+    assert.ok(!p.staffIds.includes('S3'), 'S3 is not staffed through the skipped team');
+  });
+});
+
+test('fixed mode: every proposal is a pair of two different staff members', () => {
+  const r = run({
+    seminar: sem({ teamMode: 'flexible' }),
+    staff: staffN(4),
+    teams: [],
+    targets: [tgt('X1', { prefs: ['2027-03-02'] }), tgt('X2', { prefs: ['2027-03-02'] }), tgt('X3', { prefs: ['2027-03-03'] })]
+  });
+  r.proposals.forEach((p) => {
+    assert.equal(p.staffIds.length, 2);
+    assert.notEqual(p.staffIds[0], p.staffIds[1]);
+  });
+});
+
+test('a company flagged for response review is never proposed and is reported as response_review', () => {
+  const r = run({
+    seminar: sem(),
+    staff: staffN(4),
+    teams: [],
+    targets: [tgt('X1', { prefs: ['2027-03-02'], reviewRequired: true }), tgt('X2', { prefs: ['2027-03-03'] })]
+  });
+  assert.ok(!r.proposals.some((p) => p.targetId === 'X1'), 'X1 is not proposed');
+  const u = r.unassigned.find((x) => x.targetId === 'X1');
+  assert.ok(u, 'X1 is listed as unassigned');
+  assert.equal(u.reasonCode, 'response_review');
+  assert.ok(A.REASON_CODES.includes('response_review'));
 });

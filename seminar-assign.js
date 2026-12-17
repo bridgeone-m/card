@@ -18,7 +18,7 @@
     bufferMin: 30, speedKmh: 30, detourFactor: 1.3, teamMode: 'fixed', slotStepMin: 30
   };
   var TEAM_MODES = ['fixed', 'flexible'];
-  var REASON_CODES = ['no_reply', 'never_sent', 'no_available_pair', 'no_slot_in_period', 'outside_window', 'no_coordinates_for_route', 'excluded_by_admin'];
+  var REASON_CODES = ['no_reply', 'never_sent', 'no_available_pair', 'no_slot_in_period', 'outside_window', 'no_coordinates_for_route', 'excluded_by_admin', 'response_review'];
   var SUGGEST_FOR = ['no_reply', 'no_available_pair', 'no_slot_in_period', 'outside_window'];
   var STATUS = { proposed: '제안', pending: '승인 대기', confirmed: '확정', cancelled: '취소' };
   // 우선순위 라운드. 1순위 희망일을 모든 1순위 업체에 먼저 시도한 뒤 2순위, 3순위를 시도한다.
@@ -149,6 +149,7 @@
       sent: t.sent === true,
       replied: t.replied === true,
       excluded: t.excluded === true,
+      reviewRequired: t.reviewRequired === true,
       replyKey: isNaN(ms) ? Infinity : ms,
       prefs: prefs.filter(isDate),
       badPref: prefs.some(function (p) { return p !== '' && !isDate(p); })
@@ -294,6 +295,12 @@
           warnings.push(warn('team_size', '고정조는 서로 다른 담당자 2명이어야 합니다.', { teamId: tid }));
           return;
         }
+        // 같은 담당자가 두 조에 들어가면 동시에 두 방문에 묶인다. 그 조는 건너뛰고 경고한다.
+        var dupStaff = ids.filter(function (id) { return teams.some(function (other) { return other.staffIds.indexOf(id) >= 0; }); });
+        if (dupStaff.length) {
+          warnings.push(warn('team_duplicate_staff', '같은 담당자가 여러 고정조에 들어 있어 이 조는 쓰지 않습니다.', { teamId: tid, staffId: dupStaff[0] }));
+          return;
+        }
         ids.forEach(function (id) {
           if (!byStaff[id]) warnings.push(warn('team_unknown_staff', '고정조에 등록되지 않은 담당자가 있습니다.', { teamId: tid, staffId: id }));
         });
@@ -371,6 +378,8 @@
     targets.forEach(function (t) {
       if (confirmedIds[t.targetId]) return;
       if (t.excluded) { unassigned.push({ targetId: t.targetId, reasonCode: 'excluded_by_admin' }); return; }
+      // 같은 업체에 중복 응답이 있으면 관리자가 확인하기 전까지 자동배정하지 않는다.
+      if (t.reviewRequired) { unassigned.push({ targetId: t.targetId, reasonCode: 'response_review' }); return; }
       if (!t.sent) { unassigned.push({ targetId: t.targetId, reasonCode: 'never_sent' }); return; }
       t.tier = tierOf(t);
       sched.push(t);
