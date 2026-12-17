@@ -83,12 +83,12 @@ test('makeTemplate validates year, kind, subject and supported variables only', 
   assert.equal(badYear.ok, false);
 });
 
-test('render escapes every substituted value and leaves template markup alone', () => {
+test('render keeps substituted values as exact plain text: no HTML escaping in the stored subject or body', () => {
   const tpl = M.makeTemplate({ year: 2027, kind: 'questionnaire', subject: '[안내] {{업체명}}', body: '<b>{{업체명}}</b> & {{안내문}}' }).template;
   const r = M.render(tpl, { 업체명: '<script>x</script> & "q"', 안내문: "it's" });
   assert.equal(r.ok, true);
-  assert.equal(r.subject, '[안내] &lt;script&gt;x&lt;/script&gt; &amp; &quot;q&quot;');
-  assert.equal(r.body, '<b>&lt;script&gt;x&lt;/script&gt; &amp; &quot;q&quot;</b> & it&#39;s');
+  assert.equal(r.subject, '[안내] <script>x</script> & "q"');
+  assert.equal(r.body, '<b><script>x</script> & "q"</b> & it\'s');
 });
 
 test('render returns the missing variable names instead of a blank value', () => {
@@ -233,7 +233,8 @@ test('with both gates and an injected transport the adapter sends only the snaps
   const calls = [];
   const r = M.sendMail(p.store, p.record.mailId, { adapter: liveOk(calls), sendOptions: liveOptions, now: NOW, actor: ACTOR });
   assert.equal(calls.length, 1);
-  assert.deepEqual(Object.keys(calls[0]).sort(), ['body', 'mailId', 'subject', 'to']);
+  assert.deepEqual(Object.keys(calls[0]).sort(), ['body', 'html', 'mailId', 'subject', 'to']);
+  assert.equal(calls[0].html, M.htmlFromPlain(p.record.bodySnapshot));
   assert.equal(r.ok, true);
   assert.equal(r.status, '발송 성공');
   assert.equal(r.record.providerId, 'TEST-PROVIDER-001');
@@ -452,4 +453,44 @@ test('module source never references the existing mail log and touches no storag
   const src = fs.readFileSync(path.join(__dirname, 'seminar-mail.js'), 'utf8');
   assert.equal(/m1MailLog/.test(src), false);
   assert.equal(/localStorage|sessionStorage|indexedDB|document\.|firebase|XMLHttpRequest|fetch\(/.test(src), false);
+});
+
+// ---------- 이스케이프 검증: 평문 원문은 그대로, HTML은 한 번만 이스케이프 ----------
+// 테스트용 역변환: 발송 HTML 을 다시 평문으로 되돌린다. 원문과 같아야 변형이 없다는 뜻이다.
+function htmlToPlainForTest(html) {
+  return html.replace(/<br>\n/g, '\n')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+}
+
+test('the HTML body decodes back to the exact plain snapshot, so no value is altered or double-escaped', () => {
+  const tricky = 'A&B <b>굵게</b> "큰따옴표" 그리고 &amp; 이미 있는 엔티티\n둘째 줄 <script>alert(1)</script>';
+  const tpl = M.makeTemplate({ year: 2027, kind: 'questionnaire', subject: '[안내] {{업체명}}', body: '{{업체명}}\n안녕하세요' }).template;
+  const r = M.render(tpl, { 업체명: tricky });
+  assert.equal(r.ok, true);
+  assert.equal(r.body, tricky + '\n안녕하세요');
+  const html = M.htmlFromPlain(r.body);
+  assert.equal(htmlToPlainForTest(html), r.body, 'round trip must return the exact text');
+  assert.ok(!/<script/i.test(html), 'a value must never open a real tag');
+  assert.ok(!/<b>/.test(html), 'value tags are shown as text');
+  assert.ok(html.includes('&lt;b&gt;굵게&lt;/b&gt;'));
+  assert.ok(html.includes('A&amp;B'));
+});
+
+test('a template body typed with tags is shown as literal text, not interpreted', () => {
+  const html = M.htmlFromPlain('<a href="x">링크</a>');
+  assert.equal(html, '&lt;a href=&quot;x&quot;&gt;링크&lt;/a&gt;');
+});
+
+test('the prepared record keeps the raw template and the exact substituted text, and retry copies both', () => {
+  const p = prepareQ();
+  const rec = p.record;
+  assert.ok(rec.templateBodySnapshot.includes('{{업체명}}'), 'raw template keeps placeholders');
+  assert.equal(typeof rec.templateSubjectSnapshot, 'string');
+  assert.equal(rec.bodySnapshot.includes('{{'), false, 'substituted text has no placeholders left');
+  const failed = M.sendMail(p.store, rec.mailId, { adapter: { send: () => ({ ok: false, error: '실패 테스트' }) }, sendOptions: liveOptions, now: NOW }).store;
+  const retry = M.retryMail(failed, rec.mailId, { now: NOW, newId: newId }).record;
+  assert.equal(retry.bodySnapshot, rec.bodySnapshot);
+  assert.equal(retry.subjectSnapshot, rec.subjectSnapshot);
+  assert.equal(retry.templateBodySnapshot, rec.templateBodySnapshot);
+  assert.equal(retry.templateSubjectSnapshot, rec.templateSubjectSnapshot);
 });

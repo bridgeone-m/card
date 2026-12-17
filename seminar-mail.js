@@ -152,7 +152,8 @@
           if (missing.indexOf(name) < 0) missing.push(name);
           return '';
         }
-        return escapeHtml(val);
+        // 치환 값은 평문 그대로 넣는다. HTML 이스케이프는 발송 직전 htmlFromPlain 에서 한 번만 한다.
+        return val;
       });
     }
     var subject = fill(template.subject);
@@ -164,6 +165,14 @@
       };
     }
     return { ok: true, subject: subject, body: body, missing: [], unknown: [] };
+  }
+  // 평문 본문 → HTML 본문. 이스케이프는 여기서 한 번만 한다(값 안의 &, <, " 가 두 번 변형되지 않게).
+  // 줄바꿈은 <br>, 빈 줄은 문단 구분으로 바꾼다. 태그처럼 보이는 입력은 글자 그대로 보인다.
+  function htmlFromPlain(text) {
+    return String(text === null || text === undefined ? '' : text)
+      .split(/\r?\n/)
+      .map(function (line) { return escapeHtml(line); })
+      .join('<br>\n');
   }
   // 미리보기는 저장과 같은 함수를 쓴다. 미리보기 결과가 곧 저장될 원문이다.
   function preview(template, values) { return render(template, values); }
@@ -216,6 +225,9 @@
       templateId: tpl.templateId,
       kind: tpl.kind,
       to: str(i.to),
+      // 원본(치환 전) 템플릿과 치환 완료 원문을 모두 남긴다. 발송 HTML은 원문에서 매번 같은 규칙으로 만든다.
+      templateSubjectSnapshot: str(tpl.subject),
+      templateBodySnapshot: String(tpl.body === null || tpl.body === undefined ? '' : tpl.body),
       subjectSnapshot: rendered.subject,
       bodySnapshot: rendered.body,
       status: '미발송',
@@ -272,7 +284,12 @@
         if (!transport) {
           return { ok: false, refused: true, error: '전송 함수가 주입되지 않았습니다.' };
         }
-        var payload = { mailId: record.mailId, to: record.to, subject: record.subjectSnapshot, body: record.bodySnapshot };
+        // 기존 EmailJS 발송(index.html buildMailSendParams)과 같은 파라미터 이름을 쓴다: to_email, subject, message_html, message_text, message.
+        var plain = String(record.bodySnapshot === null || record.bodySnapshot === undefined ? '' : record.bodySnapshot);
+        var payload = {
+          mailId: record.mailId, to: record.to, subject: record.subjectSnapshot,
+          body: plain, html: htmlFromPlain(plain)
+        };
         // 전송 함수가 던지거나 동기 결과가 아니면 요청이 이미 나갔을 수 있다. 실패가 아니라 '발송 여부 미확인'으로 표시하고 재발송을 막는다.
         var res;
         try {
@@ -371,6 +388,8 @@
       templateId: old.templateId,
       kind: old.kind,
       to: old.to,
+      templateSubjectSnapshot: old.templateSubjectSnapshot || '',
+      templateBodySnapshot: old.templateBodySnapshot || '',
       subjectSnapshot: old.subjectSnapshot,
       bodySnapshot: old.bodySnapshot,
       status: '미발송',
@@ -541,6 +560,7 @@
   var api = {
     VARIABLES: VARIABLES, KINDS: KINDS, STATUS: STATUS, LIVE_CONFIRMATION: LIVE_CONFIRMATION,
     escapeHtml: escapeHtml,
+    htmlFromPlain: htmlFromPlain,
     emptyMailStore: emptyMailStore, normalizeMailStore: normalizeMailStore,
     makeTemplate: makeTemplate, saveTemplate: saveTemplate, listTemplates: listTemplates,
     render: render, preview: preview,
