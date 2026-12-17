@@ -541,19 +541,19 @@ test('읽기: 빈 행은 건너뛰고, 머리글 이름을 키로 한 객체를 
   assert.deepEqual(Object.keys(r.rows[0]), EXPECTED_HEADERS[PLAN_TAB]);
 });
 
-test('읽기: 최대 5000행까지 돌려주고, 더 있으면 truncated를 true로 한다', () => {
+test('읽기: 최대 20000행까지 돌려주고, 더 있으면 truncated를 true로 한다', () => {
   const { ctx, tabs } = makeEnv();
   sem(ctx, { action: 'seminarEnsureTabs' });
   const sheet = tabs.get(PLAN_TAB);
-  for (let i = 0; i < 5000; i++) sheet.data.push(['K' + i]);
+  for (let i = 0; i < 20000; i++) sheet.data.push(['K' + i]);
   let r = sem(ctx, { action: 'seminarReadRows', tab: PLAN_TAB });
-  assert.equal(r.rows.length, 5000);
+  assert.equal(r.rows.length, 20000);
   assert.equal(r.truncated, false);
-  sheet.data.push(['K5000']);
+  sheet.data.push(['K20000']);
   r = sem(ctx, { action: 'seminarReadRows', tab: PLAN_TAB });
-  assert.equal(r.rows.length, 5000);
+  assert.equal(r.rows.length, 20000);
   assert.equal(r.truncated, true);
-  assert.equal(r.rows[4999]['기록ID'], 'K4999');
+  assert.equal(r.rows[19999]['기록ID'], 'K19999');
 });
 
 test('잠금을 못 잡으면 LOCK_BUSY로 끝내고 시트를 만들거나 쓰지 않는다', () => {

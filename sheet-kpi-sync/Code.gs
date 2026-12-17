@@ -316,7 +316,7 @@ function setupSheets() {
 
 // ── 찾아가는 세미나: 세미나_* 탭만 다룬다. 기존 4개 탭과 위의 동기화 로직은 건드리지 않는다. ──
 var SEMINAR_ACTIONS = ['seminarEnsureTabs', 'seminarUpsertRows', 'seminarReadRows'];
-var SEMINAR_READ_CAP = 5000;
+var SEMINAR_READ_CAP = 20000;
 var SEMINAR_PROTECTED = [TAB_COMPANY, TAB_EVENT, TAB_USAGE, TAB_KPI];
 // 허용 탭과 머리글(열 순서 고정, 1열은 기록ID). 이 목록에 없는 탭은 세미나 액션으로 쓰지 않는다.
 var SEMINAR_HEADERS = {
