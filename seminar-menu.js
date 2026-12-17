@@ -1,6 +1,7 @@
 /* 찾아가는 세미나 화면 — 규칙은 seminar-core.js(window.SeminarCore)를 그대로 쓴다.
  * · 여는 곳: 고객관리카드 [부가기능 ▾] → [찾아가는 세미나]. 다른 상단 탭을 누르면 닫힌다.
- * · 저장: 이 브라우저(localStorage 'shin2-seminar-v1'). 구글시트는 [시트에 저장]·[시트에서 불러오기]를 눌렀을 때만 쓴다.
+ * · 저장: 이 브라우저(localStorage, 임시·검증용). 협약사 이름은 저장하지 않고 명단에서 다시 채우며, 수신 주소·사업자번호는 가려서 저장한다(seminar-privacy.js).
+ *   통합 구글시트 저장은 연결 대기 중이다. 이 화면은 지금 어떤 시트도 읽거나 쓰지 않는다.
  * · 협약사 명단: window.SHIN2_SEMINAR_SOURCE.agreementCompanies() 를 읽기만 한다. 고객 데이터는 바꾸지 않는다.
  * · 로그인은 기존 팀 공용 계정 그대로다. 작업자 이름·담당자 선택은 기록용이며 권한 확인이 아니다.
  * · 1차 미팅 판정, MOU 체결, 협약 신규 KPI, 메일 이력(co.m1MailLog)과 연결하지 않는다. */
@@ -15,37 +16,27 @@
   var MAIL_KEY = 'shin2-seminar-mail-v1';
   var INTAKE_KEY = 'shin2-seminar-intake-v1';
   var ASSIGN_KEY = 'shin2-seminar-assign-v1';
-  // 메뉴는 미리보기 화면의 10개 항목 순서를 따른다. live=false 항목은 아직 구현되지 않은 자리표시이며
-  // 동작하는 것처럼 보이지 않도록 "준비 중" 표시와 설명만 보여준다.
+  var SNAP_KEY = 'shin2-seminar-snapshot-v1';
+  var Privacy = window.SeminarPrivacy;
+  // 열 수 있는 10개 메뉴. 모든 메뉴가 실제 화면을 가진다(준비 중 자리표시 없음).
   var TAB_LIST = [
-    { key: 'overview', label: '통합 현황', live: true },
-    { key: 'plan', label: '세미나 기획', live: true },
-    { key: 'targets', label: '대상 업체', live: true },
-    { key: 'mail', label: '메일·질문서', live: true },
-    { key: 'staff', label: '담당자 관리', live: true },
-    { key: 'assign', label: '일정·자동배정', live: true },
-    { key: 'visit', label: '방문·후속 관리', live: true },
-    { key: 'analysis', label: '성과 분석', live: true },
-    { key: 'archive', label: '연도별 아카이브', live: false },
-    { key: 'data', label: '운영 설정', live: true }
+    { key: 'overview', label: '통합 대시보드' },
+    { key: 'plan', label: '세미나 기획' },
+    { key: 'targets', label: '대상 업체' },
+    { key: 'mail', label: '메일·질문서' },
+    { key: 'staff', label: '담당자 관리' },
+    { key: 'assign', label: '일정·자동배정' },
+    { key: 'visit', label: '방문·후속 관리' },
+    { key: 'analysis', label: '성과 분석' },
+    { key: 'archive', label: '연도별 아카이브' },
+    { key: 'data', label: '운영 설정' }
   ];
-  var WIP = {
-    mail: { title: '메일·질문서', scope: ['연도별 메일 템플릿과 실제 발송 원문 보존', '발송 이력을 세미나 전용 저장소에 분리', '미리보기, 발송 실패 관리, 미회신 업체 필터', '일정 확정·변경 안내'], note: '외부 업체 메일 발송은 별도 승인 전까지 실행하지 않습니다.' },
-    visit: { title: '방문·후속 관리', scope: ['실제 참석·미참석 관리, 대표·임원 참석 여부', '방문 결과와 인사이트, 후속 조치와 기한 초과 알림', '업체별 통합 타임라인'], note: '기존 잔디 알림을 재사용할 예정입니다.' },
-    archive: { title: '연도별 아카이브', scope: ['세미나 시작 전·종료 시점·종료 후 30~365일 스냅샷 보존', '수집 시각, 집계 기준, 데이터 기준일 기록', '미수집 경고와 관리자 수동 수집'], note: '자동 수집은 Cloud Functions 없이 가능한 방식만 사용합니다.' }
-  };
   var FILTERS = ['all', '진행 대상', '제외', '대기'];
-  var SHEET_JOBS = [
-    { key: 'plan', tab: Core.TABS.plan.name },
-    { key: 'targets', tab: Core.TABS.targets.name },
-    { key: 'staff', tab: Core.TABS.staff.name },
-    { key: 'history', tab: Core.TABS.history.name }
-  ];
 
   var store = null;
-  var mailStore = null, intakeStore = null, assignStore = null;
+  var mailStore = null, intakeStore = null, assignStore = null, snapStore = null;
   var view = null;
-  var ui = { year: null, seminarId: null, tab: 'overview', filter: 'all', creating: false, msg: '', msgKind: '', sheetAt: '', mailPreview: null, mailDays: 7, assignRun: null, assignTestSent: false, analysisCompany: '',
+  var ui = { year: null, seminarId: null, tab: 'overview', filter: 'all', creating: false, msg: '', msgKind: '', mailPreview: null, mailDays: 7, assignRun: null, assignTestSent: false, analysisCompany: '',
     analysis: { windowDays: 90, asOf: kstToday(), includeL3: false }, ledger: null };
 
   // ---------- 공통 ----------
@@ -65,18 +56,16 @@
     return { label: String(n).trim() || '팀 공용 계정' };
   }
   function setMsg(text, kind) { ui.msg = text || ''; ui.msgKind = kind || 'info'; }
-  function codeText(c) {
-    return { AUTH: '로그인 확인 필요', NETWORK: '네트워크 오류', TIMEOUT: '시간 초과', NOT_CONFIGURED: '연결 설정 없음',
-      REJECTED: '수신 코드가 이 기능을 받지 못했습니다(수신 코드 배포 확인 필요)', HEADER_MISMATCH: '시트 머리글이 기대값과 달라 저장하지 않았습니다',
-      LOCK_BUSY: '다른 저장이 진행 중입니다. 잠시 후 다시 시도하세요', SERVER: '서버 오류' }[c] || '알 수 없는 오류';
-  }
-
   // ---------- 저장 ----------
+  // 협약사 명단(읽기 전용 원천). 실패하면 빈 목록: 이름은 비어 보이고 저장은 그대로 된다.
+  function companiesForHydrate() {
+    try { return agreementList().map(toCore); } catch (e) { return []; }
+  }
   function loadStore() {
     var raw = null;
     try { raw = localStorage.getItem(KEY); } catch (e) { raw = null; }
     if (!raw) { store = Core.emptyStore(); return; }
-    try { store = Core.normalizeStore(JSON.parse(raw)); }
+    try { store = Privacy.hydrateCore(Core.normalizeStore(JSON.parse(raw)), companiesForHydrate()); }
     catch (e) {
       // 읽을 수 없는 자료는 지우지 않고 옆에 보관한 뒤 새로 시작한다.
       try { localStorage.setItem(BROKEN_PREFIX + Date.now(), raw); } catch (e2) { /* 보관 실패 시에도 원본 키는 건드리지 않는다 */ }
@@ -85,7 +74,7 @@
     }
   }
   function saveStore() {
-    try { localStorage.setItem(KEY, JSON.stringify(store)); return true; }
+    try { localStorage.setItem(KEY, JSON.stringify(Privacy.persistCore(store))); return true; }
     catch (e) { setMsg('브라우저 저장 공간이 부족해 저장하지 못했습니다.', 'err'); return false; }
   }
   // 코어 함수의 결과를 반영한다. 실패하면 사유를 보여 주고 아무것도 저장하지 않는다.
@@ -128,16 +117,8 @@
   }
   function navHtml() {
     return TAB_LIST.map(function (t) {
-      var badge = t.live ? '' : ' <span class="sem-badge">준비 중</span>';
-      return '<button type="button" data-act="nav" data-tab="' + t.key + '"' + (ui.tab === t.key ? ' aria-current="page"' : '') + '>' + esc(t.label) + badge + '</button>';
+      return '<button type="button" data-act="nav" data-tab="' + t.key + '"' + (ui.tab === t.key ? ' aria-current="page"' : '') + '>' + esc(t.label) + '</button>';
     }).join('');
-  }
-  function wipHtml(key) {
-    var w = WIP[key];
-    return '<div class="sem-panel sem-wip"><h3>' + esc(w.title) + ' <span class="sem-badge">준비 중</span></h3>' +
-      '<p>아직 구현되지 않은 기능입니다. 아래 기능은 동작하지 않으며 설계 범위만 표시합니다.</p>' +
-      '<ul class="sem-warn">' + w.scope.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' +
-      '<p class="sem-hint">' + esc(w.note) + '</p></div>';
   }
   function msgHtml() {
     if (!ui.msg) return '';
@@ -314,13 +295,31 @@
       return empty();
     }
   }
+  function maskedMail(mailId) {
+    var m = mailStore && Array.isArray(mailStore.mails) ? mailStore.mails.filter(function (x) { return x.mailId === mailId; })[0] : null;
+    return !!(m && m.toMasked);
+  }
+  function emptySnapStore() { return { version: 1, snapshots: [] }; }
+  function normalizeSnapStore(raw) {
+    var s = emptySnapStore();
+    if (raw && Array.isArray(raw.snapshots)) s.snapshots = raw.snapshots.filter(function (x) { return x && typeof x === 'object' && x.id; });
+    return s;
+  }
   function loadAux() {
     mailStore = readAux(MAIL_KEY, window.SeminarMail.normalizeMailStore, window.SeminarMail.emptyMailStore, '메일');
     intakeStore = readAux(INTAKE_KEY, window.SeminarIntake.normalizeIntakeStore, window.SeminarIntake.emptyIntakeStore, '질문서 접수');
     assignStore = readAux(ASSIGN_KEY, normalizeAssignStore, emptyAssignStore, '배정');
+    snapStore = readAux(SNAP_KEY, normalizeSnapStore, emptySnapStore, '성과 스냅샷');
+  }
+  // 저장 직전에 개인정보를 가린다. 메모리의 자료는 그대로 둔다(같은 화면 안에서는 원래 값으로 동작).
+  function persistFor(key, obj) {
+    if (key === MAIL_KEY) return Privacy.persistMail(obj);
+    if (key === INTAKE_KEY) return Privacy.persistIntake(obj);
+    if (key === ASSIGN_KEY) return Privacy.persistAssign(obj);
+    return obj;
   }
   function saveAux(key, obj) {
-    try { localStorage.setItem(key, JSON.stringify(obj)); return true; }
+    try { localStorage.setItem(key, JSON.stringify(persistFor(key, obj))); return true; }
     catch (e) { setMsg('브라우저 저장 공간이 부족해 저장하지 못했습니다.', 'err'); return false; }
   }
 
@@ -347,6 +346,18 @@
     return { rows: rows, count: rows.length };
   }
   var STATUS_LABEL = { '미수집': '미수집', '집계 중': '집계 중', 'complete': '집계됨' };
+  // 원장이 없으면 계산하지 않는다. 호출하는 쪽이 원장 유무를 먼저 확인한다.
+  function analysisResultFor(sem) {
+    var A = window.SeminarAnalysis, st = ui.analysis;
+    if (!ui.ledger || !ui.ledger.rows) return { ok: false, errors: ['원장이 없어 계산하지 않았습니다.'] };
+    var targets = analysisTargets(sem);
+    var companies = targets.map(function (x) { return { id: x['업체고유번호'], code: x['B2B코드'], name: x['업체명_스냅샷'] }; });
+    var attendance = targets.map(function (x) { return { companyId: x['업체고유번호'], status: x['참석상태'] }; });
+    return A.analyzeSeminarGroups({
+      seminar: { id: sem['세미나ID'], date: sem['시작일'] }, asOf: st.asOf, windowDays: st.windowDays,
+      companies: companies, events: ui.ledger.rows, attendance: attendance, includeConsultingAsL3: st.includeL3
+    });
+  }
   function analysisHtml(sem) {
     var A = window.SeminarAnalysis;
     var st = ui.analysis;
@@ -385,13 +396,10 @@
         '<div class="sem-table-wrap"><table class="sem-table"><thead><tr><th>집단</th><th>업체 수</th><th>상태</th><th>방문 전 L2</th><th>방문 후 L2</th><th>방문 전 L3</th><th>방문 후 L3</th><th>방문 전 활성</th><th>방문 후 활성</th></tr></thead><tbody>' +
         ['참석', '미참석'].map(function (l) {
           return '<tr><th>' + l + '</th>' + '<td>미수집</td>'.repeat(8) + '</tr>';
-        }).join('') + '</tbody></table></div></div>';
+        }).join('') + '</tbody></table></div></div>' + yearCompareBox();
     }
 
-    var res = A.analyzeSeminarGroups({
-      seminar: { id: sem['세미나ID'], date: sem['시작일'] }, asOf: st.asOf, windowDays: st.windowDays,
-      companies: companies, events: ledger.rows, attendance: attendance, includeConsultingAsL3: st.includeL3
-    });
+    var res = analysisResultFor(sem);
     if (!res.ok) {
       return head + controls + ledgerBox + '<div class="sem-panel"><h3>결과 <span class="sem-badge">계산 불가</span></h3><ul class="sem-warn">' +
         res.errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul></div>';
@@ -472,7 +480,93 @@
       '<div class="sem-panel"><h3>집단 비교 ' + verifyBadge + '</h3>' + table +
       '<p class="sem-hint">' + esc(diffText) + '</p>' + catBox + unverified + unmatched + excl +
       '<p class="sem-hint">원장 행 제외 사유: ' + esc(reasonText) + '</p>' + qualityBox + '</div>' +
-      '<div class="sem-panel">' + indiv + '</div>';
+      '<div class="sem-panel">' + indiv + '</div>' + performanceBox(sem, res, targets);
+  }
+
+  // ---------- 성과 비교: 경영진·앱 전환, 스냅샷, 연도 비교 (세미나 전용 지표) ----------
+  // 참석 업체 안에서 나눠 본다. 확인 안 함은 미전환으로 세지 않는다. 스냅샷에는 집계 수치만 남는다.
+  function yearCompareBox() {
+    var P = window.SeminarPerformance;
+    var st = ui.analysis;
+    var snaps = snapStore ? snapStore.snapshots : [];
+    var rows = P.latestByYear(snaps, st.windowDays);
+    var body = rows.length
+      ? '<div class="sem-table-wrap"><table class="sem-table"><thead><tr><th>연도</th><th>기준일</th><th>참석 · 방문 후 활성</th><th>미참석 · 방문 후 활성</th></tr></thead><tbody>' +
+        rows.map(function (y) {
+          return '<tr><th>' + esc(y.year) + '년</th><td>' + esc(y.asOf) + '</td><td>' + esc(pctText(y.attended.activeRate.post)) +
+            '</td><td>' + esc(pctText(y.notAttended.activeRate.post)) + '</td></tr>';
+        }).join('') + '</tbody></table></div>'
+      : '<p class="sem-hint">저장된 스냅샷이 없습니다. 집계가 끝난 결과를 스냅샷으로 저장하면 연도별로 비교할 수 있습니다.</p>';
+    return '<div class="sem-panel"><h3>연도별 성과 비교 <span class="sem-badge">세미나 전용 지표</span></h3>' + body +
+      '<p class="sem-hint">같은 기간(' + st.windowDays + '일)의 가장 최근 기준일 스냅샷끼리만 비교합니다. 기간이 다르면 비교하지 않습니다. 세미나 방문 전후 비교이며 기존 공식 KPI가 아닙니다.</p></div>';
+  }
+  function performanceBox(sem, res, targets) {
+    var P = window.SeminarPerformance, V = window.SeminarVisit;
+    var st = ui.analysis;
+    var execMap = {};
+    targets.forEach(function (x) { execMap[x['업체고유번호']] = x['경영진참석']; });
+    var appMap = {};
+    visitRows(sem['세미나ID'], 'appSupport').forEach(function (r) { appMap[r.companyId] = V.appStatus(r); });
+    var ex = P.splitByExecutive(res, function (id) { return execMap[id]; });
+    var ap = P.splitByApp(res, function (id) { return appMap[id]; });
+    function table(split, order, title) {
+      var rowsHtml = order.map(function (label) {
+        var b = split.buckets[label];
+        return '<tr><th>' + esc(label) + '</th><td>' + b.companyCount + '곳' + (b.smallSample && b.companyCount ? ' <span class="sem-badge">표본 적음</span>' : '') + '</td>' +
+          '<td>' + esc(b.status) + '</td><td>' + esc(pctText(b.activeRate.pre)) + '</td><td>' + esc(pctText(b.activeRate.post)) + '</td></tr>';
+      }).join('');
+      return '<h4>' + esc(title) + '</h4><div class="sem-table-wrap"><table class="sem-table"><thead><tr><th>집단</th><th>업체 수</th><th>상태</th><th>방문 전 활성</th><th>방문 후 활성</th></tr></thead><tbody>' +
+        rowsHtml + '</tbody></table></div>';
+    }
+    var execPart = ex.ok ? table(ex, [P.EXEC_LABEL.ATTENDED, P.EXEC_LABEL.ABSENT, P.EXEC_LABEL.UNKNOWN], '경영진 참석 여부별 (참석 업체 안에서)') : '<p class="sem-warn">경영진 비교를 계산하지 못했습니다.</p>';
+    var appPart = ap.ok ? table(ap, [P.APP_LABEL.SWITCHED, P.APP_LABEL.NOT_SWITCHED, P.APP_LABEL.UNKNOWN], '파트너스 앱 전환 여부별 (참석 업체 안에서)') : '<p class="sem-warn">앱 전환 비교를 계산하지 못했습니다.</p>';
+    var snapForm = '<form class="sem-sub" data-act="snapshot-form"><h4>활성화 스냅샷 저장 (집계 수치만)</h4>' +
+      '<p class="sem-hint">현재 기준일(' + esc(st.asOf) + ')과 기간(' + st.windowDays + '일)의 집계 수치만 저장합니다. 업체 이름과 ID는 저장하지 않습니다. 같은 세미나·기준일·기간이면 덮어씁니다.</p>' +
+      '<div class="sem-actions"><button type="submit" class="sem-primary">스냅샷으로 저장</button></div></form>';
+    return '<div class="sem-panel"><h3>경영진·앱 전환별 비교 <span class="sem-badge">세미나 전용 지표</span></h3>' +
+      execPart + appPart + '</div>' +
+      '<div class="sem-panel"><h3>스냅샷 저장</h3>' + snapForm + '</div>' +
+      yearCompareBox();
+  }
+
+  // ---------- 연도별 아카이브 (임시 보기) ----------
+  // 저장하지 않고 매번 만든다. 보고서 텍스트에는 업체명·연락처를 넣지 않는다(seminar-archive.js).
+  function archiveHtml(sem) {
+    var A = window.SeminarArchive;
+    if (ui.year === null || ui.year === undefined) {
+      return '<div class="sem-panel"><p>아직 연도가 없습니다. 세미나를 만들면 여기에 그 해 아카이브가 나타납니다.</p></div>';
+    }
+    var year = Number(ui.year);
+    var sids = seminarsOf(year).map(function (p) { return p['세미나ID']; });
+    var yTargets = store.targets.filter(function (x) { return sids.indexOf(x['세미나ID']) >= 0; });
+    var inYear = function (row) { return sids.indexOf(row.seminarId) >= 0; };
+    var yst = assignStore && assignStore.years && assignStore.years[String(year)] ? assignStore.years[String(year)] : { confirmed: [], history: [] };
+    var archive = A.buildYearArchive({
+      year: year, today: kstToday(), seminars: store.plans, targets: yTargets,
+      templates: mailStore ? mailStore.templates.filter(function (t) { return Number(t.year) === year; }) : [],
+      mails: mailStore ? mailStore.mails.filter(function (m) { return Number(m.year) === year; }) : [],
+      intake: intakeStore ? intakeStore.responses.filter(function (r) { return Number(r.year) === year; }) : [],
+      assignments: (yst.confirmed || []).filter(inYear),
+      assignmentChanges: yst.history || [],
+      visits: getVisitRepo().list('visits', inYear).rows || [],
+      appSupport: getVisitRepo().list('appSupport', inYear).rows || [],
+      followUps: getVisitRepo().list('followUps', inYear).rows || [],
+      snapshots: snapStore ? snapStore.snapshots : []
+    });
+    if (!archive.ok) return '<div class="sem-panel"><p class="sem-warn">아카이브를 만들지 못했습니다.</p></div>';
+    var rowsHtml = archive.sections.map(function (s) {
+      return '<tr><th>' + esc(s.title) + '</th><td>' + esc(s.state) + '</td><td>' + esc(s.count) + '</td><td class="sem-note">' + esc(s.detail) + '</td></tr>';
+    }).join('');
+    var warn = archive.warnings.length ? '<ul class="sem-warn">' + archive.warnings.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>' : '';
+    var report = A.annualReportText(archive);
+    return '<div class="sem-panel"><h3>' + esc(year) + '년 아카이브 <span class="sem-badge">임시 보기 · 저장되지 않음</span></h3>' +
+      '<p class="sem-hint">' + esc(archive.notes[0]) + '</p>' +
+      '<p class="sem-hint">세미나 ' + sids.length + '건: ' + esc(archive.seminarNames.join(', ') || '없음') + '</p>' + warn +
+      '<div class="sem-table-wrap"><table class="sem-table"><thead><tr><th>항목</th><th>상태</th><th>건수</th><th>내용</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div>' +
+      '</div>' +
+      '<div class="sem-panel"><h3>연간 성과보고서 (텍스트)</h3>' +
+        '<p class="sem-hint">건수와 집계 수치만 담습니다. 업체명·연락처·참석자 이름은 넣지 않습니다.</p>' +
+        '<textarea class="sem-report" readonly rows="14">' + esc(report) + '</textarea></div>';
   }
 
   // ---------- 일정·자동배정 (3단계) ----------
@@ -674,10 +768,32 @@
     var createPart = ui.creating
       ? createFormHtml()
       : '<div class="sem-actions"><button type="button" data-act="toggle-create">새 세미나 만들기 · 기획 복제</button></div>';
-    // part 'plan'이면 세미나 기획(정보 수정·새로 만들기)만, 기본은 통합 현황 카드와 확인할 점만 보여준다.
-    return part === 'plan' ? planForm + createPart : cards + warnBox;
+    // part 'plan'이면 세미나 기획(정보 수정·새로 만들기)만, 기본은 통합 대시보드(카드·업무 흐름·확인할 점)를 보여준다.
+    return part === 'plan' ? planForm + createPart : cards + flowHtml(sem) + warnBox;
   }
   function card(n, label) { return '<div class="sem-card"><b>' + esc(n) + '</b><span>' + esc(label) + '</span></div>'; }
+  // 업무 흐름: 메뉴 순서대로 각 단계의 현재 상태와 이동 버튼. 연결되지 않은 단계는 그렇게 적는다.
+  function flowHtml(sem) {
+    var sid = sem['세미나ID'];
+    var sum = Core.summarize(store, sid);
+    var mailN = mailStore ? mailStore.mails.filter(function (m) { return m.seminarId === sid; }).length : 0;
+    var intakeN = intakeStore ? intakeStore.responses.filter(function (r) { return r.seminarId === sid; }).length : 0;
+    var visitN = visitRows(sid, 'visits').length, fuN = visitRows(sid, 'followUps').length;
+    var steps = [
+      ['세미나 기획', sem['세미나명'] + ' · 운영 상태 ' + sem['운영상태'], 'plan'],
+      ['대상 업체', '진행 대상 ' + sum.targets.진행대상 + '곳 · 대기 ' + sum.targets.대기 + '곳 · 제외 ' + sum.targets.제외 + '곳', 'targets'],
+      ['메일·질문서', '발송 기록 ' + mailN + '건 · 질문서 응답 ' + intakeN + '건', 'mail'],
+      ['담당자 관리', '참여 ' + sum.staff.참여 + '명 · 2인 1조 ' + sum.pairs + '조', 'staff'],
+      ['일정·자동배정', '제안 → 승인·확정 → 변경·취소 (이력 보존)', 'assign'],
+      ['방문·후속 관리', '방문 기록 ' + visitN + '건 · 후속 조치 ' + fuN + '건', 'visit'],
+      ['성과 분석', ui.ledger && ui.ledger.rows ? '원장 읽음(메모리) · 원장 행 ' + ui.ledger.rows.length + '건' : '원장 미수집 — 원장을 읽기 전에는 수치를 쓰지 않습니다', 'analysis'],
+      ['연도별 아카이브', '임시 보기 (저장되지 않음, 통합 시트 연결 후 영구 보관)', 'archive']
+    ];
+    return '<div class="sem-panel"><h3>업무 흐름</h3><div class="sem-table-wrap"><table class="sem-table"><thead><tr><th>단계</th><th>현재 상태</th><th></th></tr></thead><tbody>' +
+      steps.map(function (s) {
+        return '<tr><th>' + esc(s[0]) + '</th><td>' + esc(s[1]) + '</td><td><button type="button" data-act="nav" data-tab="' + s[2] + '">이동</button></td></tr>';
+      }).join('') + '</tbody></table></div></div>';
+  }
 
   function targetsHtml(sem) {
     var sid = sem['세미나ID'];
@@ -757,14 +873,30 @@
       (rows.length > 300 ? '<p class="sem-hint">최근 300건만 보입니다.</p>' : '');
   }
 
-  function dataHtml() {
+  // 운영 설정: 저장 방식과 연결 상태를 그대로 보여 준다. 연결되지 않은 것은 연결 대기로 표시한다.
+  function dataHtml(sem) {
+    var rows = [
+      ['이 브라우저 임시 저장', '사용 중 (테스트·검증용)', '협약사 이름은 저장하지 않고 명단에서 다시 채웁니다. 수신 주소·사업자번호·연락처는 가려서 저장합니다. 메모·질문서 원문에 적은 연락처도 가립니다.'],
+      ['통합 구글시트 저장', '연결 대기', '고객관리카드 통합 시트 주소를 받은 뒤 세미나 전용 탭으로 연결합니다. 지금은 어떤 시트도 읽거나 쓰지 않습니다.'],
+      ['외부 메일 발송 (EmailJS)', '실행 안 함', '별도 승인 전까지 외부로 보내지 않습니다. 테스트 발송은 기록만 남깁니다.'],
+      ['잔디 알림', '연결 대기', '후속 조치 알림에 기존 기능을 재사용할 예정입니다. 외부 연동이라 아직 보내지 않습니다.'],
+      ['카카오 지도 (동선)', '연결 대기', '기존 지도 설정을 재사용할 수 있으나, 업체 좌표 원천이 정해지지 않아 동선 화면은 아직 없습니다.'],
+      ['구글 Apps Script 수신 코드', '변경 없음', '운영 수신 코드와 테스트 수신 코드는 이 화면에서 배포하지 않습니다.']
+    ];
+    var table = '<div class="sem-table-wrap"><table class="sem-table"><thead><tr><th>항목</th><th>상태</th><th>설명</th></tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr><th>' + esc(r[0]) + '</th><td>' + esc(r[1]) + '</td><td class="sem-note">' + esc(r[2]) + '</td></tr>'; }).join('') +
+      '</tbody></table></div>';
+    var count = {
+      mails: mailStore ? mailStore.mails.length : 0,
+      intake: intakeStore ? intakeStore.responses.length : 0,
+      snaps: snapStore ? snapStore.snapshots.length : 0
+    };
     return '' +
-      '<div class="sem-panel"><h3>구글시트 저장</h3>' +
-        '<p>선택한 세미나의 기획·대상 업체·참여 인원·변경 이력을 시트의 세미나 탭 4개(세미나_기획·세미나_대상업체·세미나_참여인원·세미나_변경이력)에 저장합니다. 기존 4개 탭(업체별 종합현황·단계별 변경 이력·서비스 이용 이력·월별 KPI)은 건드리지 않습니다.</p>' +
-        '<div class="sem-actions"><button type="button" class="sem-primary" data-act="sheet-save">시트에 저장</button> <button type="button" data-act="sheet-load">시트에서 불러오기</button></div>' +
-        '<p class="sem-hint">마지막 저장: ' + (ui.sheetAt ? esc(ui.sheetAt) : '없음') + '. 수신 코드가 배포되지 않았으면 저장되지 않으며 그 이유를 메시지로 알려 드립니다.</p>' +
+      '<div class="sem-panel"><h3>저장 방식과 연결 상태</h3>' + table +
+        '<p class="sem-hint">이 브라우저에 있는 기록: 발송 ' + count.mails + '건 · 질문서 응답 ' + count.intake + '건 · 성과 스냅샷 ' + count.snaps + '건. 원장(CSV)은 저장하지 않고 화면을 떠나면 사라집니다.</p>' +
       '</div>' +
-      '<div class="sem-panel"><h3>연도 보관</h3><p>지난 연도 세미나는 삭제하지 않습니다. 위의 연도 선택에서 언제든 다시 열 수 있습니다.</p></div>';
+      '<div class="sem-panel"><h3>연도 보관</h3><p>지난 연도 세미나는 삭제하지 않습니다. 위의 연도 선택에서 언제든 다시 열 수 있습니다. 연도별 기록 요약은 "연도별 아카이브" 메뉴에서 봅니다.</p></div>' +
+      (sem ? historyHtml(sem) : '');
   }
 
   // ---------- 방문·후속 관리 ----------
@@ -893,8 +1025,10 @@
   }
 
   function bodyHtml(sem) {
-    if (!sem) return '<div class="sem-panel"><p>아직 만든 세미나가 없습니다.</p></div>' + createFormHtml();
     var t = ui.tab;
+    if (t === 'archive') return archiveHtml(sem);
+    if (t === 'data') return dataHtml(sem);
+    if (!sem) return '<div class="sem-panel"><p>아직 만든 세미나가 없습니다.</p></div>' + createFormHtml();
     if (t === 'plan') return overviewHtml(sem, 'plan');
     if (t === 'mail') return mailHtml(sem);
     if (t === 'assign') return assignHtml(sem);
@@ -902,8 +1036,6 @@
     if (t === 'targets') return targetsHtml(sem);
     if (t === 'staff') return staffHtml(sem);
     if (t === 'visit') return visitHtml(sem);
-    if (t === 'data') return dataHtml() + historyHtml(sem);
-    if (WIP[t]) return wipHtml(t);
     return overviewHtml(sem);
   }
 
@@ -1055,6 +1187,25 @@
       ui.analysis = { windowDays: Number(f.get('win')) || 90, asOf: asOfV, includeL3: f.get('l3') === 'on' };
       setMsg(''); return render();
     }
+    if (act === 'snapshot-form' && sem) {
+      if (!ui.ledger || !ui.ledger.rows) { setMsg('원장을 먼저 읽어야 스냅샷을 저장할 수 있습니다.', 'err'); return render(); }
+      var rs2 = analysisResultFor(sem);
+      if (!rs2.ok) { setMsg('계산하지 못해 저장하지 않았습니다: ' + (rs2.errors || []).join(' '), 'err'); return render(); }
+      var sn = window.SeminarPerformance.snapshotOf(rs2, { seminarId: sem['세미나ID'], windowDays: ui.analysis.windowDays, year: sem['연도'] });
+      if (!sn.ok) { setMsg('스냅샷을 만들지 못했습니다(' + sn.reason + ').', 'err'); return render(); }
+      var g2 = sn.snapshot.groups;
+      if (g2.attended.status !== 'complete' || g2.notAttended.status !== 'complete') {
+        setMsg('아직 집계가 끝나지 않은 기준일입니다(참석: ' + g2.attended.status + ' / 미참석: ' + g2.notAttended.status + '). 기준일을 뒤로 미룬 뒤 저장하세요.', 'err');
+        return render();
+      }
+      if (window.SeminarPrivacy.findPersonal(JSON.stringify(sn.snapshot)).length) {
+        setMsg('개인정보 형태가 섞여 있어 저장하지 않았습니다.', 'err'); return render();
+      }
+      snapStore = snapStore || emptySnapStore();
+      snapStore.snapshots = snapStore.snapshots.filter(function (x) { return x.id !== sn.snapshot.id; }).concat([sn.snapshot]);
+      if (!saveAux(SNAP_KEY, snapStore)) return render();
+      setMsg('스냅샷을 저장했습니다. 업체 이름과 ID는 남기지 않았습니다.', 'ok'); return render();
+    }
     if (act === 'ledger-form') {
       var pl = parseLedger(String(f.get('csv') || ''));
       ui.ledger = pl.error ? { error: pl.error } : pl;
@@ -1185,6 +1336,10 @@
       ui.assignRun = null;
       setMsg('취소했습니다. 이력은 그대로 남깁니다.', 'ok'); return render();
     }
+    if ((act === 'mail-send' || act === 'mail-retry') && sem && maskedMail(el.dataset.id)) {
+      setMsg('이 기록의 수신 주소는 임시 저장소에서 가려져 있어 다시 보낼 수 없습니다. 수신 주소를 다시 입력해 발송 기록을 새로 만드세요.', 'err');
+      return render();
+    }
     if (act === 'mail-send' && sem) {
       var rs = window.SeminarMail.sendMail(mailStore, el.dataset.id, { now: t, actor: a });
       if (!rs.ok) { setMsg((rs.errors || ['처리하지 못했습니다.']).join(' '), 'err'); return render(); }
@@ -1215,8 +1370,6 @@
       var dates = rowE.querySelector('[name=excl]').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
       return apply(Core.setStaffExclusionDates(store, el.dataset.id, dates, a, t, rnd), '배정 제외일을 저장했습니다.');
     }
-    if (act === 'sheet-save' && sem) return saveSheet(sem);
-    if (act === 'sheet-load' && sem) return loadSheet();
   }
 
   function syncTargets(sem, a, t) {
@@ -1240,80 +1393,6 @@
   function toCore(c) {
     var addr = String((c && c.address) || '').trim();
     return { id: String(c.id || ''), code: String(c.code || ''), name: String(c.name || ''), region: addr.split(/\s+/)[0] || '' };
-  }
-
-  // ---------- 구글시트 (수신 코드의 seminar 액션) ----------
-  function sheetCall(action, body) {
-    var cfg = window.SHIN2_CRM_SHEET_CONFIG || {};
-    var url = String(cfg.endpoint || '');
-    if (!url) return Promise.resolve({ ok: false, code: 'NOT_CONFIGURED' });
-    var auth = window.SHIN2_CONTRACT_AUTH;
-    if (!auth || typeof auth.sharedToken !== 'function') return Promise.resolve({ ok: false, code: 'AUTH' });
-    return auth.sharedToken().then(function (token) {
-      return fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(Object.assign({ idToken: token, action: action }, body || {}))
-      });
-    }).then(function (res) { return res.json(); })
-      .then(function (d) { return d && d.ok ? d : { ok: false, code: (d && d.code) || 'REJECTED' }; })
-      .catch(function () { return { ok: false, code: 'NETWORK' }; });
-  }
-  function saveSheet(sem) {
-    var rows = Core.toSheetRows(store, sem['세미나ID']);
-    setMsg('구글시트에 저장하는 중…', 'info'); render();
-    sheetCall('seminarEnsureTabs', {}).then(function (r) {
-      if (!r.ok) throw r;
-      return SHEET_JOBS.reduce(function (p, job) {
-        return p.then(function (acc) {
-          var list = rows[job.key];
-          if (!list.length) return acc;
-          return sheetCall('seminarUpsertRows', { tab: job.tab, rows: list }).then(function (x) {
-            if (!x.ok) throw x;
-            acc.push(job.tab + ' ' + list.length + '행');
-            return acc;
-          });
-        });
-      }, Promise.resolve([]));
-    }).then(function (done) {
-      ui.sheetAt = new Date().toLocaleString('ko-KR');
-      setMsg('시트 저장 완료: ' + (done.length ? done.join(', ') : '저장할 행이 없습니다'), 'ok');
-      render();
-    }).catch(function (r) {
-      setMsg('시트 저장 실패: ' + codeText(r && r.code), 'err');
-      render();
-    });
-  }
-  function unescapeCell(v) {
-    var s = v === null || v === undefined ? '' : String(v);
-    return /^'[=+\-@]/.test(s) ? s.slice(1) : s;
-  }
-  function unescapeRow(r) {
-    var o = {};
-    Object.keys(r || {}).forEach(function (k) { o[k] = unescapeCell(r[k]); });
-    return o;
-  }
-  function loadSheet() {
-    setMsg('구글시트에서 불러오는 중…', 'info'); render();
-    var out = { plan: [], targets: [], staff: [], history: [] };
-    SHEET_JOBS.reduce(function (p, job) {
-      return p.then(function () {
-        return sheetCall('seminarReadRows', { tab: job.tab }).then(function (r) {
-          if (!r.ok) throw r;
-          out[job.key] = (r.rows || []).map(unescapeRow);
-        });
-      });
-    }, Promise.resolve()).then(function () {
-      var m = Core.mergeFromSheet(store, out);
-      store = m.store;
-      if (!saveStore()) return render();
-      ui.sheetAt = new Date().toLocaleString('ko-KR');
-      setMsg('시트에서 불러왔습니다: 새 행 ' + m.added + '개, 갱신 ' + m.updated + '개. 기존 행은 지워지지 않습니다.', 'ok');
-      render();
-    }).catch(function (r) {
-      setMsg('시트에서 불러오지 못했습니다: ' + codeText(r && r.code), 'err');
-      render();
-    });
   }
 
   // ---------- 열기 · 닫기 ----------
