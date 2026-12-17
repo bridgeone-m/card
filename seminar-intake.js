@@ -17,9 +17,10 @@
 (function (root) {
   'use strict';
 
-  var CANON = ['업체고유번호', '회신일시', '희망일1', '희망일2', '희망일3', '질문서응답', '메모'];
+  var CANON = ['업체고유번호', '사업자번호', '회신일시', '희망일1', '희망일2', '희망일3', '질문서응답', '메모'];
   var ALIASES = {
     '업체고유번호': ['업체고유번호', '업체 고유번호', '고유번호', '업체코드', '업체 코드', 'companyId', 'company_id'],
+    '사업자번호': ['사업자번호', '사업자 번호', '사업자등록번호', '사업자 등록번호', 'biz_no', 'bizRegNo'],
     '회신일시': ['회신일시', '회신 일시', '타임스탬프', '제출일시', '응답일시', 'timestamp'],
     '희망일1': ['희망일1', '희망일 1', '희망일1순위', '희망일 1순위', '1순위 희망일', '1순위희망일'],
     '희망일2': ['희망일2', '희망일 2', '희망일2순위', '희망일 2순위', '2순위 희망일', '2순위희망일'],
@@ -38,6 +39,13 @@
   // ---------- 작은 유틸 ----------
   function str(v) { return v === null || v === undefined ? '' : String(v).trim(); }
   function rawStr(v) { return v === null || v === undefined ? '' : String(v); }
+  // 사업자번호는 숫자 10자리로 맞춰 비교한다. 10자리가 아니면 digits 가 null 이다.
+  function normBiz(v) {
+    var raw = rawStr(v).trim();
+    if (raw === '') return { raw: '', digits: null };
+    var d = raw.replace(/\D/g, '');
+    return { raw: raw, digits: d.length === 10 ? d : null };
+  }
   function isObj(v) { return !!v && typeof v === 'object'; }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function pad(n, w) {
@@ -256,6 +264,30 @@
       else companyId = companyRaw;
     }
 
+    // 사업자번호는 보조 검증이다. 연결 기준은 업체고유번호뿐이며, 두 값이 다르면 자동 연결하지 않고 관리자 확인으로 돌린다.
+    var bizCheck = '미입력';
+    var respBiz = normBiz(get('사업자번호'));
+    if (respBiz.raw !== '') {
+      if (respBiz.digits === null) {
+        bizCheck = '대조 불가';
+        add('biz_format', '사업자번호 형식을 읽을 수 없어 대조하지 못했습니다.', false);
+      } else if (!companyId) {
+        bizCheck = '대조 불가';
+      } else {
+        var companyBiz = env.bizMap ? normBiz(env.bizMap[companyId]).digits : null;
+        if (!companyBiz) {
+          bizCheck = '대조 불가';
+          add('biz_unverifiable', '고객관리카드에 이 업체의 사업자번호가 없거나 확인할 수 없어 대조하지 못했습니다.', false);
+        } else if (companyBiz === respBiz.digits) {
+          bizCheck = '일치';
+        } else {
+          bizCheck = '불일치';
+          add('biz_mismatch', '업체고유번호와 사업자번호가 다릅니다. 자동 연결하지 않고 관리자가 확인합니다.');
+          companyId = null;
+        }
+      }
+    }
+
     var rep = normalizeReplyAt(get('회신일시'));
     var replyRaw = rawStr(get('회신일시'));
     if (rep.reason === 'empty') add('missing_reply_at', '회신일시가 없습니다.');
@@ -298,12 +330,14 @@
     if (slots.some(function (s) { return s.status === 'out_of_period'; })) add('out_of_period', '희망일이 세미나 기간 밖입니다.');
 
     if (env.overflow) add('column_count_mismatch', '헤더보다 많은 칸에 값이 있습니다 (쉼표나 따옴표를 확인하세요).');
-    if (total === 0 && !extra) add('no_preferred_dates', '희망일이 없습니다 (질문서만 회신한 것으로 봅니다).', false);
+    // 희망 방문일은 최소 1개 필수다. 0개인 응답은 배정 가능으로 보지 않으므로 확인 필요로 둔다.
+    if (total === 0) add('no_preferred_dates', '희망 방문일이 1개도 없습니다. 최소 1개가 필요합니다.');
 
     var hard = issues.some(function (i) { return HARD_PREFERENCE_CODES.indexOf(i.code) >= 0; });
     return {
       companyId: companyId,
       companyRaw: companyRaw,
+      bizCheck: bizCheck,
       replyAt: rep.iso,
       replyRaw: replyRaw,
       preferences: slots.map(function (s) { return { rank: s.rank, raw: s.raw, date: s.date, status: s.status }; }),
@@ -321,6 +355,9 @@
       seminarId: parts.seminarId,
       companyId: ev.companyId,
       companyIdRaw: ev.companyRaw,
+      bizCheck: ev.bizCheck,
+      // 배정 엔진에 넘길 수 있는 응답인지. 업체가 연결되고, 희망일이 1개 이상 있고, 막는 문제가 없어야 한다.
+      assignable: !ev.blocking && !!ev.companyId && ev.preferredDates.length >= 1,
       preferences: ev.preferences,
       preferredDates: ev.preferredDates,
       outOfPeriodDates: ev.outOfPeriodDates,
@@ -460,7 +497,7 @@
       var overflow = cells.slice(headers.length).some(function (v) { return str(v) !== ''; });
       var ev = evaluateRow(get, {
         knownCounts: knownCounts, startDate: str(c.seminar.startDate), endDate: str(c.seminar.endDate),
-        extraPrefCount: extraPrefCount, overflow: overflow
+        extraPrefCount: extraPrefCount, overflow: overflow, bizMap: c.companyBizNo || null
       });
       var unknownFields = {};
       mapped.unknown.forEach(function (u) {
@@ -484,7 +521,7 @@
         var prior = seen.get(record.companyId);
         if (prior) {
           record.duplicateOf = prior.responseId;
-          if (record.status !== '확인 필요') record.status = '중복 의심';
+          if (record.status !== '확인 필요') { record.status = '중복 의심'; record.assignable = false; }
           dupes.push({
             responseId: record.responseId, duplicateOf: prior.responseId, companyId: record.companyId,
             year: Y, scope: prior.fromBatch ? 'same_batch' : 'existing'
@@ -542,7 +579,7 @@
     var get = function (field) { return inp[field] === null || inp[field] === undefined ? '' : String(inp[field]); };
     var ev = evaluateRow(get, {
       knownCounts: countIds(c.knownCompanyIds), startDate: str(c.seminar.startDate),
-      endDate: str(c.seminar.endDate), extraPrefCount: 0, overflow: false
+      endDate: str(c.seminar.endDate), extraPrefCount: 0, overflow: false, bizMap: c.companyBizNo || null
     });
     var warnings = [];
     var dupOf = null;
@@ -596,6 +633,7 @@
     if (m.dupOf) {
       record.duplicateOf = m.dupOf;
       record.status = '중복 의심';
+      record.assignable = false;
     }
     base.responses.push(record);
     assignReplySeq(base.responses);

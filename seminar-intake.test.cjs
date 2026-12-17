@@ -161,14 +161,89 @@ test('a duplicate preference date is rejected', () => {
   assert.equal(r.records[0].status, '확인 필요');
 });
 
-test('a response with no preferred dates is stored as 정상 with an information-only note', () => {
+test('a response with no preferred dates is 확인 필요 and is never assignable', () => {
   const text = csv(HEAD, 'TEST-CO-001,2027-03-02 09:00,,,,응답,');
   const r = I.importCsv(text, ctx({ store: I.emptyIntakeStore() }));
   const rec = r.records[0];
-  assert.equal(rec.status, '정상');
+  assert.equal(rec.status, '확인 필요');
   assert.deepEqual(rec.preferredDates, []);
   assert.deepEqual(codes(rec), ['no_preferred_dates']);
-  assert.equal(rec.issues[0].blocking, false);
+  assert.equal(rec.issues[0].blocking, true);
+  assert.equal(rec.assignable, false);
+});
+
+test('manual entry without any preferred date is refused', () => {
+  const r = I.addManualResponse(I.emptyIntakeStore(),
+    { '업체고유번호': 'TEST-CO-001', '회신일시': '2027-03-02 09:00', '희망일1': '', '희망일2': '', '희망일3': '' }, ctx());
+  assert.equal(r.ok, false);
+  assert.ok(r.errors.some((e) => e.code === 'no_preferred_dates'));
+});
+
+// ---------- 사업자번호 보조 검증 (연결 기준은 업체고유번호) ----------
+const BIZ = { 'TEST-CO-001': '1234567890', 'TEST-CO-002': '2222222222', 'TEST-CO-003': '' };
+
+test('a matching 사업자번호 (with hyphens) confirms the link and the response is assignable', () => {
+  const head = '업체고유번호,사업자번호,타임스탬프,희망일1';
+  const r = I.importCsv(csv(head, 'TEST-CO-001,123-45-67890,2027-03-02 09:00,2027-03-10'),
+    ctx({ store: I.emptyIntakeStore(), companyBizNo: BIZ }));
+  const rec = r.records[0];
+  assert.equal(rec.companyId, 'TEST-CO-001');
+  assert.equal(rec.bizCheck, '일치');
+  assert.equal(rec.status, '정상');
+  assert.equal(rec.assignable, true);
+});
+
+test('a mismatched 사업자번호 is never auto-linked: the response is 확인 필요 for the admin', () => {
+  const head = '업체고유번호,사업자번호,타임스탬프,희망일1';
+  const r = I.importCsv(csv(head, 'TEST-CO-001,9999999999,2027-03-02 09:00,2027-03-10'),
+    ctx({ store: I.emptyIntakeStore(), companyBizNo: BIZ }));
+  const rec = r.records[0];
+  assert.equal(rec.companyId, null);
+  assert.equal(rec.companyIdRaw, 'TEST-CO-001');
+  assert.equal(rec.bizCheck, '불일치');
+  assert.equal(rec.status, '확인 필요');
+  assert.equal(rec.assignable, false);
+  assert.ok(codes(rec).includes('biz_mismatch'));
+});
+
+test('no 사업자번호 in the response: link stays on 업체고유번호 and nothing is checked', () => {
+  const r = I.importCsv(csv(HEAD, 'TEST-CO-001,2027-03-02 09:00,2027-03-10,,,,'),
+    ctx({ store: I.emptyIntakeStore(), companyBizNo: BIZ }));
+  assert.equal(r.records[0].companyId, 'TEST-CO-001');
+  assert.equal(r.records[0].bizCheck, '미입력');
+  assert.equal(r.records[0].status, '정상');
+});
+
+test('a 사업자번호 that cannot be checked is kept with a warning, not blocked', () => {
+  const head = '업체고유번호,사업자번호,타임스탬프,희망일1';
+  // 카드에 사업자번호가 없는 업체 (TEST-CO-003), 원본 목록을 못 읽은 경우 (companyBizNo 없음)
+  const noCardBiz = I.importCsv(csv(head, 'TEST-CO-003,1234567890,2027-03-02 09:00,2027-03-10'),
+    ctx({ store: I.emptyIntakeStore(), companyBizNo: BIZ }));
+  assert.equal(noCardBiz.records[0].companyId, 'TEST-CO-003');
+  assert.equal(noCardBiz.records[0].bizCheck, '대조 불가');
+  assert.equal(noCardBiz.records[0].status, '정상');
+  const noSource = I.importCsv(csv(head, 'TEST-CO-001,1234567890,2027-03-02 09:00,2027-03-10'),
+    ctx({ store: I.emptyIntakeStore() }));
+  assert.equal(noSource.records[0].bizCheck, '대조 불가');
+  assert.equal(noSource.records[0].companyId, 'TEST-CO-001');
+});
+
+test('a malformed 사업자번호 is reported as a warning and does not block', () => {
+  const head = '업체고유번호,사업자번호,타임스탬프,희망일1';
+  const r = I.importCsv(csv(head, 'TEST-CO-001,12345,2027-03-02 09:00,2027-03-10'),
+    ctx({ store: I.emptyIntakeStore(), companyBizNo: BIZ }));
+  assert.equal(r.records[0].bizCheck, '대조 불가');
+  assert.ok(codes(r.records[0]).includes('biz_format'));
+  assert.equal(r.records[0].status, '정상');
+});
+
+test('manual entry with a mismatched 사업자번호 is refused and nothing is saved', () => {
+  const r = I.addManualResponse(I.emptyIntakeStore(),
+    { '업체고유번호': 'TEST-CO-001', '사업자번호': '9999999999', '회신일시': '2027-03-02 09:00', '희망일1': '2027-03-10' },
+    ctx({ companyBizNo: BIZ }));
+  assert.equal(r.ok, false);
+  assert.ok(r.errors.some((e) => e.code === 'biz_mismatch'));
+  assert.equal(r.store.responses.length, 0);
 });
 
 // ---------- 회신 순서 · 중복 ----------
@@ -317,4 +392,24 @@ test('manual entry for a company that already has a response is saved as 중복 
   assert.equal(second.record.duplicateOf, first.record.responseId);
   assert.equal(second.warnings[0].code, 'duplicate_company_year');
   assert.equal(second.store.responses.length, 2);
+});
+
+test('a duplicate response is 중복 의심 and is never assignable; the earlier one is kept and stays as it was', () => {
+  const first = I.importCsv(csv(HEAD, 'TEST-CO-001,2027-03-02 09:00,2027-03-10,,,,'), ctx({ store: I.emptyIntakeStore(), importBatchId: 'B1' }));
+  const second = I.importCsv(csv(HEAD, 'TEST-CO-001,2027-03-03 09:00,2027-03-11,,,,'), ctx({ store: first.store, importBatchId: 'B2' }));
+  const recs = second.store.responses;
+  const dupe = recs.find((r) => r.status === '중복 의심');
+  assert.ok(dupe, 'the later response is 중복 의심');
+  assert.equal(dupe.assignable, false);
+  assert.equal(recs.length, 2, 'both responses are kept');
+});
+
+test('a manual duplicate is saved as 중복 의심 and is not assignable', () => {
+  const first = I.addManualResponse(I.emptyIntakeStore(),
+    { '업체고유번호': 'TEST-CO-002', '회신일시': '2027-02-20 10:00', '희망일1': '2027-03-10' }, ctx());
+  const second = I.addManualResponse(first.store,
+    { '업체고유번호': 'TEST-CO-002', '회신일시': '2027-02-21 10:00', '희망일1': '2027-03-11' }, ctx());
+  assert.equal(second.ok, true);
+  assert.equal(second.record.status, '중복 의심');
+  assert.equal(second.record.assignable, false);
 });
