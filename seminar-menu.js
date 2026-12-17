@@ -12,13 +12,27 @@
   var KEY = 'shin2-seminar-v1';
   var BROKEN_PREFIX = 'shin2-seminar-v1-broken-';
   var ACTOR_KEY = 'shin2-seminar-actor';
+  // 메뉴는 미리보기 화면의 10개 항목 순서를 따른다. live=false 항목은 아직 구현되지 않은 자리표시이며
+  // 동작하는 것처럼 보이지 않도록 "준비 중" 표시와 설명만 보여준다.
   var TAB_LIST = [
-    { key: 'overview', label: '개요' },
-    { key: 'targets', label: '대상 업체' },
-    { key: 'staff', label: '참여 인원' },
-    { key: 'history', label: '변경 이력' },
-    { key: 'data', label: '데이터·시트' }
+    { key: 'overview', label: '통합 현황', live: true },
+    { key: 'plan', label: '세미나 기획', live: true },
+    { key: 'targets', label: '대상 업체', live: true },
+    { key: 'mail', label: '메일·질문서', live: false },
+    { key: 'staff', label: '담당자 관리', live: true },
+    { key: 'assign', label: '일정·자동배정', live: false },
+    { key: 'visit', label: '방문·후속 관리', live: false },
+    { key: 'analysis', label: '성과 분석', live: false },
+    { key: 'archive', label: '연도별 아카이브', live: false },
+    { key: 'data', label: '운영 설정', live: true }
   ];
+  var WIP = {
+    mail: { title: '메일·질문서', scope: ['연도별 메일 템플릿과 실제 발송 원문 보존', '발송 이력을 세미나 전용 저장소에 분리', '미리보기, 발송 실패 관리, 미회신 업체 필터', '일정 확정·변경 안내'], note: '외부 업체 메일 발송은 별도 승인 전까지 실행하지 않습니다.' },
+    assign: { title: '일정·자동배정', scope: ['2인 1조 필수, 담당자 하루 최대 2건', '희망일 1~3순위 반영, 세미나 일정 중복 방지', '관리자 최종 승인 후에만 확정', '카카오 지도 기반 동선과 예상 이동시간'], note: '배정 결과는 관리자가 승인하기 전까지 확정되지 않습니다.' },
+    visit: { title: '방문·후속 관리', scope: ['실제 참석·미참석 관리, 대표·임원 참석 여부', '방문 결과와 인사이트, 후속 조치와 기한 초과 알림', '업체별 통합 타임라인'], note: '기존 잔디 알림을 재사용할 예정입니다.' },
+    analysis: { title: '성과 분석 (세미나 전용)', scope: ['참석·미참석 업체의 L2·L3 활동 비율 비교', '전후 30·60·90·180·365일 관찰 기간 선택 (기본 90일)', '신규 활성·기존 유지·비활성 전환·지속 비활성 구분'], note: '기존 KPI(MK1~3)와 다른 세미나 전용 지표입니다. 원장 데이터가 연결되기 전까지 "미수집"으로 표시됩니다.' },
+    archive: { title: '연도별 아카이브', scope: ['세미나 시작 전·종료 시점·종료 후 30~365일 스냅샷 보존', '수집 시각, 집계 기준, 데이터 기준일 기록', '미수집 경고와 관리자 수동 수집'], note: '자동 수집은 Cloud Functions 없이 가능한 방식만 사용합니다.' }
+  };
   var FILTERS = ['all', '진행 대상', '제외', '대기'];
   var SHEET_JOBS = [
     { key: 'plan', tab: Core.TABS.plan.name },
@@ -111,8 +125,16 @@
   }
   function navHtml() {
     return TAB_LIST.map(function (t) {
-      return '<button type="button" data-act="nav" data-tab="' + t.key + '"' + (ui.tab === t.key ? ' aria-current="page"' : '') + '>' + esc(t.label) + '</button>';
+      var badge = t.live ? '' : ' <span class="sem-badge">준비 중</span>';
+      return '<button type="button" data-act="nav" data-tab="' + t.key + '"' + (ui.tab === t.key ? ' aria-current="page"' : '') + '>' + esc(t.label) + badge + '</button>';
     }).join('');
+  }
+  function wipHtml(key) {
+    var w = WIP[key];
+    return '<div class="sem-panel sem-wip"><h3>' + esc(w.title) + ' <span class="sem-badge">준비 중</span></h3>' +
+      '<p>아직 구현되지 않은 기능입니다. 아래 기능은 동작하지 않으며 설계 범위만 표시합니다.</p>' +
+      '<ul class="sem-warn">' + w.scope.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' +
+      '<p class="sem-hint">' + esc(w.note) + '</p></div>';
   }
   function msgHtml() {
     if (!ui.msg) return '';
@@ -145,7 +167,7 @@
       '</form>';
   }
 
-  function overviewHtml(sem) {
+  function overviewHtml(sem, part) {
     var sum = Core.summarize(store, sem['세미나ID']);
     var cards = '<div class="sem-cards">' +
       card(sum.targets.total, '대상 업체') + card(sum.targets.진행대상, '진행 대상') +
@@ -174,7 +196,8 @@
     var createPart = ui.creating
       ? createFormHtml()
       : '<div class="sem-actions"><button type="button" data-act="toggle-create">새 세미나 만들기 · 기획 복제</button></div>';
-    return cards + warnBox + planForm + createPart;
+    // part 'plan'이면 세미나 기획(정보 수정·새로 만들기)만, 기본은 통합 현황 카드와 확인할 점만 보여준다.
+    return part === 'plan' ? planForm + createPart : cards + warnBox;
   }
   function card(n, label) { return '<div class="sem-card"><b>' + esc(n) + '</b><span>' + esc(label) + '</span></div>'; }
 
@@ -269,10 +292,11 @@
   function bodyHtml(sem) {
     if (!sem) return '<div class="sem-panel"><p>아직 만든 세미나가 없습니다.</p></div>' + createFormHtml();
     var t = ui.tab;
+    if (t === 'plan') return overviewHtml(sem, 'plan');
     if (t === 'targets') return targetsHtml(sem);
     if (t === 'staff') return staffHtml(sem);
-    if (t === 'history') return historyHtml(sem);
-    if (t === 'data') return dataHtml();
+    if (t === 'data') return dataHtml() + historyHtml(sem);
+    if (WIP[t]) return wipHtml(t);
     return overviewHtml(sem);
   }
 
