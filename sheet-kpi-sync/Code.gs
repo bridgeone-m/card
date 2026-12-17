@@ -10,6 +10,7 @@
  * 요청 형식: POST { idToken, action, rows: [...] }
  *   쓰기: upsertCompanies | appendStageEvents | appendUsage
  *   읽기 전용(시트를 바꾸지 않음): listCompanyIds | verifySummary
+ *   세미나(세미나_* 탭만. 기존 4개 탭은 거절): seminarEnsureTabs | seminarUpsertRows({tab, rows}) | seminarReadRows({tab})
  */
 
 var TAB_COMPANY = '업체별 종합현황';
@@ -63,6 +64,9 @@ function handleRequest(body) {
       readLock.releaseLock();
     }
   }
+
+  // 세미나 액션은 자체 잠금과 검사를 쓰므로 아래 rows 검사보다 먼저 보낸다(인증은 위에서 끝났다).
+  if (SEMINAR_ACTIONS.indexOf(body.action) >= 0) return handleSeminar(body);
 
   var rows = Array.isArray(body.rows) ? body.rows : [];
   if (rows.length === 0 || rows.length > MAX_ROWS_PER_CALL) return { ok: false, code: 'BAD_BATCH' };
@@ -221,6 +225,20 @@ function keyIndex(data, keyCol) {
   return index;
 }
 
+// 세미나 탭 전용 쓰기. 쓰기 전에 (1) 필요한 만큼 행을 늘리고 (2) 쓸 칸을 기본 형식으로 맞춘다.
+// 글자 형식은 sheetText가 작은따옴표로 정한다(텍스트 형식 '@'은 수식 계산을 막지 못했다).
+function writeSeminarBlock(sheet, width, from, data) {
+  var part = data.slice(from);
+  if (part.length === 0) return;
+  var top = from + 2, bottom = top + part.length - 1;
+  var maxRows = sheet.getMaxRows();
+  if (bottom > maxRows) sheet.insertRowsAfter(maxRows, bottom - maxRows);
+  var range = sheet.getRange(top, 1, part.length, width);
+  range.setNumberFormat('General');
+  // 블록 안의 모든 칸을 다시 쓰므로, 기존 칸도 같은 규칙으로 맞춘다(읽어 온 "2028"이 숫자로 바뀌지 않도록).
+  range.setValues(part.map(function (r) { return r.map(sheetText); }));
+}
+
 // data[from]부터 끝까지를 시트의 같은 자리에 한 번의 쓰기로 적는다.
 function writeBlock(sheet, width, from, data) {
   var part = data.slice(from);
@@ -294,6 +312,191 @@ function setupSheets() {
   kpi.getRange(2, 1, rows.length, 5).setValues(rows.map(function (r) { return r.slice(0, 5); }));
   kpi.getRange(rows.length + 3, 1).setValue('주의: 건수는 요청 기록 기준이며 업체·단지·공종 단위 KPI2(기회)와 다릅니다. KPI2 60일 값은 팀장님 CSV에서 F열에 입력하세요.');
   return { ok: true, tabs: [TAB_COMPANY, TAB_EVENT, TAB_USAGE, TAB_KPI] };
+}
+
+// ── 찾아가는 세미나: 세미나_* 탭만 다룬다. 기존 4개 탭과 위의 동기화 로직은 건드리지 않는다. ──
+var SEMINAR_ACTIONS = ['seminarEnsureTabs', 'seminarUpsertRows', 'seminarReadRows'];
+var SEMINAR_READ_CAP = 20000;
+var SEMINAR_PROTECTED = [TAB_COMPANY, TAB_EVENT, TAB_USAGE, TAB_KPI];
+// 허용 탭과 머리글(열 순서 고정, 1열은 기록ID). 이 목록에 없는 탭은 세미나 액션으로 쓰지 않는다.
+var SEMINAR_HEADERS = {
+  '세미나_기획': ['기록ID', '세미나ID', '연도', '세미나명', '시작일', '종료일', '운영상태', '운영정책메모', '기본방문시작', '기본방문종료', '세미나소요분', '개인별하루최대', '복제원본ID', '생성일시', '수정일시', '생성자', '수정자', '데이터버전'],
+  '세미나_대상업체': ['기록ID', '세미나ID', '연도', '업체고유번호', 'B2B코드', '업체명_스냅샷', '지역_스냅샷', '대상여부', '제외사유', '질문서상태', '일정상태', '참석상태', '경영진참석', '추가일시', '수정일시', '생성자', '수정자', '데이터버전'],
+  '세미나_참여인원': ['기록ID', '세미나ID', '연도', '담당자ID', '담당자명', '참여여부', '참여가능시작일', '참여가능종료일', '배정제외일', '생성일시', '수정일시', '생성자', '수정자', '데이터버전'],
+  '세미나_변경이력': ['기록ID', '세미나ID', '연도', '대상구분', '대상ID', '작업', '변경전', '변경후', '사유', '변경자', '변경시각']
+};
+
+function handleSeminar(body) {
+  if (body.action === 'seminarEnsureTabs') return withScriptLock(seminarEnsureTabs);
+  if (body.action === 'seminarUpsertRows') return seminarUpsertRows(body);
+  return seminarReadRows(body);
+}
+
+// 스크립트 잠금을 잡고 fn을 실행한다. 잠금을 못 잡으면 시트를 건드리지 않고 LOCK_BUSY를 돌려준다.
+function withScriptLock(fn) {
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(LOCK_WAIT_MS);
+  } catch (err) {
+    return { ok: false, code: 'LOCK_BUSY', message: '다른 작업이 진행 중입니다. 잠시 후 다시 시도하세요.' };
+  }
+  try {
+    return fn();
+  } finally {
+    // 쓰기를 시트에 먼저 반영하고 잠금을 푼다. 그렇지 않으면 다음 요청이 옛 값을 읽어 같은 기록ID가 두 행이 될 수 있다(검사 j).
+    SpreadsheetApp.flush();
+    lock.releaseLock();
+  }
+}
+
+// 탭 이름 검사. 기존 4개 탭은 PROTECTED_TAB, 허용 목록 밖은 TAB_NOT_ALLOWED. 통과하면 null.
+function seminarTabError(tab) {
+  if (SEMINAR_PROTECTED.indexOf(tab) >= 0) {
+    return { ok: false, code: 'PROTECTED_TAB', message: '기존 고객관리카드 탭은 세미나 액션으로 쓸 수 없습니다.' };
+  }
+  if (typeof tab !== 'string' || !hasOwn(SEMINAR_HEADERS, tab)) {
+    return { ok: false, code: 'TAB_NOT_ALLOWED', message: '허용되지 않은 탭입니다. 세미나_기획, 세미나_대상업체, 세미나_참여인원, 세미나_변경이력만 쓸 수 있습니다.' };
+  }
+  return null;
+}
+
+// 머리글이 기대값과 정확히 같고, 머리글 바깥 열에 내용이 없을 때만 true.
+function seminarHeaderOk(sheet, headers) {
+  if (sheet.getMaxColumns() < headers.length || sheet.getLastColumn() > headers.length) return false;
+  var have = sheet.getRange(1, 1, 1, headers.length).getValues()[0];
+  return headers.every(function (h, i) { return cell(have[i]) === h; });
+}
+
+// 세미나 탭 4개를 만든다. 이미 있으면 내용을 바꾸지 않고, 머리글이 다르면 mismatch로만 알린다.
+function seminarEnsureTabs() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var created = [], existing = [], mismatch = [];
+  Object.keys(SEMINAR_HEADERS).forEach(function (name) {
+    var headers = SEMINAR_HEADERS[name];
+    var sheet = ss.getSheetByName(name);
+    if (!sheet) {
+      sheet = ss.insertSheet(name);
+      sheet.getRange(1, 1, sheet.getMaxRows(), headers.length).setNumberFormat('@');
+      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      sheet.setFrozenRows(1);
+      created.push(name);
+    } else if (seminarHeaderOk(sheet, headers)) {
+      existing.push(name);
+    } else {
+      mismatch.push(name);
+    }
+  });
+  return { ok: true, created: created, existing: existing, mismatch: mismatch };
+}
+
+// 행 묶음 저장. 기록ID가 같으면 그 행을 고치고(행에 없는 열은 그대로 둔다), 없으면 아래에 붙인다. 행은 지우지 않는다.
+// 검사를 모두 통과해야 쓰고, 쓰기는 한 번에 한다. total은 쓴 뒤 탭의 기록 수다.
+function seminarUpsertRows(body) {
+  var tabErr = seminarTabError(body.tab);
+  if (tabErr) return tabErr;
+  var name = body.tab;
+  var headers = SEMINAR_HEADERS[name];
+  var rows = Array.isArray(body.rows) ? body.rows : [];
+  if (rows.length === 0 || rows.length > MAX_ROWS_PER_CALL) {
+    return { ok: false, code: 'BAD_BATCH', message: '한 번에 1~' + MAX_ROWS_PER_CALL + '행까지 보낼 수 있습니다.' };
+  }
+  var rowErr = seminarBadRow(rows, headers);
+  if (rowErr) return rowErr;
+
+  return withScriptLock(function () {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+    if (!sheet) return { ok: false, code: 'TAB_MISSING', message: '세미나 탭이 없습니다. seminarEnsureTabs를 먼저 실행하세요.' };
+    if (!seminarHeaderOk(sheet, headers)) return { ok: false, code: 'HEADER_MISMATCH', message: '"' + name + '" 탭의 머리글이 기대값과 다릅니다.' };
+
+    var data = readBlock(sheet, headers.length);
+    var index = Object.create(null);
+    data.forEach(function (r, i) {
+      var k = seminarKey(r[0]);
+      if (k !== '') index[k] = i;
+    });
+    var inserted = 0, updated = 0, from = -1;
+    rows.forEach(function (row) {
+      var key = seminarKey(row['기록ID']);
+      var at = index[key];
+      if (at !== undefined) {
+        headers.forEach(function (h, i) {
+          if (hasOwn(row, h)) data[at][i] = cell(row[h]);
+        });
+        updated++;
+      } else {
+        data.push(headers.map(function (h) { return hasOwn(row, h) ? cell(row[h]) : ''; }));
+        at = data.length - 1;
+        index[key] = at;
+        inserted++;
+      }
+      if (from < 0 || at < from) from = at;
+    });
+    if (from >= 0) writeSeminarBlock(sheet, headers.length, from, data);
+    var total = data.filter(function (r) { return seminarKey(r[0]) !== ''; }).length;
+    return { ok: true, inserted: inserted, updated: updated, total: total };
+  });
+}
+
+// 탭 전체를 객체 배열로 돌려준다(빈 행 제외, 최대 SEMINAR_READ_CAP행). 탭이 없으면 빈 목록.
+function seminarReadRows(body) {
+  var tabErr = seminarTabError(body.tab);
+  if (tabErr) return tabErr;
+  var name = body.tab;
+  var headers = SEMINAR_HEADERS[name];
+  return withScriptLock(function () {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+    if (!sheet) return { ok: true, rows: [], truncated: false };
+    if (!seminarHeaderOk(sheet, headers)) return { ok: false, code: 'HEADER_MISMATCH', message: '"' + name + '" 탭의 머리글이 기대값과 다릅니다.' };
+    var data = readBlock(sheet, headers.length);
+    var out = [], truncated = false;
+    for (var i = 0; i < data.length; i++) {
+      var r = data[i];
+      if (isBlankRow(r)) continue;
+      if (out.length === SEMINAR_READ_CAP) { truncated = true; break; }
+      var obj = {};
+      headers.forEach(function (h, j) { obj[h] = r[j]; });
+      out.push(obj);
+    }
+    return { ok: true, rows: out, truncated: truncated };
+  });
+}
+
+// 행 묶음 형식 검사. 문제가 있으면 오류 객체, 없으면 null.
+function seminarBadRow(rows, headers) {
+  for (var i = 0; i < rows.length; i++) {
+    var row = rows[i], n = i + 1, msg = null;
+    if (!row || typeof row !== 'object' || Array.isArray(row)) {
+      msg = '객체여야 합니다.';
+    } else if (typeof row['기록ID'] !== 'string' || row['기록ID'].trim() === '') {
+      msg = '기록ID가 비어 있습니다.';
+    } else if (headers.some(function (h) { return row[h] !== null && typeof row[h] === 'object'; })) {
+      msg = '값은 글자·숫자·불리언이어야 합니다.';
+    }
+    if (msg) return { ok: false, code: 'BAD_ROW', message: n + '번째 행: ' + msg };
+  }
+  return null;
+}
+
+// 기록ID 비교용 키. 시트가 앞의 작은따옴표를 남기는 경우에도 같은 키로 맞춘다.
+function seminarKey(v) {
+  return cell(v).replace(/^'/, '');
+}
+
+// 시트에 쓰는 글자. 수식(=, +, -, @로 시작)이나 날짜·숫자로 바뀔 수 있는 글자는 앞에 작은따옴표를 붙인다.
+// 세미나 탭 칸은 '텍스트 형식(@)'이 아니라 기본 형식으로 쓴다. 텍스트 형식으로는 수식 계산을 막지 못했다(검사 q).
+// 기본 형식 칸에서는 작은따옴표가 글자로 남지 않고 숨겨진다. 이 방식이 실제 시트에서 맞는지는 테스트 시트 검사로 확인한다.
+function sheetText(v) {
+  var s = cell(v);
+  if (s === '') return s;
+  return (/^\s*[=+\-@]/.test(s) || /\d/.test(s)) ? "'" + s : s;
+}
+
+function isBlankRow(r) {
+  return r.every(function (v) { return cell(v) === ''; });
+}
+
+function hasOwn(o, k) {
+  return Object.prototype.hasOwnProperty.call(o, k);
 }
 
 // Firebase 로그인 토큰 확인: accounts:lookup 이 사용자 정보를 돌려주면 유효하다. 웹 API 키는 공개 값이다.

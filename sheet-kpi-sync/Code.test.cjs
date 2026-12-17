@@ -9,8 +9,20 @@ const vm = require('vm');
 const SRC = fs.readFileSync(path.join(__dirname, 'Code.gs'), 'utf8');
 const CARD_UID = 'card-shared-uid';
 
+// 칸의 형식(가장 마지막에 지정된 것)을 찾아, 그 칸에 쓰일 값을 돌려준다. 기본 형식이면 앞의 작은따옴표는 숨겨진다.
+function sheetStores(sheet, r, c, v) {
+  let fmt = 'General';
+  for (let k = sheet.formats.length - 1; k >= 0; k--) {
+    const f = sheet.formats[k];
+    if (r >= f.r0 && r <= f.r0 + f.nr - 1 && c >= f.c0 && c <= f.c0 + f.nc - 1) { fmt = f.fmt; break; }
+  }
+  if (typeof v === 'string' && v.charAt(0) === "'" && fmt !== '@') return v.slice(1);
+  return v;
+}
+
 function makeSheet(name) {
   const data = [];
+  let maxRows = 1000;
   const sheet = {
     name: name,
     data: data,
@@ -19,7 +31,15 @@ function makeSheet(name) {
       data.forEach((r, i) => { if (r && r.some((v) => v !== '' && v !== null && v !== undefined)) last = i + 1; });
       return last;
     },
-    getMaxRows() { return 1000; },
+    formats: [],
+    getMaxRows() { return maxRows; },
+    insertRowsAfter(after, n) { maxRows += n; return this; },
+    getMaxColumns() { return 26; },
+    getLastColumn() {
+      let last = 0;
+      data.forEach((r) => { if (r) r.forEach((v, j) => { if (v !== '' && v !== null && v !== undefined) last = Math.max(last, j + 1); }); });
+      return last;
+    },
     setFrozenRows() {},
     getRange(row, col, nRows, nCols) {
       const r0 = row, c0 = col, nr = nRows || 1, nc = nCols || 1;
@@ -41,14 +61,15 @@ function makeSheet(name) {
           return out;
         },
         setValues(vals) {
+          // 실제 시트를 흉내 낸다: 기본 형식 칸에서는 앞의 작은따옴표가 글자로 남지 않고 숨겨진다. '@' 칸에서는 남는다.
           vals.forEach((vr, i) => vr.forEach((v, j) => {
             fill(r0 + i, c0 + j);
-            data[r0 - 1 + i][c0 - 1 + j] = v;
+            data[r0 - 1 + i][c0 - 1 + j] = sheetStores(sheet, r0 + i, c0 + j, v);
           }));
           return this;
         },
         setValue(v) { fill(r0, c0); data[r0 - 1][c0 - 1] = v; return this; },
-        setNumberFormat() { return this; },
+        setNumberFormat(fmt) { sheet.formats.push({ r0: r0, c0: c0, nr: nr, nc: nc, fmt: fmt }); return this; },
         clear() {}
       };
     }
@@ -57,17 +78,23 @@ function makeSheet(name) {
 }
 
 function makeEnv(opts) {
-  const o = Object.assign({ uid: CARD_UID, lookupOk: true, props: {} }, opts || {});
+  const o = Object.assign({ uid: CARD_UID, lookupOk: true, props: {}, lockBusy: false }, opts || {});
   const props = Object.assign({ FIREBASE_API_KEY: 'mock-key', CARD_SHARED_UID: CARD_UID }, o.props);
   const tabs = new Map();
+  const locks = { acquired: 0, released: 0 };
   const spreadsheet = {
     getSheetByName(n) { return tabs.get(n) || null; },
     insertSheet(n) { const s = makeSheet(n); tabs.set(n, s); return s; }
   };
   const ctx = {
-    SpreadsheetApp: { getActiveSpreadsheet: () => spreadsheet },
+    SpreadsheetApp: { getActiveSpreadsheet: () => spreadsheet, flush: () => {} },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k in props ? props[k] : null) }) },
-    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    LockService: {
+      getScriptLock: () => ({
+        waitLock() { if (o.lockBusy) throw new Error('lock timeout (mock)'); locks.acquired++; },
+        releaseLock() { locks.released++; }
+      })
+    },
     UrlFetchApp: {
       fetch(url) {
         const users = o.lookupOk ? [{ localId: o.uid }] : [];
@@ -82,7 +109,7 @@ function makeEnv(opts) {
   };
   vm.createContext(ctx);
   vm.runInContext(SRC, ctx);
-  return { ctx, tabs };
+  return { ctx, tabs, locks };
 }
 
 function post(ctx, body) {
@@ -293,4 +320,291 @@ test('검증 요약: 업체별 삭제 여부·날짜 칸과 이력 탭 행 수�
   assert.equal(r.eventRows, 0);
   assert.equal(r.companies[0].name, undefined);
   assert.equal(JSON.stringify([...tabs.values()].map((s) => s.data)), before);
+});
+
+// ── 찾아가는 세미나 액션 ──
+const EXPECTED_HEADERS = {
+  '세미나_기획': ['기록ID', '세미나ID', '연도', '세미나명', '시작일', '종료일', '운영상태', '운영정책메모', '기본방문시작', '기본방문종료', '세미나소요분', '개인별하루최대', '복제원본ID', '생성일시', '수정일시', '생성자', '수정자', '데이터버전'],
+  '세미나_대상업체': ['기록ID', '세미나ID', '연도', '업체고유번호', 'B2B코드', '업체명_스냅샷', '지역_스냅샷', '대상여부', '제외사유', '질문서상태', '일정상태', '참석상태', '경영진참석', '추가일시', '수정일시', '생성자', '수정자', '데이터버전'],
+  '세미나_참여인원': ['기록ID', '세미나ID', '연도', '담당자ID', '담당자명', '참여여부', '참여가능시작일', '참여가능종료일', '배정제외일', '생성일시', '수정일시', '생성자', '수정자', '데이터버전'],
+  '세미나_변경이력': ['기록ID', '세미나ID', '연도', '대상구분', '대상ID', '작업', '변경전', '변경후', '사유', '변경자', '변경시각']
+};
+const SEMINAR_TABS = Object.keys(EXPECTED_HEADERS);
+const EXISTING_TABS = ['업체별 종합현황', '단계별 변경 이력', '서비스 이용 이력', '월별 KPI'];
+const PLAN = (over) => Object.assign({ '기록ID': 'P-1', '세미나ID': 'S-2026', '연도': '2026', '세미나명': '2026 상반기', '시작일': '2026-03-01', '종료일': '2026-03-31', '운영상태': '준비', '개인별하루최대': '2' }, over || {});
+const sem = (ctx, body) => post(ctx, Object.assign({ idToken: 'x' }, body));
+const PLAN_TAB = '세미나_기획';
+
+test('세미나 탭 생성: 없는 탭만 만들고, 머리글은 명세 순서이며, 데이터 열은 텍스트 형식이다', () => {
+  const { ctx, tabs } = makeEnv();
+  assert.deepEqual(sem(ctx, { action: 'seminarEnsureTabs' }), { ok: true, created: SEMINAR_TABS, existing: [], mismatch: [] });
+  for (const name of SEMINAR_TABS) {
+    const sheet = tabs.get(name);
+    assert.deepEqual(sheet.data[0], EXPECTED_HEADERS[name], name);
+    const fmt = sheet.formats.find((f) => f.c0 === 1 && f.nc >= EXPECTED_HEADERS[name].length);
+    assert.equal(fmt && fmt.fmt, '@', name);
+  }
+  assert.equal(tabs.size, 4);
+});
+
+test('세미나 탭 생성을 다시 실행해도 기존 탭은 existing으로 보고하고 내용은 그대로다', () => {
+  const { ctx, tabs } = makeEnv();
+  sem(ctx, { action: 'seminarEnsureTabs' });
+  const before = JSON.stringify([...tabs.values()].map((s) => s.data));
+  assert.deepEqual(sem(ctx, { action: 'seminarEnsureTabs' }), { ok: true, created: [], existing: SEMINAR_TABS, mismatch: [] });
+  assert.equal(JSON.stringify([...tabs.values()].map((s) => s.data)), before);
+});
+
+test('세미나 탭 생성은 이미 있는 세미나 탭을 바꾸지 않는다(머리글이 다르면 mismatch로만 보고)', () => {
+  const { ctx, tabs } = makeEnv();
+  const plan = makeSheet('세미나_기획');
+  plan.data.push(['기록ID', '다른열'], ['P-1', '옛값']);
+  tabs.set('세미나_기획', plan);
+  const target = makeSheet('세미나_대상업체');
+  target.data.push(EXPECTED_HEADERS['세미나_대상업체'].slice(), ['T-1', 'S-1']);
+  tabs.set('세미나_대상업체', target);
+  const people = makeSheet('세미나_참여인원');
+  tabs.set('세미나_참여인원', people);
+  const before = JSON.stringify([plan.data, target.data, people.data]);
+  const r = sem(ctx, { action: 'seminarEnsureTabs' });
+  assert.deepEqual(r.mismatch, ['세미나_기획', '세미나_참여인원']);
+  assert.deepEqual(r.existing, ['세미나_대상업체']);
+  assert.deepEqual(r.created, ['세미나_변경이력']);
+  assert.equal(JSON.stringify([plan.data, target.data, people.data]), before);
+});
+
+test('머리글이 같아도 머리글 바깥 열에 내용이 있으면 mismatch이고 건드리지 않는다', () => {
+  const { ctx, tabs } = makeEnv();
+  const log = makeSheet('세미나_변경이력');
+  log.data.push(EXPECTED_HEADERS['세미나_변경이력'].concat(['메모']));
+  tabs.set('세미나_변경이력', log);
+  const before = JSON.stringify(log.data);
+  assert.deepEqual(sem(ctx, { action: 'seminarEnsureTabs' }).mismatch, ['세미나_변경이력']);
+  assert.equal(JSON.stringify(log.data), before);
+});
+
+test('세미나 탭 생성은 기존 4개 탭을 건드리지 않는다', () => {
+  const { ctx, tabs } = makeEnv();
+  ctx.setupSheets();
+  post(ctx, { idToken: 'x', action: 'upsertCompanies', rows: [COMPANY_ROW()] });
+  const snap = () => JSON.stringify(EXISTING_TABS.map((n) => tabs.get(n).data));
+  const before = snap();
+  sem(ctx, { action: 'seminarEnsureTabs' });
+  assert.equal(snap(), before);
+});
+
+test('탭 이름 화이트리스트: 기존 4개 탭은 PROTECTED_TAB, 목록 밖 이름은 TAB_NOT_ALLOWED로 세 액션 모두 거절하고 시트를 만들지 않는다', () => {
+  const { ctx, tabs } = makeEnv();
+  ctx.setupSheets();
+  const before = JSON.stringify(EXISTING_TABS.map((n) => tabs.get(n).data));
+  const names = EXISTING_TABS.concat(['세미나_기획_사본', '세미나기획', ' 세미나_기획', '', undefined]);
+  for (const tab of names) {
+    const want = EXISTING_TABS.includes(tab) ? 'PROTECTED_TAB' : 'TAB_NOT_ALLOWED';
+    assert.equal(sem(ctx, { action: 'seminarUpsertRows', tab, rows: [PLAN()] }).code, want, String(tab));
+    assert.equal(sem(ctx, { action: 'seminarReadRows', tab }).code, want, String(tab));
+  }
+  assert.equal(JSON.stringify(EXISTING_TABS.map((n) => tabs.get(n).data)), before);
+  assert.equal(tabs.size, 4);
+});
+
+test('업서트: 기록ID가 같으면 그 행을 고치고(중복 없음), 없으면 붙이며, 행은 지우지 않는다', () => {
+  const { ctx, tabs } = makeEnv();
+  sem(ctx, { action: 'seminarEnsureTabs' });
+  const sheet = tabs.get(PLAN_TAB);
+  assert.deepEqual(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({ '기록ID': 'P-1' }), PLAN({ '기록ID': 'P-2', '세미나명': '두번째' })] }),
+    { ok: true, inserted: 2, updated: 0, total: 2 });
+  assert.deepEqual(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({ '기록ID': 'P-1', '세미나명': '수정됨' }), PLAN({ '기록ID': 'P-3' })] }),
+    { ok: true, inserted: 1, updated: 1, total: 3 });
+  assert.equal(sheet.getLastRow(), 4);
+  assert.deepEqual(sheet.data.slice(1).map((r) => r[0]), ['P-1', 'P-2', 'P-3']);
+  assert.equal(sheet.data[1][3], '수정됨');
+  assert.equal(sheet.data[2][3], '두번째');
+});
+
+test('업서트: 행에 없는 열은 기존 값을 두고, 머리글에 없는 키는 무시한다', () => {
+  const { ctx, tabs } = makeEnv();
+  sem(ctx, { action: 'seminarEnsureTabs' });
+  const sheet = tabs.get(PLAN_TAB);
+  sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({ '기록ID': 'P-1', '생성일시': '2026-01-01 09:00' })] });
+  sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [{ '기록ID': 'P-1', '세미나명': '변경', '없는키': '쓰면안됨' }] });
+  const row = sheet.data[1];
+  assert.equal(row[EXPECTED_HEADERS[PLAN_TAB].indexOf('생성일시')], '2026-01-01 09:00');
+  assert.equal(row[3], '변경');
+  assert.equal(row[4], '2026-03-01');
+  assert.ok(!sheet.data.some((r) => r.includes('쓰면안됨')));
+});
+
+test('업서트: 수식처럼 보이는 글자도 작은따옴표 없이 그대로 쓰고, 쓰는 칸은 텍스트 형식으로 맞춘다', () => {
+  const { ctx, tabs } = makeEnv();
+  sem(ctx, { action: 'seminarEnsureTabs' });
+  const sheet = tabs.get(PLAN_TAB);
+  sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({
+    '기록ID': 'P-E1', '세미나명': '=HYPERLINK(1)', '운영정책메모': '+1 행사', '시작일': '-3',
+    '종료일': '@SUM(A1)', '세미나ID': ' =1+1', '운영상태': '일반 글자'
+  })] });
+  const row = sheet.data[1];
+  const at = (h) => row[EXPECTED_HEADERS[PLAN_TAB].indexOf(h)];
+  assert.equal(at('세미나명'), '=HYPERLINK(1)');
+  assert.equal(at('운영정책메모'), '+1 행사');
+  assert.equal(at('시작일'), '-3');
+  assert.equal(at('종료일'), '@SUM(A1)');
+  assert.equal(at('세미나ID'), ' =1+1');
+  // 쓴 칸(2행)은 텍스트 형식이어야 한다
+  assert.ok(sheet.formats.some((f) => f.fmt === 'General' && f.r0 <= 2 && f.r0 + f.nr - 1 >= 2), 'written row is plain-formatted so the apostrophe is hidden');
+  assert.equal(at('운영상태'), '일반 글자');
+  assert.equal(at('연도'), '2026');
+});
+
+test('업서트: 수식 글자로 시작하는 기록ID도 같은 행으로 맞춘다(시트가 작은따옴표를 숨기든 남기든)', () => {
+  const { ctx, tabs } = makeEnv();
+  sem(ctx, { action: 'seminarEnsureTabs' });
+  const sheet = tabs.get(PLAN_TAB);
+  assert.deepEqual(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({ '기록ID': '-K1' })] }), { ok: true, inserted: 1, updated: 0, total: 1 });
+  assert.deepEqual(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({ '기록ID': '-K1', '세미나명': '수정' })] }), { ok: true, inserted: 0, updated: 1, total: 1 });
+  // 시트가 작은따옴표를 숨겨 값만 "-K2"로 돌려주는 경우를 흉내 낸다.
+  sheet.data[1][0] = '-K2';
+  assert.deepEqual(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({ '기록ID': '-K2', '세미나명': '다시' })] }), { ok: true, inserted: 0, updated: 1, total: 1 });
+  assert.equal(sheet.getLastRow(), 2);
+  assert.equal(sheet.data[1][3], '다시');
+});
+
+test('업서트: 한 묶음에 같은 기록ID가 두 번 오면 한 행으로 합친다', () => {
+  const { ctx, tabs } = makeEnv();
+  sem(ctx, { action: 'seminarEnsureTabs' });
+  const sheet = tabs.get(PLAN_TAB);
+  assert.deepEqual(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({ '기록ID': 'P-9' }), PLAN({ '기록ID': 'P-9', '세미나명': '나중' })] }),
+    { ok: true, inserted: 1, updated: 1, total: 1 });
+  assert.equal(sheet.getLastRow(), 2);
+  assert.equal(sheet.data[1][3], '나중');
+});
+
+test('업서트: 한 번에 200행까지 받고, 201행이나 빈 묶음은 BAD_BATCH로 거절하며 아무것도 쓰지 않는다', () => {
+  const { ctx, tabs } = makeEnv();
+  sem(ctx, { action: 'seminarEnsureTabs' });
+  const sheet = tabs.get(PLAN_TAB);
+  const rows = [];
+  for (let i = 0; i < 201; i++) rows.push(PLAN({ '기록ID': 'B' + i }));
+  assert.equal(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows }).code, 'BAD_BATCH');
+  assert.equal(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [] }).code, 'BAD_BATCH');
+  assert.equal(sheet.getLastRow(), 1);
+  assert.deepEqual(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: rows.slice(0, 200) }), { ok: true, inserted: 200, updated: 0, total: 200 });
+  assert.equal(sheet.getLastRow(), 201);
+});
+
+test('업서트: 기록ID가 없거나 비었거나 값이 객체면 묶음 전체를 거절하고 아무것도 쓰지 않는다', () => {
+  const { ctx, tabs } = makeEnv();
+  sem(ctx, { action: 'seminarEnsureTabs' });
+  const sheet = tabs.get(PLAN_TAB);
+  const ok = PLAN({ '기록ID': 'OK-1' });
+  const cases = [
+    [ok, PLAN({ '기록ID': '' })],
+    [ok, PLAN({ '기록ID': '   ' })],
+    [ok, { '세미나명': '키 없음' }],
+    [ok, PLAN({ '기록ID': 7 })],
+    [ok, PLAN({ '기록ID': 'OK-2', '세미나명': { a: 1 } })],
+    [ok, null]
+  ];
+  for (const rowsCase of cases) {
+    assert.equal(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: rowsCase }).code, 'BAD_ROW');
+  }
+  assert.equal(sheet.getLastRow(), 1);
+});
+
+test('업서트: 탭이 없으면 TAB_MISSING, 머리글이 다르면 HEADER_MISMATCH이고 쓰지 않는다', () => {
+  const { ctx, tabs } = makeEnv();
+  assert.equal(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN()] }).code, 'TAB_MISSING');
+  assert.equal(tabs.size, 0);
+  const sheet = makeSheet(PLAN_TAB);
+  sheet.data.push(['기록ID', '다른열'], ['P-1', '옛값']);
+  tabs.set(PLAN_TAB, sheet);
+  assert.equal(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN()] }).code, 'HEADER_MISMATCH');
+  assert.deepEqual(sheet.data, [['기록ID', '다른열'], ['P-1', '옛값']]);
+});
+
+test('읽기: 탭이 없으면 빈 목록이고 오류가 아니며 탭을 만들지 않는다', () => {
+  const { ctx, tabs } = makeEnv();
+  assert.deepEqual(sem(ctx, { action: 'seminarReadRows', tab: '세미나_참여인원' }), { ok: true, rows: [], truncated: false });
+  assert.equal(tabs.size, 0);
+});
+
+test('읽기: 빈 행은 건너뛰고, 머리글 이름을 키로 한 객체를 돌려준다', () => {
+  const { ctx, tabs } = makeEnv();
+  sem(ctx, { action: 'seminarEnsureTabs' });
+  sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({ '기록ID': 'P-1' }), PLAN({ '기록ID': 'P-2', '세미나명': '두번째' })] });
+  const sheet = tabs.get(PLAN_TAB);
+  sheet.data.splice(2, 0, []);
+  const r = sem(ctx, { action: 'seminarReadRows', tab: PLAN_TAB });
+  assert.equal(r.ok, true);
+  assert.equal(r.truncated, false);
+  assert.deepEqual(r.rows.map((x) => x['기록ID']), ['P-1', 'P-2']);
+  assert.equal(r.rows[1]['세미나명'], '두번째');
+  assert.deepEqual(Object.keys(r.rows[0]), EXPECTED_HEADERS[PLAN_TAB]);
+});
+
+test('읽기: 최대 20000행까지 돌려주고, 더 있으면 truncated를 true로 한다', () => {
+  const { ctx, tabs } = makeEnv();
+  sem(ctx, { action: 'seminarEnsureTabs' });
+  const sheet = tabs.get(PLAN_TAB);
+  for (let i = 0; i < 20000; i++) sheet.data.push(['K' + i]);
+  let r = sem(ctx, { action: 'seminarReadRows', tab: PLAN_TAB });
+  assert.equal(r.rows.length, 20000);
+  assert.equal(r.truncated, false);
+  sheet.data.push(['K20000']);
+  r = sem(ctx, { action: 'seminarReadRows', tab: PLAN_TAB });
+  assert.equal(r.rows.length, 20000);
+  assert.equal(r.truncated, true);
+  assert.equal(r.rows[19999]['기록ID'], 'K19999');
+});
+
+test('잠금을 못 잡으면 LOCK_BUSY로 끝내고 시트를 만들거나 쓰지 않는다', () => {
+  const { ctx, tabs, locks } = makeEnv({ lockBusy: true });
+  assert.equal(sem(ctx, { action: 'seminarEnsureTabs' }).code, 'LOCK_BUSY');
+  assert.equal(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN()] }).code, 'LOCK_BUSY');
+  assert.equal(sem(ctx, { action: 'seminarReadRows', tab: PLAN_TAB }).code, 'LOCK_BUSY');
+  assert.equal(tabs.size, 0);
+  assert.deepEqual(locks, { acquired: 0, released: 0 });
+});
+
+test('잠금은 잡은 만큼 푼다', () => {
+  const { ctx, locks } = makeEnv();
+  sem(ctx, { action: 'seminarEnsureTabs' });
+  sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN()] });
+  sem(ctx, { action: 'seminarReadRows', tab: PLAN_TAB });
+  assert.equal(locks.acquired, 3);
+  assert.equal(locks.released, 3);
+});
+
+test('세미나 액션도 같은 인증을 거친다: 토큰 없음·확인 실패는 AUTH, 공용 계정이 아니면 FORBIDDEN, 시트는 생기지 않는다', () => {
+  const bodies = [
+    { action: 'seminarEnsureTabs' },
+    { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN()] },
+    { action: 'seminarReadRows', tab: PLAN_TAB }
+  ];
+  for (const b of bodies) {
+    const noUser = makeEnv({ lookupOk: false });
+    assert.equal(post(noUser.ctx, Object.assign({ idToken: 'x' }, b)).code, 'AUTH', b.action);
+    assert.equal(post(noUser.ctx, b).code, 'AUTH', b.action);
+    assert.equal(noUser.tabs.size, 0, b.action);
+    const other = makeEnv({ uid: 'someone-else' });
+    assert.equal(post(other.ctx, Object.assign({ idToken: 'x' }, b)).code, 'FORBIDDEN', b.action);
+    assert.equal(other.tabs.size, 0, b.action);
+  }
+});
+
+test('업서트: 1,000행을 넘는 행도 쓰기 전에 행을 늘리고 텍스트 형식으로 쓴다', () => {
+  const { ctx, tabs } = makeEnv();
+  sem(ctx, { action: 'seminarEnsureTabs' });
+  const sheet = tabs.get(PLAN_TAB);
+  // 한 번에 200행까지이므로 여섯 번 나눠 1,200행을 쓴다.
+  for (let batch = 0; batch < 6; batch++) {
+    const rows = [];
+    for (let i = 0; i < 200; i++) rows.push(PLAN({ '기록ID': 'R' + (batch * 200 + i), '시작일': '2027-01-01' }));
+    assert.equal(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: rows }).ok, true);
+  }
+  assert.equal(sheet.getLastRow(), 1201, 'header + 1200 rows');
+  assert.ok(sheet.getMaxRows() >= 1201, 'sheet grew before writing past 1000 rows');
+  // 1001행 이후에 쓴 칸도 텍스트 형식 범위 안에 있어야 한다
+  assert.ok(sheet.formats.some((f) => f.fmt === 'General' && f.r0 <= 1201 && f.r0 + f.nr - 1 >= 1201), 'row 1201 is plain-formatted so the apostrophe is hidden');
+  // 날짜 문자열이 그대로 남아 있어야 한다(변환되지 않음)
+  assert.equal(sheet.data[1200][EXPECTED_HEADERS[PLAN_TAB].indexOf('시작일')], '2027-01-01');
 });

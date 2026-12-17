@@ -1,0 +1,76 @@
+/* 찾아가는 세미나 화면 — 모든 선택자는 .sem- / #seminarView 로 시작해 카드 기존 스타일과 겹치지 않는다. */
+#seminarView.sem-view {
+  position: fixed; left: 0; right: 0; bottom: 0; top: 52px; z-index: 850;
+  background: var(--bg); color: var(--text); display: flex; flex-direction: column; overflow: hidden;
+  font-size: 13.5px;
+}
+#seminarView.sem-view.is-off { display: none; }
+#seminarView .sem-head {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+  padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line);
+}
+#seminarView .sem-title { font-weight: 700; font-size: 15px; color: var(--navy); margin-right: 6px; }
+#seminarView .sem-inline { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); }
+#seminarView select, #seminarView input, #seminarView textarea {
+  font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text);
+}
+#seminarView textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+#seminarView .sem-close { margin-left: auto; }
+#seminarView button {
+  font: inherit; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--navy); cursor: pointer;
+}
+#seminarView button:hover { background: var(--soft-blue); }
+#seminarView button.sem-primary { background: var(--primary-navy); color: var(--surface); border-color: var(--primary-navy); }
+#seminarView button.sem-primary:hover { background: var(--navy-700); }
+#seminarView .sem-main { flex: 1; display: flex; min-height: 0; }
+#seminarView .sem-nav {
+  width: 184px; flex: 0 0 184px; background: var(--surface); border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; overflow-y: auto;
+}
+#seminarView .sem-nav button { text-align: left; border: none; background: transparent; padding: 8px 10px; border-radius: 6px; }
+#seminarView .sem-nav button[aria-current="page"] { background: var(--soft-blue-2); color: var(--navy); font-weight: 700; }
+#seminarView .sem-body { flex: 1; overflow: auto; padding: 14px 18px 40px; min-width: 0; }
+#seminarView .sem-msg { padding: 9px 12px; border-radius: 6px; margin-bottom: 12px; border: 1px solid transparent; }
+#seminarView .sem-msg-ok { background: #ecfdf3; border-color: #b7e4c7; color: #14532d; }
+#seminarView .sem-msg-err { background: var(--surface)1f2; border-color: #fecdd3; color: #9f1239; }
+#seminarView .sem-msg-info { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
+#seminarView .sem-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+#seminarView .sem-panel h3 { margin: 0 0 10px; font-size: 14px; color: var(--navy); }
+#seminarView .sem-panel p { margin: 6px 0; }
+#seminarView .sem-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 14px; }
+#seminarView .sem-grid label, #seminarView label { display: flex; flex-direction: column; gap: 4px; color: var(--text-muted); }
+#seminarView .sem-grid .sem-wide { grid-column: 1 / -1; }
+#seminarView .sem-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#seminarView .sem-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+#seminarView .sem-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+#seminarView .sem-hint { color: #64748b; font-size: 12.5px; margin: 6px 0; }
+#seminarView .sem-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px; }
+#seminarView .sem-card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+#seminarView .sem-card b { font-size: 20px; color: var(--navy); }
+#seminarView .sem-card span { color: #64748b; font-size: 12.5px; }
+#seminarView .sem-warn { margin: 0; padding-left: 18px; color: #7c2d12; }
+#seminarView .sem-table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+#seminarView .sem-table { width: 100%; border-collapse: collapse; }
+#seminarView .sem-table th, #seminarView .sem-table td { padding: 7px 9px; border-bottom: 1px solid #eef1f5; text-align: left; vertical-align: middle; white-space: nowrap; }
+#seminarView .sem-table th { background: #f8fafc; color: var(--text-muted); font-weight: 600; position: sticky; top: 0; }
+#seminarView .sem-table td.sem-note { white-space: normal; color: #64748b; max-width: 280px; }
+#seminarView .sem-table select, #seminarView .sem-table input { font-size: 12.5px; padding: 3px 6px; }
+#seminarView .sem-table input[name="excl"] { width: 220px; }
+
+@media (max-width: 760px) {
+  #seminarView .sem-main { flex-direction: column; }
+  #seminarView .sem-nav { width: auto; flex: 0 0 auto; flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--line); }
+  #seminarView .sem-nav button { white-space: nowrap; }
+}
+body.sem-on { overflow: hidden; }
+
+/* 상태 표시 — 준비 중 배지는 카드의 회색 보조 텍스트와 같은 톤을 쓴다. */
+#seminarView .sem-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-soft-2); color: var(--text-muted); font-size: 11px; font-weight: 600; vertical-align: middle; }
+#seminarView .sem-nav button[aria-current="page"] { box-shadow: inset 3px 0 0 var(--primary-navy); color: var(--primary-navy); }
+#seminarView .sem-wip { border-style: dashed; }
+/* 메일·질문서 화면 보조 스타일 */
+#seminarView .sem-sub { background: var(--bg-soft-2); border: 1px dashed var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; }
+#seminarView .sem-sub h4 { margin: 0 0 8px; font-size: 13px; color: var(--navy); }
+#seminarView .sem-preview { margin-top: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+#seminarView .sem-preview pre, #seminarView details pre { white-space: pre-wrap; word-break: break-all; background: var(--bg-soft-2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 12px; margin: 6px 0 0; }
+#seminarView details summary { cursor: pointer; color: var(--primary-navy); font-size: 12px; }

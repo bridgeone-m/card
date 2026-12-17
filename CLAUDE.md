@@ -32,14 +32,14 @@ KAKAO_MAP_JS_KEY 유지
 - 기능 수정 시 기존 운영 데이터와 호환성 우선
 - 배포 후 운영 URL 확인
 
-# Apps Script 프로젝트 연결 정보 (2026-12-11 확인)
+# Apps Script 프로젝트 연결 정보 (2026-12-17 갱신)
 
 배포 전에는 아래 값으로 대조한다. 프로젝트 이름이 비슷하거나 코드 줄 번호가 같다는 이유로 같은 프로젝트라고 판단하지 않는다.
 웹 앱 전체 주소는 적지 않는다(카드의 `crmSheetConfig.js`에 있다). 여기에는 ID와 배포 ID 앞부분만 둔다.
 
 | 역할 | 프로젝트 (Script ID) | 배포 ID 앞부분 | 연결 시트 | 현재 버전 |
 |---|---|---|---|---|
-| 고객관리카드 → 구글시트 수신 웹 앱 | 제목 없는 프로젝트, 시트 안에 묶인(바인딩) 프로젝트 `1_XnfvwqMRg0lBkmEB4YpUgt842EjuSGoADuI0y2AR-JJ3MZAGx_wrl2u` (parentId = 시트 ID 확인됨) | `AKfycbzHnvkL` | `1xWprSMYdHenHVaVoGoPGVhoFNRZW-XoO3J0-fLK7FJg` (고객관리카드 KPI 분석 (자동 동기화)) | 버전 7 (2026-12-11 배포) |
+| 고객관리카드 → 구글시트 수신 웹 앱 | 제목 없는 프로젝트, 시트 안에 묶인(바인딩) 프로젝트 `1_XnfvwqMRg0lBkmEB4YpUgt842EjuSGoADuI0y2AR-JJ3MZAGx_wrl2u` (parentId = 시트 ID 확인됨) | `AKfycbzHnvkL` | `1xWprSMYdHenHVaVoGoPGVhoFNRZW-XoO3J0-fLK7FJg` (고객관리카드(B2B전용시트 토탈)) | 버전 9 (2026-12-17 배포, 세미나 탭 수신 추가. 이전 운영 버전 8) |
 | B2B 통합 KPI 대시보드 (읽기 전용 웹 앱) | B2B 통합 KPI 대시보드 (읽기 전용 웹앱), 독립형 `1h28OWTQN9W445yCkcxgdFk3Hy9nkZSVBmQJn1Ub8dDQ0JgTtatCbkbms` | `AKfycbxVUyuJ` (운영) | 대시보드 자체 시트 (수신 시트 아님) | 운영 버전 25 (2026-12-11 되돌림) |
 
 규칙
