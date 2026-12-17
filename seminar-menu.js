@@ -12,15 +12,18 @@
   var KEY = 'shin2-seminar-v1';
   var BROKEN_PREFIX = 'shin2-seminar-v1-broken-';
   var ACTOR_KEY = 'shin2-seminar-actor';
+  var MAIL_KEY = 'shin2-seminar-mail-v1';
+  var INTAKE_KEY = 'shin2-seminar-intake-v1';
+  var ASSIGN_KEY = 'shin2-seminar-assign-v1';
   // 메뉴는 미리보기 화면의 10개 항목 순서를 따른다. live=false 항목은 아직 구현되지 않은 자리표시이며
   // 동작하는 것처럼 보이지 않도록 "준비 중" 표시와 설명만 보여준다.
   var TAB_LIST = [
     { key: 'overview', label: '통합 현황', live: true },
     { key: 'plan', label: '세미나 기획', live: true },
     { key: 'targets', label: '대상 업체', live: true },
-    { key: 'mail', label: '메일·질문서', live: false },
+    { key: 'mail', label: '메일·질문서', live: true },
     { key: 'staff', label: '담당자 관리', live: true },
-    { key: 'assign', label: '일정·자동배정', live: false },
+    { key: 'assign', label: '일정·자동배정', live: true },
     { key: 'visit', label: '방문·후속 관리', live: false },
     { key: 'analysis', label: '성과 분석', live: false },
     { key: 'archive', label: '연도별 아카이브', live: false },
@@ -28,7 +31,6 @@
   ];
   var WIP = {
     mail: { title: '메일·질문서', scope: ['연도별 메일 템플릿과 실제 발송 원문 보존', '발송 이력을 세미나 전용 저장소에 분리', '미리보기, 발송 실패 관리, 미회신 업체 필터', '일정 확정·변경 안내'], note: '외부 업체 메일 발송은 별도 승인 전까지 실행하지 않습니다.' },
-    assign: { title: '일정·자동배정', scope: ['2인 1조 필수, 담당자 하루 최대 2건', '희망일 1~3순위 반영, 세미나 일정 중복 방지', '관리자 최종 승인 후에만 확정', '카카오 지도 기반 동선과 예상 이동시간'], note: '배정 결과는 관리자가 승인하기 전까지 확정되지 않습니다.' },
     visit: { title: '방문·후속 관리', scope: ['실제 참석·미참석 관리, 대표·임원 참석 여부', '방문 결과와 인사이트, 후속 조치와 기한 초과 알림', '업체별 통합 타임라인'], note: '기존 잔디 알림을 재사용할 예정입니다.' },
     analysis: { title: '성과 분석 (세미나 전용)', scope: ['참석·미참석 업체의 L2·L3 활동 비율 비교', '전후 30·60·90·180·365일 관찰 기간 선택 (기본 90일)', '신규 활성·기존 유지·비활성 전환·지속 비활성 구분'], note: '기존 KPI(MK1~3)와 다른 세미나 전용 지표입니다. 원장 데이터가 연결되기 전까지 "미수집"으로 표시됩니다.' },
     archive: { title: '연도별 아카이브', scope: ['세미나 시작 전·종료 시점·종료 후 30~365일 스냅샷 보존', '수집 시각, 집계 기준, 데이터 기준일 기록', '미수집 경고와 관리자 수동 수집'], note: '자동 수집은 Cloud Functions 없이 가능한 방식만 사용합니다.' }
@@ -42,8 +44,9 @@
   ];
 
   var store = null;
+  var mailStore = null, intakeStore = null, assignStore = null;
   var view = null;
-  var ui = { year: null, seminarId: null, tab: 'overview', filter: 'all', creating: false, msg: '', msgKind: '', sheetAt: '' };
+  var ui = { year: null, seminarId: null, tab: 'overview', filter: 'all', creating: false, msg: '', msgKind: '', sheetAt: '', mailPreview: null, mailDays: 7, assignRun: null, assignTestSent: false };
 
   // ---------- 공통 ----------
   function esc(s) {
@@ -165,6 +168,272 @@
         '<p class="sem-hint">기획 출처를 고르면 그 세미나의 운영 기획(방문 시간·소요 분·하루 최대·정책 메모)만 복제합니다. 대상 업체·참여 인원·배정·이력·결과는 복제하지 않습니다.</p>' +
         '<div class="sem-actions"><button type="submit" class="sem-primary">만들기</button> <button type="button" data-act="cancel-create">취소</button></div>' +
       '</form>';
+  }
+
+  // ---------- 메일·질문서 (3단계) ----------
+  // 외부 메일은 보내지 않는다. 발송 버튼은 테스트 발송(DryRunAdapter)만 기록한다. 실제 발송 연결은 별도 승인 후 한다.
+  function mailTargets(sem) {
+    return store.targets.filter(function (x) { return x['세미나ID'] === sem['세미나ID']; });
+  }
+  function mailValues(fd, sem, target) {
+    return {
+      '업체명': target ? target['업체명_스냅샷'] : '',
+      '세미나명': sem['세미나명'],
+      '방문일': fd.get('visitDate') || '',
+      '시작시간': fd.get('startTime') || '',
+      '담당자명': fd.get('staffName') || '',
+      '질문서링크': fd.get('questionLink') || '',
+      '변경사유': fd.get('changeReason') || '',
+      '안내문': fd.get('notice') || ''
+    };
+  }
+  function intakeCtx(sem) {
+    return {
+      year: Number(sem['연도']),
+      seminar: { seminarId: sem['세미나ID'], startDate: sem['시작일'], endDate: sem['종료일'] },
+      knownCompanyIds: mailTargets(sem).map(function (x) { return x['업체고유번호']; }),
+      store: intakeStore, now: now()
+    };
+  }
+  function previewBlock() {
+    var p = ui.mailPreview;
+    if (!p) return '';
+    if (!p.ok) return '<div class="sem-msg sem-msg-err">' + esc(p.error) + '</div>';
+    return '<div class="sem-preview"><b>' + esc(p.subject) + '</b><pre>' + esc(p.body) + '</pre></div>';
+  }
+  function mailHtml(sem) {
+    var M = window.SeminarMail;
+    var year = Number(sem['연도']), sid = sem['세미나ID'];
+    var targets = mailTargets(sem);
+    var eligible = targets.filter(function (x) { return x['대상여부'] === '진행 대상'; });
+    var tpls = M.listTemplates(mailStore, year);
+    var mails = mailStore.mails.filter(function (m) { return Number(m.year) === year && m.seminarId === sid; });
+    var responses = intakeStore.responses.filter(function (r) { return Number(r.year) === year && r.seminarId === sid; });
+    var nameOf = {};
+    targets.forEach(function (x) { nameOf[x['기록ID']] = x['업체명_스냅샷']; });
+    var notice = '<div class="sem-panel"><p><b>외부 메일은 보내지 않습니다.</b> 이 화면의 발송은 "테스트 발송"으로만 기록되며, 실제 발송은 별도 승인 후 연결합니다.</p></div>';
+
+    var kindOpts = M.KINDS.map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + '</option>'; }).join('');
+    var varList = M.VARIABLES.map(function (v) { return '{{' + v + '}}'; }).join(' ');
+    var tplRows = tpls.map(function (t) { return '<tr><td>' + esc(t.kind) + '</td><td>' + esc(t.subject) + '</td><td>' + esc(t.templateId) + '</td></tr>'; }).join('');
+    var tplPanel = '<form class="sem-panel" data-act="mail-tpl"><h3>연도별 메일 템플릿</h3>' +
+      '<div class="sem-grid"><label>종류<select name="kind">' + kindOpts + '</select></label>' +
+      '<label>제목<input name="subject" maxlength="200" required></label>' +
+      '<label class="sem-wide">본문<textarea name="body" rows="6" required></textarea></label></div>' +
+      '<p class="sem-hint">사용할 수 있는 변수: ' + esc(varList) + '</p>' +
+      '<div class="sem-actions"><button type="submit" class="sem-primary">템플릿 저장</button></div>' +
+      (tpls.length ? '<div class="sem-table-wrap"><table class="sem-table"><thead><tr><th>종류</th><th>제목</th><th>템플릿 ID</th></tr></thead><tbody>' + tplRows + '</tbody></table></div>' : '<p class="sem-hint">이 연도에 저장한 템플릿이 없습니다.</p>') +
+      '</form>';
+
+    var tplOpts = tpls.map(function (t) { return '<option value="' + esc(t.templateId) + '">' + esc(t.kind + ' · ' + t.subject) + '</option>'; }).join('');
+    var tgtOpts = eligible.map(function (x) { return '<option value="' + esc(x['기록ID']) + '">' + esc(x['업체명_스냅샷'] + ' · ' + x['업체고유번호']) + '</option>'; }).join('');
+    var prepPanel = '<form class="sem-panel" data-act="mail-prep"><h3>발송 기록 만들기</h3>' +
+      (tpls.length && eligible.length ? '' : '<p class="sem-hint">템플릿과 진행 대상 업체가 모두 있어야 발송 기록을 만들 수 있습니다.</p>') +
+      '<div class="sem-grid">' +
+      '<label>템플릿<select name="templateId">' + tplOpts + '</select></label>' +
+      '<label>대상 업체<select name="targetId">' + tgtOpts + '</select></label>' +
+      '<label>수신 주소<input name="to" type="email" maxlength="120" required></label>' +
+      '<label>방문일<input name="visitDate" type="date"></label>' +
+      '<label>시작 시간<input name="startTime" type="time"></label>' +
+      '<label>담당자명<input name="staffName" maxlength="30"></label>' +
+      '<label>질문서 링크<input name="questionLink" maxlength="300"></label>' +
+      '<label>변경 사유<input name="changeReason" maxlength="200"></label>' +
+      '<label class="sem-wide">안내문<textarea name="notice" rows="2"></textarea></label>' +
+      '</div>' +
+      '<div class="sem-actions"><button type="button" data-act="mail-preview">미리보기</button> <button type="submit" class="sem-primary">발송 기록 만들기</button></div>' +
+      previewBlock() + '</form>';
+
+    var mailRows = mails.slice().reverse().map(function (m) {
+      var act = '';
+      if (m.status === '미발송' || m.status === '발송 준비') act = '<button type="button" data-act="mail-send" data-id="' + esc(m.mailId) + '">테스트 발송</button>';
+      if (m.status === '발송 실패') act = '<button type="button" data-act="mail-retry" data-id="' + esc(m.mailId) + '">재발송 기록</button>';
+      return '<tr><td>' + esc(m.kind) + '</td><td>' + esc(nameOf[m.targetId] || m.targetId) + '</td><td>' + esc(m.status) +
+        '</td><td>' + esc(m.sentAt || '-') + '</td><td>' + esc(m.failReason || '') + '</td><td>' + act +
+        '<details><summary>원문</summary><b>' + esc(m.subjectSnapshot) + '</b><pre>' + esc(m.bodySnapshot) + '</pre></details></td></tr>';
+    }).join('');
+    var histPanel = '<div class="sem-panel"><h3>발송 이력 (세미나 전용)</h3>' +
+      '<p class="sem-hint">고객관리카드의 기존 메일 이력과 분리되어 있습니다. 테스트 발송은 외부로 나가지 않습니다.</p>' +
+      (mails.length ? '<div class="sem-table-wrap"><table class="sem-table"><thead><tr><th>종류</th><th>대상 업체</th><th>상태</th><th>발송 시각</th><th>실패 사유</th><th>작업</th></tr></thead><tbody>' + mailRows + '</tbody></table></div>' : '<p class="sem-hint">발송 기록이 없습니다.</p>') + '</div>';
+
+    var un = [], unErr = '';
+    try { un = M.unresponded(eligible, mails, year, now().toISOString(), ui.mailDays, responses); }
+    catch (err) { unErr = String((err && err.message) || err); }
+    var unRows = un.map(function (u) { return '<tr><td>' + esc(nameOf[u.targetId] || u.targetId) + '</td><td>' + esc(u.sentAt) + '</td><td>' + esc(u.elapsedDays) + '일</td></tr>'; }).join('');
+    var unBody = unErr ? '<p class="sem-hint">' + esc(unErr) + '</p>' :
+      (un.length ? '<div class="sem-table-wrap"><table class="sem-table"><thead><tr><th>대상 업체</th><th>마지막 질문서 발송</th><th>경과</th></tr></thead><tbody>' + unRows + '</tbody></table></div>'
+        : '<p class="sem-hint">조건에 맞는 미회신 업체가 없습니다. 실제 발송 성공 기록만 집계하며, 테스트 발송은 집계하지 않습니다.</p>');
+    var unPanel = '<div class="sem-panel"><h3>미회신 업체</h3><div class="sem-row"><label class="sem-inline">경과 일수 기준<input data-act="mail-days" type="number" min="0" max="365" value="' + esc(ui.mailDays) + '"></label></div>' + unBody + '</div>';
+
+    var manualForm = '<form class="sem-sub" data-act="intake-manual"><h4>직접 입력</h4><div class="sem-grid">' +
+      '<label>업체고유번호<input name="업체고유번호" maxlength="40" required></label>' +
+      '<label>회신 일시<input name="회신일시" placeholder="2027-03-01 14:30" maxlength="30"></label>' +
+      '<label>희망일 1순위<input name="희망일1" type="date"></label>' +
+      '<label>희망일 2순위<input name="희망일2" type="date"></label>' +
+      '<label>희망일 3순위<input name="희망일3" type="date"></label>' +
+      '<label class="sem-wide">질문서 응답<textarea name="질문서응답" rows="3"></textarea></label>' +
+      '<label class="sem-wide">메모<input name="메모" maxlength="200"></label></div>' +
+      '<div class="sem-actions"><button type="submit" class="sem-primary">저장</button></div></form>';
+    var csvForm = '<form class="sem-sub" data-act="intake-csv"><h4>CSV 불러오기</h4>' +
+      '<p class="sem-hint">UTF-8 CSV 파일을 고르거나 내용을 붙여 넣으세요. 업체고유번호로만 연결합니다.</p>' +
+      '<input type="file" accept=".csv,text/csv" data-act="intake-file">' +
+      '<textarea name="csv" rows="5" placeholder="업체고유번호,회신일시,희망일1,희망일2,희망일3,질문서응답,메모"></textarea>' +
+      '<div class="sem-actions"><button type="submit" class="sem-primary">불러오기</button></div></form>';
+    var resSorted = responses.slice().sort(function (a, b) { return (a.replySeq || 0) - (b.replySeq || 0); });
+    var resRows = resSorted.map(function (r) {
+      return '<tr><td>' + esc(r.replySeq) + '</td><td>' + esc(r.companyId) + '</td><td>' + esc((r.preferredDates || []).join(', ')) +
+        '</td><td>' + esc(r.status) + '</td><td>' + esc(r.source) + '</td><td>' + esc(r.replyAt || '') +
+        '</td><td><details><summary>원문</summary><pre>' + esc(r.rawText) + '</pre></details></td></tr>';
+    }).join('');
+    var intakePanel = '<div class="sem-panel"><h3>질문서·일정 접수</h3>' +
+      '<p class="sem-hint">업체고유번호로만 연결합니다. 이름이 같아도 자동으로 연결하지 않습니다. 구글 폼 실연결은 아직 없어서 직접 입력이나 CSV 불러오기로 운영합니다.</p>' +
+      manualForm + csvForm +
+      (responses.length ? '<div class="sem-table-wrap"><table class="sem-table"><thead><tr><th>회신 순번</th><th>업체고유번호</th><th>희망일</th><th>상태</th><th>출처</th><th>회신 일시</th><th>원문</th></tr></thead><tbody>' + resRows + '</tbody></table></div>' : '<p class="sem-hint">접수된 응답이 없습니다.</p>') + '</div>';
+
+    return notice + tplPanel + prepPanel + histPanel + unPanel + intakePanel;
+  }
+  // 메일·질문서 자료(저장소 별도 키)를 읽고 쓴다. 읽을 수 없는 자료는 지우지 않고 옆에 보관한다.
+  function readAux(key, normalize, empty, label) {
+    var raw = null;
+    try { raw = localStorage.getItem(key); } catch (e) { raw = null; }
+    if (!raw) return empty();
+    try { return normalize(JSON.parse(raw)); }
+    catch (e) {
+      try { localStorage.setItem(key + '-broken-' + Date.now(), raw); } catch (e2) { /* 보관 실패 시에도 원본은 건드리지 않는다 */ }
+      setMsg(label + ' 자료를 읽지 못해 옆에 따로 보관했습니다. 관리자에게 알려 주세요.', 'err');
+      return empty();
+    }
+  }
+  function loadAux() {
+    mailStore = readAux(MAIL_KEY, window.SeminarMail.normalizeMailStore, window.SeminarMail.emptyMailStore, '메일');
+    intakeStore = readAux(INTAKE_KEY, window.SeminarIntake.normalizeIntakeStore, window.SeminarIntake.emptyIntakeStore, '질문서 접수');
+    assignStore = readAux(ASSIGN_KEY, normalizeAssignStore, emptyAssignStore, '배정');
+  }
+  function saveAux(key, obj) {
+    try { localStorage.setItem(key, JSON.stringify(obj)); return true; }
+    catch (e) { setMsg('브라우저 저장 공간이 부족해 저장하지 못했습니다.', 'err'); return false; }
+  }
+
+  // ---------- 일정·자동배정 (3단계) ----------
+  // 결과는 제안이다. 확정은 관리자가 사유를 적고 승인할 때만 한다. 확정 일정은 연도 단위로 보관해
+  // 같은 연도의 다른 세미나와 담당자 시간 겹침을 막는다. 고정조 설정과 실제 도로 이동시간은 아직 없다.
+  var REASON_LABEL = {
+    no_reply: '회신 없음', never_sent: '발송 안 됨', no_available_pair: '가능한 2인 조 없음',
+    no_slot_in_period: '기간 안에 빈 시간 없음', outside_window: '방문 시간 밖',
+    no_coordinates_for_route: '좌표 없음(이동 미계산)', excluded_by_admin: '관리자 제외'
+  };
+  function emptyAssignStore() { return { version: 1, years: {} }; }
+  function normalizeAssignStore(raw) {
+    var out = emptyAssignStore();
+    var src = raw && raw.years && typeof raw.years === 'object' ? raw.years : {};
+    Object.keys(src).forEach(function (y) {
+      var s = src[y] || {};
+      out.years[y] = {
+        confirmed: Array.isArray(s.confirmed) ? s.confirmed : [],
+        cancelled: Array.isArray(s.cancelled) ? s.cancelled : [],
+        history: Array.isArray(s.history) ? s.history : []
+      };
+    });
+    return out;
+  }
+  function yearAssignState(sem) {
+    return assignStore.years[String(sem['연도'])] || window.SeminarAssign.emptyState();
+  }
+  function staffOfSeminar(sem) {
+    return store.staff.filter(function (x) { return x['세미나ID'] === sem['세미나ID']; });
+  }
+  function exclusionList(v) {
+    if (Array.isArray(v)) return v.map(String).filter(Boolean);
+    return String(v || '').split(/[,\s]+/).filter(Boolean);
+  }
+  // 세미나 설정, 참여 인원, 진행 대상(발송·회신·희망일 포함)을 배정 엔진 입력으로 만든다.
+  function assignInput(sem) {
+    var sid = sem['세미나ID'];
+    var staff = staffOfSeminar(sem).map(function (x) {
+      return {
+        staffId: x['담당자ID'], name: x['담당자명'], participation: x['참여여부'],
+        availableFrom: x['참여가능시작일'] || null, availableTo: x['참여가능종료일'] || null,
+        excludedDates: exclusionList(x['배정제외일'])
+      };
+    });
+    var mails = mailStore.mails.filter(function (m) { return m.seminarId === sid; });
+    var responses = intakeStore.responses.filter(function (r) { return r.seminarId === sid && r.status !== '확인 필요'; });
+    var targets = mailTargets(sem).map(function (t) {
+      var tid = t['기록ID'];
+      var sentOk = mails.some(function (m) {
+        return m.targetId === tid && m.kind === 'questionnaire' &&
+          (m.status === '발송 성공' || (ui.assignTestSent && m.status === '테스트 발송'));
+      });
+      var resp = responses.filter(function (r) { return r.companyId === t['업체고유번호']; })
+        .sort(function (a, b) { return (a.replySeq || 0) - (b.replySeq || 0); })[0];
+      return {
+        targetId: tid, name: t['업체명_스냅샷'], region: t['지역_스냅샷'] || '',
+        // 회신이 있으면 연락이 닿은 것으로 본다(구글 폼 직접 응답 포함). 발송 기록이 없어도 배정 대상이다.
+        sent: sentOk || !!resp || t['질문서상태'] === '회신 완료', replied: !!resp || t['질문서상태'] === '회신 완료',
+        replyAt: resp ? resp.replyAt : null, prefs: resp ? (resp.preferredDates || []) : [],
+        excluded: t['대상여부'] !== '진행 대상'
+      };
+    });
+    return {
+      seminar: {
+        year: Number(sem['연도']), startDate: sem['시작일'], endDate: sem['종료일'],
+        durationMin: Number(sem['세미나소요분']) || 120, dailyMaxPerStaff: Number(sem['개인별하루최대']) || 2,
+        windowStart: sem['기본방문시작'] || '09:00', windowEnd: sem['기본방문종료'] || '18:00',
+        bufferMin: 30, teamMode: 'flexible'
+      },
+      staff: staff, targets: targets, confirmed: yearAssignState(sem).confirmed
+    };
+  }
+  function travelText(tv) {
+    if (!tv || tv.minutes === null || tv.minutes === undefined) return '좌표 없음 (이동 미계산)';
+    return '예상 ' + tv.minutes + '분 (직선거리 기반, 실제 도로 시간 아님)';
+  }
+  function assignHtml(sem) {
+    var inp = assignInput(sem);
+    var names = {}, tnames = {};
+    staffOfSeminar(sem).forEach(function (x) { names[x['담당자ID']] = x['담당자명']; });
+    mailTargets(sem).forEach(function (x) { tnames[x['기록ID']] = x['업체명_스냅샷']; });
+    var sv = inp.seminar;
+    var head = '<div class="sem-panel"><h3>일정·자동배정 <span class="sem-badge">제안</span></h3>' +
+      '<p class="sem-hint">2인 1조, 담당자 하루 최대 ' + esc(sv.dailyMaxPerStaff) + '건, 방문 ' + esc(sv.windowStart) + '~' + esc(sv.windowEnd) +
+      ', 소요 ' + esc(sv.durationMin) + '분. 결과는 제안이며, 관리자가 사유를 적고 승인해야 확정됩니다. 이동시간은 직선거리 기반 예상값입니다. 고정조 설정은 아직 없어 유동조로만 계산합니다.</p>' +
+      '<label class="sem-inline"><input type="checkbox" data-act="assign-test-sent"' + (ui.assignTestSent ? ' checked' : '') + '> 테스트 발송도 발송된 것으로 봄 (테스트 전용)</label>' +
+      '<div class="sem-actions"><button type="button" class="sem-primary" data-act="assign-run">제안 만들기</button></div></div>';
+
+    var run = ui.assignRun;
+    var runHtml = '';
+    if (run) {
+      var pr = run.proposals.map(function (p, i) {
+        return '<tr><td>' + esc(p.date) + '</td><td>' + esc(p.start) + '–' + esc(p.end) + '</td><td>' + esc(tnames[p.targetId] || p.targetId) +
+          '</td><td>' + esc(p.staffIds.map(function (id) { return names[id] || id; }).join(' · ')) +
+          '</td><td>' + esc(travelText(p.travelFromPrevMin)) + (p.altDate ? ' <span class="sem-badge">대체 날짜</span>' : '') +
+          '</td><td>' + esc(p.status) + '</td><td><button type="button" data-act="assign-approve" data-idx="' + i + '">승인·확정</button></td></tr>';
+      }).join('');
+      var ur = run.unassigned.map(function (u) {
+        var codes = u.reasonCodes || (u.reasonCode ? [u.reasonCode] : []);
+        return '<tr><td>' + esc(tnames[u.targetId] || u.targetId) + '</td><td>' + esc(codes.map(function (c) { return REASON_LABEL[c] || c; }).join(', ')) + '</td></tr>';
+      }).join('');
+      var wr = run.warnings.map(function (w) { return '<li>' + esc(w.message || w.code || w) + '</li>'; }).join('');
+      runHtml = '<div class="sem-panel"><h3>제안 결과 (' + run.proposals.length + '건 제안, ' + run.unassigned.length + '건 미배정)</h3>' +
+        (run.proposals.length ? '<div class="sem-table-wrap"><table class="sem-table"><thead><tr><th>날짜</th><th>시간</th><th>업체</th><th>담당 2인</th><th>이동(예상)</th><th>상태</th><th>작업</th></tr></thead><tbody>' + pr + '</tbody></table></div>' : '<p class="sem-hint">배정 가능한 제안이 없습니다.</p>') +
+        (run.unassigned.length ? '<h4>미배정</h4><div class="sem-table-wrap"><table class="sem-table"><thead><tr><th>업체</th><th>사유</th></tr></thead><tbody>' + ur + '</tbody></table></div>' : '') +
+        (wr ? '<h4>확인할 점</h4><ul class="sem-warn">' + wr + '</ul>' : '') + '</div>';
+    }
+
+    var yst = yearAssignState(sem);
+    var confirmed = yst.confirmed.filter(function (c) { return c.seminarId === sem['세미나ID']; });
+    var cr = confirmed.map(function (c) {
+      return '<tr><td>' + esc(c.date) + '</td><td>' + esc(c.start) + '–' + esc(c.end) + '</td><td>' + esc(tnames[c.targetId] || c.targetId) +
+        '</td><td>' + esc((c.staffIds || []).map(function (id) { return names[id] || id; }).join(' · ')) +
+        '</td><td><button type="button" data-act="assign-cancel" data-id="' + esc(c.targetId) + '">취소(사유)</button></td></tr>';
+    }).join('');
+    var hist = yst.history.filter(function (h) { return tnames[h.targetId] !== undefined; }).slice(-30).reverse().map(function (h) {
+      return '<tr><td>' + esc(h.action) + '</td><td>' + esc(tnames[h.targetId] || h.targetId) + '</td><td>' + esc(h.before || '') + ' → ' + esc(h.after || '') +
+        '</td><td>' + esc(h.reason || '') + '</td><td>' + esc(h.at || '') + '</td></tr>';
+    }).join('');
+    var confPanel = '<div class="sem-panel"><h3>확정 일정</h3>' +
+      (confirmed.length ? '<div class="sem-table-wrap"><table class="sem-table"><thead><tr><th>날짜</th><th>시간</th><th>업체</th><th>담당 2인</th><th>작업</th></tr></thead><tbody>' + cr + '</tbody></table></div>' : '<p class="sem-hint">확정된 일정이 없습니다.</p>') +
+      (hist ? '<h4>변경·취소 이력 (최근 30건)</h4><div class="sem-table-wrap"><table class="sem-table"><thead><tr><th>작업</th><th>업체</th><th>변경</th><th>사유</th><th>시각</th></tr></thead><tbody>' + hist + '</tbody></table></div>' : '') + '</div>';
+    return head + runHtml + confPanel;
   }
 
   function overviewHtml(sem, part) {
@@ -293,6 +562,8 @@
     if (!sem) return '<div class="sem-panel"><p>아직 만든 세미나가 없습니다.</p></div>' + createFormHtml();
     var t = ui.tab;
     if (t === 'plan') return overviewHtml(sem, 'plan');
+    if (t === 'mail') return mailHtml(sem);
+    if (t === 'assign') return assignHtml(sem);
     if (t === 'targets') return targetsHtml(sem);
     if (t === 'staff') return staffHtml(sem);
     if (t === 'data') return dataHtml() + historyHtml(sem);
@@ -323,6 +594,23 @@
     if (act === 'pick') { ui.seminarId = el.value; ui.creating = false; setMsg(''); return render(); }
     if (act === 'actor') { try { localStorage.setItem(ACTOR_KEY, el.value.trim()); } catch (x) { /* 저장 못 해도 화면은 그대로 */ } return render(); }
     if (act === 'filter') { ui.filter = el.value; return render(); }
+    if (act === 'assign-test-sent') { ui.assignTestSent = el.checked; ui.assignRun = null; return render(); }
+    if (act === 'mail-days') {
+      var dn = Number(el.value);
+      ui.mailDays = (isFinite(dn) && dn >= 0 && dn <= 365) ? dn : 7;
+      return render();
+    }
+    if (act === 'intake-file') {
+      var file = el.files && el.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var ta = el.form && el.form.querySelector('textarea[name="csv"]');
+        if (ta) ta.value = String(reader.result || '');
+      };
+      reader.readAsText(file, 'UTF-8');
+      return;
+    }
     if (act === 'pick-staff') {
       var fs2 = el.form || el.closest('form');
       var chosen = el.options[el.selectedIndex];
@@ -376,6 +664,45 @@
         dayStart: f.get('dayStart'), dayEnd: f.get('dayEnd'), slotMinutes: f.get('slotMinutes'), dailyMax: f.get('dailyMax')
       }, a, t, rnd), '세미나 정보를 저장했습니다.');
     }
+    if (act === 'mail-tpl' && sem) {
+      var tplYear = Number(sem['연도']);
+      var rt = window.SeminarMail.saveTemplate(mailStore, {
+        templateId: 'TPL-' + tplYear + '-' + f.get('kind') + '-' + Date.now().toString(36),
+        year: tplYear, kind: f.get('kind'), subject: f.get('subject'), body: f.get('body')
+      });
+      if (!rt.ok) { setMsg((rt.errors || []).join(' '), 'err'); return render(); }
+      mailStore = rt.store; saveAux(MAIL_KEY, mailStore);
+      setMsg('템플릿을 저장했습니다.', 'ok'); return render();
+    }
+    if (act === 'mail-prep' && sem) {
+      var prepYear = Number(sem['연도']);
+      var tplP = window.SeminarMail.listTemplates(mailStore, prepYear).filter(function (x) { return x.templateId === f.get('templateId'); })[0];
+      var tgtP = mailTargets(sem).filter(function (x) { return x['기록ID'] === f.get('targetId'); })[0];
+      var rp = window.SeminarMail.prepareMail(mailStore, {
+        templateId: f.get('templateId'), year: prepYear, kind: tplP ? tplP.kind : '', seminarId: sem['세미나ID'],
+        targetId: f.get('targetId'), to: f.get('to'), values: mailValues(f, sem, tgtP)
+      }, { now: t, actor: a });
+      if (!rp.ok) { setMsg((rp.errors || ['처리하지 못했습니다.']).join(' '), 'err'); return render(); }
+      mailStore = rp.store; saveAux(MAIL_KEY, mailStore); ui.mailPreview = null;
+      setMsg('발송 기록을 만들었습니다. 이력에서 테스트 발송을 누를 수 있습니다.', 'ok'); return render();
+    }
+    if (act === 'intake-manual' && sem) {
+      var ri = window.SeminarIntake.addManualResponse(intakeStore, {
+        '업체고유번호': f.get('업체고유번호'), '회신일시': f.get('회신일시'), '희망일1': f.get('희망일1'),
+        '희망일2': f.get('희망일2'), '희망일3': f.get('희망일3'), '질문서응답': f.get('질문서응답'), '메모': f.get('메모')
+      }, intakeCtx(sem));
+      if (!ri.ok) { setMsg((ri.errors || []).map(function (e) { return e.message; }).join(' '), 'err'); return render(); }
+      intakeStore = ri.store; saveAux(INTAKE_KEY, intakeStore);
+      setMsg('질문서 응답을 저장했습니다.', 'ok'); return render();
+    }
+    if (act === 'intake-csv' && sem) {
+      var ic = window.SeminarIntake.importCsv(String(f.get('csv') || ''), intakeCtx(sem));
+      intakeStore = ic.store; saveAux(INTAKE_KEY, intakeStore);
+      if (ic.refused) { setMsg('불러오지 못했습니다: ' + (ic.detail || ic.reason), 'err'); return render(); }
+      var sm = ic.summary;
+      setMsg('불러왔습니다. 정상 ' + sm['정상'] + ' · 중복 의심 ' + sm['중복 의심'] + ' · 확인 필요 ' + sm['확인 필요'] + '건.', 'ok');
+      return render();
+    }
     if (act === 'staff-add' && sem) {
       var rs = Core.addStaff(store, sem['세미나ID'], sem['연도'], { name: f.get('name'), staffId: f.get('staffId') }, a, t, rnd);
       return apply(rs, '참여 인원을 추가했습니다.' + (rs.notice ? ' ' + rs.notice : ''));
@@ -387,6 +714,53 @@
     if (!el || el.tagName === 'SELECT' || el.tagName === 'INPUT') return;
     var act = el.dataset.act, sem = cur(), a = actor(), t = now();
     if (act === 'close') return close();
+    if (act === 'mail-preview' && sem) {
+      var fv = new FormData(el.form);
+      var tplV = window.SeminarMail.listTemplates(mailStore, Number(sem['연도'])).filter(function (x) { return x.templateId === fv.get('templateId'); })[0];
+      var tgtV = mailTargets(sem).filter(function (x) { return x['기록ID'] === fv.get('targetId'); })[0];
+      var pv = window.SeminarMail.preview(tplV, mailValues(fv, sem, tgtV));
+      ui.mailPreview = pv.ok ? { ok: true, subject: pv.subject, body: pv.body }
+        : { ok: false, error: pv.error || ('값이 없는 변수: ' + (pv.missing || []).join(', ')) };
+      return render();
+    }
+    if (act === 'assign-run' && sem) {
+      ui.assignRun = window.SeminarAssign.assignVisits(assignInput(sem));
+      setMsg('제안을 만들었습니다. 확정 전 상태입니다.', 'info'); return render();
+    }
+    if (act === 'assign-approve' && sem) {
+      var pA = ui.assignRun && ui.assignRun.proposals[Number(el.dataset.idx)];
+      if (!pA) { setMsg('제안을 다시 만들어 주세요.', 'err'); return render(); }
+      var reasonA = window.prompt('확정 사유를 입력하세요. (승인 근거)', '');
+      if (reasonA === null) return;
+      var apA = window.SeminarAssign.approveProposal(yearAssignState(sem), pA, reasonA.trim(), t.toISOString());
+      if (!apA.ok) { setMsg((apA.errors || ['확정하지 못했습니다.']).join(' '), 'err'); return render(); }
+      var nst = apA.state;
+      nst.confirmed[nst.confirmed.length - 1].seminarId = sem['세미나ID'];
+      assignStore.years[String(sem['연도'])] = nst; saveAux(ASSIGN_KEY, assignStore);
+      ui.assignRun = window.SeminarAssign.assignVisits(assignInput(sem));
+      setMsg('확정했습니다. 남은 제안을 다시 계산했습니다.', 'ok'); return render();
+    }
+    if (act === 'assign-cancel' && sem) {
+      var reasonC = window.prompt('취소 사유를 입력하세요. (이력은 남습니다)', '');
+      if (reasonC === null) return;
+      var cc = window.SeminarAssign.cancelConfirmed(yearAssignState(sem), el.dataset.id, reasonC.trim(), t.toISOString());
+      if (!cc.ok) { setMsg((cc.errors || ['취소하지 못했습니다.']).join(' '), 'err'); return render(); }
+      assignStore.years[String(sem['연도'])] = cc.state; saveAux(ASSIGN_KEY, assignStore);
+      ui.assignRun = null;
+      setMsg('취소했습니다. 이력은 그대로 남깁니다.', 'ok'); return render();
+    }
+    if (act === 'mail-send' && sem) {
+      var rs = window.SeminarMail.sendMail(mailStore, el.dataset.id, { now: t, actor: a });
+      if (!rs.ok) { setMsg((rs.errors || ['처리하지 못했습니다.']).join(' '), 'err'); return render(); }
+      mailStore = rs.store; saveAux(MAIL_KEY, mailStore);
+      setMsg('테스트 발송으로 기록했습니다. 외부 메일은 보내지 않았습니다.', 'ok'); return render();
+    }
+    if (act === 'mail-retry' && sem) {
+      var rr = window.SeminarMail.retryMail(mailStore, el.dataset.id, { now: t, actor: a });
+      if (!rr.ok) { setMsg((rr.errors || ['처리하지 못했습니다.']).join(' '), 'err'); return render(); }
+      mailStore = rr.store; saveAux(MAIL_KEY, mailStore);
+      setMsg('재발송 기록을 새로 만들었습니다. 실패한 기록은 그대로 남깁니다.', 'ok'); return render();
+    }
     if (act === 'nav') { ui.tab = el.dataset.tab; setMsg(''); return render(); }
     if (act === 'toggle-create') { ui.creating = true; setMsg(''); return render(); }
     if (act === 'cancel-create') { ui.creating = false; setMsg(''); return render(); }
@@ -531,6 +905,7 @@
   function open() {
     if (!view) build();
     loadStore();
+    loadAux();
     if (window.MonthlyResultsTab && typeof window.MonthlyResultsTab.close === 'function') window.MonthlyResultsTab.close(false);
     closeAddons();
     place();
