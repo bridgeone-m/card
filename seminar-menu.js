@@ -24,7 +24,7 @@
     { key: 'mail', label: '메일·질문서', live: true },
     { key: 'staff', label: '담당자 관리', live: true },
     { key: 'assign', label: '일정·자동배정', live: true },
-    { key: 'visit', label: '방문·후속 관리', live: false },
+    { key: 'visit', label: '방문·후속 관리', live: true },
     { key: 'analysis', label: '성과 분석', live: true },
     { key: 'archive', label: '연도별 아카이브', live: false },
     { key: 'data', label: '운영 설정', live: true }
@@ -767,6 +767,131 @@
       '<div class="sem-panel"><h3>연도 보관</h3><p>지난 연도 세미나는 삭제하지 않습니다. 위의 연도 선택에서 언제든 다시 열 수 있습니다.</p></div>';
   }
 
+  // ---------- 방문·후속 관리 ----------
+  // 임시 저장: 이 화면 메모리에만 둔다. 참석자 이름은 개인정보이므로 브라우저 저장소에 넣지 않는다.
+  var visitRepo = null;
+  function getVisitRepo() {
+    if (visitRepo) return visitRepo;
+    var V = window.SeminarVisit, S = window.SeminarStorage;
+    visitRepo = S.createRepository({
+      adapter: S.createMemoryAdapter(),
+      validators: { visits: V.validateVisit, appSupport: V.validateAppSupport, followUps: V.validateFollowUp }
+    });
+    return visitRepo;
+  }
+  function visitRows(sid, c) {
+    var r = getVisitRepo().list(c, function (row) { return row.seminarId === sid; });
+    return r.ok ? r.rows : [];
+  }
+  function targetNameOf(sid, companyId) {
+    var t = store.targets.filter(function (x) { return x['세미나ID'] === sid && String(x['업체고유번호']) === String(companyId); })[0];
+    return t ? t['업체명_스냅샷'] : String(companyId);
+  }
+  function triSel(v) { return v === 'yes' ? true : v === 'no' ? false : null; }
+  function triLabel(v) { return v === true ? '예' : v === false ? '아니오' : '확인 안 함'; }
+  function triOpt(cur) {
+    var c = cur === true ? 'yes' : cur === false ? 'no' : '';
+    return '<option value=""' + (c === '' ? ' selected' : '') + '>확인 안 함</option>' +
+      '<option value="yes"' + (c === 'yes' ? ' selected' : '') + '>예</option>' +
+      '<option value="no"' + (c === 'no' ? ' selected' : '') + '>아니오</option>';
+  }
+  function visitTargetOpt(sem) {
+    var list = store.targets.filter(function (x) { return x['세미나ID'] === sem['세미나ID'] && x['대상여부'] === '진행 대상'; });
+    if (!list.length) return '<option value="">진행 대상 업체 없음</option>';
+    return list.map(function (x) {
+      return '<option value="' + esc(x['업체고유번호']) + '">' + esc(x['업체명_스냅샷']) + '</option>';
+    }).join('');
+  }
+  function visitSaveMsg(r, okText) {
+    if (r.ok) return okText;
+    if (r.pending) return '임시 저장소에 저장하지 못해 보류 중입니다 (' + r.code + ').';
+    return '저장하지 못했습니다: ' + (r.detail || r.code);
+  }
+  function plainTable(headers, rowsHtml, colspan) {
+    return '<div class="sem-table-wrap"><table class="sem-table"><thead><tr>' +
+      headers.map(function (h) { return '<th>' + h + '</th>'; }).join('') +
+      '</tr></thead><tbody>' + (rowsHtml || '<tr><td colspan="' + colspan + '" class="sem-hint">기록이 없습니다.</td></tr>') +
+      '</tbody></table></div>';
+  }
+  function visitHtml(sem) {
+    var V = window.SeminarVisit;
+    var sid = sem['세미나ID'], today = kstToday();
+    var st = getVisitRepo().status();
+    var visits = visitRows(sid, 'visits'), apps = visitRows(sid, 'appSupport'), fus = visitRows(sid, 'followUps');
+    var sum = V.summarizeFollowUps(fus, today);
+    var hasTargets = store.targets.some(function (x) { return x['세미나ID'] === sid && x['대상여부'] === '진행 대상'; });
+    var banner = '<div class="sem-panel"><p class="sem-hint">저장 방식: <strong>' + esc(st.label) + '</strong> · 보류 ' + st.pending.length +
+      '건 · 공용 서버는 연결 대기 중입니다.</p>' +
+      '<p class="sem-hint">참석 기록은 L2·L3 활동으로 집계되지 않습니다. 기존 KPI와 분리된 세미나 기록입니다. 참석자 이름은 이 화면 메모리에만 있으며, 새로고침하면 사라집니다.</p>' +
+      (hasTargets ? '' : '<p class="sem-hint">진행 대상 업체가 없습니다. 먼저 [대상 업체] 메뉴에서 대상을 정해 주세요.</p>') + '</div>';
+
+    var attInputs = [1, 2, 3].map(function (k) {
+      return '<label class="sem-inline">참석자 ' + k + ' <input name="n' + k + '" maxlength="30" placeholder="이름"> ' +
+        '<input name="r' + k + '" maxlength="30" placeholder="직급"></label>';
+    }).join(' ');
+    var attOpts = V.ATTENDANCE.map(function (o) { return '<option>' + o + '</option>'; }).join('');
+    var visitForm = '<div class="sem-panel"><h3>방문 결과 기록</h3><form data-act="visit-form" class="sem-toolbar">' +
+      '<label class="sem-inline">업체 <select name="companyId">' + visitTargetOpt(sem) + '</select></label> ' +
+      '<label class="sem-inline">방문일 <input type="date" name="visitDate" value="' + esc(today) + '"></label> ' +
+      '<label class="sem-inline">참석 <select name="attendance">' + attOpts + '</select></label><br>' +
+      attInputs + '<br>' +
+      '<label class="sem-inline">대표·주요 의사결정권자 참석 <select name="exec">' + triOpt(null) + '</select></label> ' +
+      '<label class="sem-inline">미참석 사유 <input name="absentReason" maxlength="200"></label> ' +
+      '<label class="sem-inline">핵심 세미나 내용 전달 <select name="keyMessage">' + triOpt(null) + '</select></label> ' +
+      '<label class="sem-inline">재방문 필요 <select name="revisit">' + triOpt(null) + '</select></label> ' +
+      '<label class="sem-inline">메모 <input name="note" maxlength="500"></label> ' +
+      '<button type="submit" class="sem-primary">저장</button></form></div>';
+    var visitBody = visits.map(function (v) {
+      var names = (v.attendees || []).map(function (x) { return esc(x.name) + '(' + esc(x.rank) + ')'; }).join(', ') || '-';
+      return '<tr><td>' + esc(targetNameOf(sid, v.companyId)) + '</td><td>' + esc(v.visitDate) + '</td><td>' + esc(v.attendance) +
+        '</td><td>' + names + '</td><td>' + triLabel(v.executiveAttended) + '</td><td>' + esc(v.absentReason) +
+        '</td><td>' + triLabel(v.keyMessageDelivered) + '</td><td>' + triLabel(v.revisitNeeded) + '</td><td>아님</td></tr>';
+    }).join('');
+    var visitTable = plainTable(['업체', '방문일', '참석', '참석자', '대표 참석', '미참석 사유', '핵심 내용 전달', '재방문', 'L2·L3 활동 집계'], visitBody, 9);
+
+    var appForm = '<div class="sem-panel"><h3>파트너스 앱 지원</h3><form data-act="app-form" class="sem-toolbar">' +
+      '<label class="sem-inline">업체 <select name="companyId">' + visitTargetOpt(sem) + '</select></label> ' +
+      '<label class="sem-inline">지원일 <input type="date" name="supportDate" value="' + esc(today) + '"></label> ' +
+      '<label class="sem-inline">앱 설치 <select name="installed"><option value="unknown">확인 안 함</option><option value="yes">설치됨</option><option value="no">미설치</option></select></label> ' +
+      '<label class="sem-inline">로그인 <select name="loginOk">' + triOpt(null) + '</select></label> ' +
+      '<label class="sem-inline">정상 접속 확인 <select name="normalAccess">' + triOpt(null) + '</select></label><br>' +
+      '<label class="sem-inline">현장 설치 지원 <select name="onsiteInstall">' + triOpt(null) + '</select></label> ' +
+      '<label class="sem-inline">현장 로그인 지원 <select name="onsiteLogin">' + triOpt(null) + '</select></label> ' +
+      '<label class="sem-inline">추가 지원 필요 <select name="needsMore">' + triOpt(null) + '</select></label> ' +
+      '<label class="sem-inline">미완료 사유 <input name="incompleteReason" maxlength="200"></label> ' +
+      '<button type="submit" class="sem-primary">저장</button></form></div>';
+    var installLabel = { yes: '설치됨', no: '미설치', unknown: '확인 안 함' };
+    var appBody = apps.map(function (r) {
+      return '<tr><td>' + esc(targetNameOf(sid, r.companyId)) + '</td><td>' + esc(r.supportDate) + '</td><td>' +
+        esc(installLabel[r.installed] || r.installed) + '</td><td>' + triLabel(r.loginOk) + '</td><td>' + triLabel(r.normalAccess) +
+        '</td><td>' + esc(V.appStatus(r)) + '</td><td>' + esc(r.incompleteReason) + '</td><td>' + triLabel(r.needsMoreSupport) + '</td></tr>';
+    }).join('');
+    var appTable = plainTable(['업체', '지원일', '설치', '로그인', '정상 접속', '상태', '미완료 사유', '추가 지원'], appBody, 8);
+
+    var fuForm = '<div class="sem-panel"><h3>후속 조치</h3><form data-act="followup-form" class="sem-toolbar">' +
+      '<label class="sem-inline">업체 <select name="companyId">' + visitTargetOpt(sem) + '</select></label> ' +
+      '<label class="sem-inline">업체별 요청사항 <input name="request" maxlength="300" required></label> ' +
+      '<label class="sem-inline">처리 담당자 <input name="owner" maxlength="60" required></label> ' +
+      '<label class="sem-inline">처리 기한 <input type="date" name="dueDate" value="' + esc(today) + '" required></label> ' +
+      '<label class="sem-inline">진행 상태 <select name="status"><option>진행 전</option><option>진행 중</option><option>보류</option></select></label> ' +
+      '<button type="submit" class="sem-primary">등록</button></form>' +
+      '<p class="sem-hint">전체 ' + sum.total + ' · 진행 ' + sum.open + ' · 기한 초과 ' + sum.overdue + ' · 보류 ' + sum.hold +
+      ' · 완료 ' + sum.done + ' (기준일 ' + esc(today) + ')</p></div>';
+    var fuBody = fus.map(function (r) {
+      var state = V.followUpState(r, today);
+      var sel = ['진행 전', '진행 중', '완료', '보류'].map(function (s) {
+        return '<option' + (s === r.status ? ' selected' : '') + '>' + s + '</option>';
+      }).join('');
+      return '<tr><td>' + esc(targetNameOf(sid, r.companyId)) + '</td><td>' + esc(r.request) + '</td><td>' + esc(r.owner) +
+        '</td><td>' + esc(r.dueDate) + '</td><td><select data-act="followup-status" data-id="' + esc(r.id) + '">' + sel +
+        '</select></td><td>' + (state === '기한 초과' ? '<span class="sem-badge">기한 초과</span>' : esc(state)) +
+        '</td><td class="sem-note">' + esc(r.result) + '</td></tr>';
+    }).join('');
+    var fuTable = plainTable(['업체', '요청사항', '담당자', '기한', '진행 상태', '표시 상태', '완료 결과'], fuBody, 7);
+
+    return banner + visitForm + visitTable + appForm + appTable + fuForm + fuTable;
+  }
+
   function bodyHtml(sem) {
     if (!sem) return '<div class="sem-panel"><p>아직 만든 세미나가 없습니다.</p></div>' + createFormHtml();
     var t = ui.tab;
@@ -776,6 +901,7 @@
     if (t === 'analysis') return analysisHtml(sem);
     if (t === 'targets') return targetsHtml(sem);
     if (t === 'staff') return staffHtml(sem);
+    if (t === 'visit') return visitHtml(sem);
     if (t === 'data') return dataHtml() + historyHtml(sem);
     if (WIP[t]) return wipHtml(t);
     return overviewHtml(sem);
@@ -803,6 +929,19 @@
     if (act === 'year') { ui.year = Number(el.value); ui.seminarId = null; ui.creating = false; setMsg(''); ui.assignRun = null; ui.mailPreview = null; return render(); }
     if (act === 'pick') { ui.seminarId = el.value; ui.creating = false; setMsg(''); ui.assignRun = null; ui.mailPreview = null; return render(); }
     if (act === 'actor') { try { localStorage.setItem(ACTOR_KEY, el.value.trim()); } catch (x) { /* 저장 못 해도 화면은 그대로 */ } return render(); }
+    if (act === 'followup-status' && sem) {
+      var cur0 = getVisitRepo().get('followUps', el.dataset.id);
+      if (!cur0.ok) { setMsg('후속 조치를 찾지 못했습니다.', 'err'); return render(); }
+      var nextRow = Object.assign({}, cur0.row, { status: el.value });
+      if (el.value === '완료') {
+        var res = reasonPrompt('완료 결과를 적어 주세요');
+        if (!res) { setMsg('완료 결과를 적지 않아 상태를 바꾸지 않았습니다.', 'err'); return render(); }
+        nextRow.result = res;
+      }
+      var up = getVisitRepo().put('followUps', nextRow, { expectedRev: cur0.row.rev });
+      setMsg(visitSaveMsg(up, '후속 조치 상태를 바꿨습니다.'), up.ok ? 'ok' : 'err');
+      return render();
+    }
     if (act === 'filter') { ui.filter = el.value; return render(); }
     if (act === 'ledger-file') {
       var lf = el.files && el.files[0];
@@ -957,6 +1096,46 @@
       if (ic.refused) { setMsg('불러오지 못했습니다: ' + (ic.detail || ic.reason), 'err'); return render(); }
       var sm = ic.summary;
       setMsg('불러왔습니다. 정상 ' + sm['정상'] + ' · 중복 의심 ' + sm['중복 의심'] + ' · 확인 필요 ' + sm['확인 필요'] + '건.', 'ok');
+      return render();
+    }
+    if (act === 'visit-form' && sem) {
+      var atts = [];
+      [1, 2, 3].forEach(function (k) {
+        var nm = String(f.get('n' + k) || '').trim(), rk = String(f.get('r' + k) || '').trim();
+        if (nm || rk) atts.push({ name: nm, rank: rk });
+      });
+      var cid = String(f.get('companyId') || '');
+      var vRow = window.SeminarVisit.buildVisit({
+        id: 'VIS-' + sem['세미나ID'] + '-' + cid, seminarId: sem['세미나ID'], companyId: cid,
+        visitDate: f.get('visitDate'), attendance: f.get('attendance'), attendees: atts,
+        executiveAttended: triSel(f.get('exec')), absentReason: f.get('absentReason'),
+        keyMessageDelivered: triSel(f.get('keyMessage')), revisitNeeded: triSel(f.get('revisit')), note: f.get('note')
+      }, a);
+      var vEx = getVisitRepo().get('visits', vRow.id);
+      var vr = getVisitRepo().put('visits', vRow, vEx.ok ? { expectedRev: vEx.row.rev } : undefined);
+      setMsg(visitSaveMsg(vr, '방문 결과를 저장했습니다.'), vr.ok ? 'ok' : 'err');
+      return render();
+    }
+    if (act === 'app-form' && sem) {
+      var aRow = window.SeminarVisit.buildAppSupport({
+        id: 'APP-' + sem['세미나ID'] + '-' + Date.now().toString(36), seminarId: sem['세미나ID'],
+        companyId: String(f.get('companyId') || ''), supportDate: f.get('supportDate'), installed: f.get('installed'),
+        loginOk: triSel(f.get('loginOk')), normalAccess: triSel(f.get('normalAccess')),
+        onsiteInstall: triSel(f.get('onsiteInstall')), onsiteLogin: triSel(f.get('onsiteLogin')),
+        incompleteReason: f.get('incompleteReason'), needsMoreSupport: triSel(f.get('needsMore'))
+      }, a);
+      var ar = getVisitRepo().put('appSupport', aRow);
+      setMsg(visitSaveMsg(ar, '파트너스 앱 지원 기록을 저장했습니다.'), ar.ok ? 'ok' : 'err');
+      return render();
+    }
+    if (act === 'followup-form' && sem) {
+      var fRow = window.SeminarVisit.buildFollowUp({
+        id: 'FU-' + sem['세미나ID'] + '-' + Date.now().toString(36), seminarId: sem['세미나ID'],
+        companyId: String(f.get('companyId') || ''), request: f.get('request'), owner: f.get('owner'),
+        dueDate: f.get('dueDate'), status: f.get('status') || '진행 전'
+      }, a);
+      var fr = getVisitRepo().put('followUps', fRow);
+      setMsg(visitSaveMsg(fr, '후속 조치를 등록했습니다.'), fr.ok ? 'ok' : 'err');
       return render();
     }
     if (act === 'staff-add' && sem) {
