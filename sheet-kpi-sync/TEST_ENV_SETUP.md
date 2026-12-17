@@ -5,7 +5,7 @@
 
 ## 1. 테스트 시트 (바인딩 대상)
 
-- 제목: `[TEST] 세미나 수신 검증`
+- 제목: `[TEST] 세미나 수신 검증` (2026-12-17 Google 스프레드시트 목록에서 확인. 소유자는 로그인한 계정 "나", 공유 표시 없음)
 - 링크: https://docs.google.com/spreadsheets/d/1cFRGVc4lzRut4r2rQtm3lQlBic1oJQRtM2-96MdCDx0/edit
 - 시트 ID: `1cFRGVc4lzRut4r2rQtm3lQlBic1oJQRtM2-96MdCDx0`
 - 사용하지 않는 시트: `110rJ6zQLPbBPzVIPW-xGiGLel2ViHJB404A41Sz44rU` (커넥터로 만들었고 Apps Script에 바인딩되지 않았다. 쓰지 않는다)
@@ -13,6 +13,7 @@
 ## 2. 테스트 Apps Script 프로젝트
 
 - 테스트 프로젝트 ID는 `1_JfPXwEae…`로 시작한다. 시트 ID와 일치하는 바인딩 프로젝트다.
+- 편집기는 시트 소유 계정(clasp 로그인 계정)으로 연다. 같은 브라우저에 다른 Google 계정이 기본값으로 로그인되어 있으면 링크가 그 계정으로 열릴 수 있으므로, 편집기 우측 상단 계정을 확인한 뒤 `setupSheets` 실행과 배포를 한다.
 - 운영 프로젝트 `1_XnfvwqMRg0…`(운영 수신), 대시보드 프로젝트 `1h28OWTQN9…`에는 아무것도 하지 않는다.
 
 ## 3. 스크립트 속성 (편집기 → 프로젝트 설정 → 스크립트 속성)
