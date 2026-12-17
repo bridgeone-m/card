@@ -47,7 +47,7 @@
 | 1 | origin_seminar | origin 에 "세미나" 또는 "seminar" 가 있음, 또는 사건유형에 "세미나"가 있음 | 제외. 찾아가는 세미나 방문은 활동이 아님. 유형 기준으로만 걸린 행은 `seminarTypeOnly` 로 따로 센다 |
 | 2 | canceled | canceled 가 true, "true", "Y", "yes", "1" | 제외 |
 | 3 | deleted | deleted 가 true 와 같은 표시 | 제외 |
-| 4 | invalid_flag | 시간KPI유효 가 정확히 `'true'`(또는 boolean true)가 아님 | 제외. 대소문자만 다른 "TRUE"도 제외 (Q11 참조) |
+| 4 | invalid_flag | 시간KPI유효 의 `String(값).toLowerCase() === 'true'`가 아님 (기존 b2b-kpi-chain.js 와 같은 판정) | 제외. 대소문자만 다른 "TRUE"는 유효 (Q11 참조). 공백이 붙은 " true" 는 기존 KPI와 같이 무효 |
 | 5 | missing_code | 통합ID 가 비어 있음 | 제외 |
 | 6 | unmapped_code | 통합ID 가 업체 목록에 없음 | 제외 |
 | 7 | duplicate_code | 그 code 를 가진 업체가 둘 이상 | 제외. 임의로 하나를 고르지 않는다 |
@@ -228,7 +228,7 @@ T09 (합성) 활동: 01-30, 01-31, 03-01, 03-02, 03-03, 04-01, 04-02
 | Q08 | 시간대 없는 시각 행 (제외) | 테스트 | 실제 건수 |
 | Q09 | 날짜 해석 불가 행 | 테스트 | 실제 건수 |
 | Q10 | 시간KPI유효 가 true/false 가 아닌 행 | 테스트 | 실제 값 분포 (detail 에 값별 건수) |
-| Q11 | 대소문자만 다른 "TRUE" 행 (엄격 판정 제외) | 테스트 | 기존 b2b-kpi-chain.js 의 소문자 변환과 차이 건수 |
+| Q11 | 대소문자만 다른 "TRUE" 행 (유효로 판정, 기존 KPI와 같음) | 정보 | 표기만 확인하면 되는 건수 |
 | Q12 | 취소·삭제 요청 | 테스트 | **원장에 canceled·deleted 열이 있는지** (없으면 not_recorded) |
 | Q13 | 협약 해지 업체 | 테스트 | 실제 해지 업체 수와 연결 활동 |
 | Q14 | 삭제 업체의 활동 이력 | 테스트 | 실제 삭제 업체 수와 연결 행 |
@@ -278,7 +278,7 @@ sourceSheet, sourceId, dedupKey, noIdFingerprint, companyId, sourceCompanyName, 
 | 항목 | 현재 기본값 | 이유 |
 |---|---|---|
 | 컨설팅요청의 L3 포함 | false (원장 규칙) | 세 곳의 정의가 다름 (8절) |
-| 시간KPI유효 "TRUE" 처리 | 제외 (정확히 'true'만 유효) | 기존 b2b-kpi-chain.js 는 소문자 변환 후 유효로 봄 (Q11) |
+| 시간KPI유효 "TRUE" 처리 | 유효 (기존 b2b-kpi-chain.js 와 같이 대소문자 무시) | 2026-12-17 결정, 기존 KPI 계산은 그대로 둠 (Q11) |
 | 시간대 없는 시각 | 제외 (bad_date) | 추정하지 않음. 기존 코드는 앞 10자를 씀 |
 | 해지 업체 (agreementStatus = terminated) | 포함, 표시만 함 | 해지는 실제 비활성일 수 있음. 제외 여부는 결정 필요 |
 | 세미나 방문 판정 | origin 또는 사건유형에 "세미나" | origin 열이 원장에 있는지 확인 필요 |

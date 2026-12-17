@@ -160,9 +160,10 @@ test('exclusion reasons are recorded once per row in the documented order', () =
     L({ '공종키': '' })
   ];
   const m = A.mapLedgerEvents(rows, idx, {});
+  // 'TRUE' 행은 기존 KPI와 같이 유효(대소문자 무시)이므로 제외되지 않고 매핑된다.
   assert.deepEqual(m.excluded.map((x) => x.reason),
-    ['invalid_flag', 'invalid_flag', 'missing_code', 'unmapped_code', 'bad_date', 'bad_date', 'no_site', 'no_trade']);
-  assert.equal(m.mapped.length, 0);
+    ['invalid_flag', 'missing_code', 'unmapped_code', 'bad_date', 'bad_date', 'no_site', 'no_trade']);
+  assert.equal(m.mapped.length, 1);
 });
 
 test('a seminar visit row is never counted as L2 or L3, but an existing PT 설명회 row still is', () => {
@@ -273,7 +274,7 @@ test('a seminar visit row on the day after the seminar does not make the company
 });
 
 test('a company with no valid row but a data-excluded row is 데이터 미확인, not inactive; a seminar visit row is not a data problem', () => {
-  const rows = EX_ROWS.concat([L({ '통합ID': 'TST-007', '시간KPI유효': 'TRUE' })]); // T07(미참석): 유효 활동 0, 데이터 제외 1
+  const rows = EX_ROWS.concat([L({ '통합ID': 'TST-007', '시간KPI유효': 'yes' })]); // T07(미참석): 유효 활동 0, 데이터 제외 1 ('yes' 는 유효하지 않음)
   const r = exampleRun({ events: rows });
   const t7 = r.groups.notAttended.companies.find((c) => c.companyId === 'T07');
   assert.equal(t7, undefined, 'T07 은 분모(companies)에서 빠진다');
@@ -451,7 +452,7 @@ test('qualityReport counts KST day changes, no-zone timestamps, non-canonical fl
   const r = A.qualityReport(COS, rows, []);
   assert.equal(item(r, 'Q06').count, 1);
   assert.equal(item(r, 'Q08').count, 1);
-  assert.equal(item(r, 'Q10').count, 3);
+  assert.equal(item(r, 'Q10').count, 2); // '' 와 'yes' 만. 'TRUE' 는 유효로 본다
   assert.equal(item(r, 'Q11').count, 1);
   assert.equal(item(r, 'Q12').count, 1);
   assert.equal(item(r, 'Q12').status, 'warn');
@@ -665,4 +666,18 @@ test('snippet run path stops with a message when the CRM API is not on the page'
   assert.equal(errors.length, 1);
   assert.match(errors[0], /SHIN2_CRM_DATA/);
   assert.equal(blobCreated, false);
+});
+
+test('시간KPI유효 판정은 기존 b2b-kpi-chain.js 와 같다: 대소문자만 무시하고 공백은 다르게 본다', () => {
+  const idx = A.buildCompanyIndex(COS);
+  const valid = [true, 'true', 'TRUE', 'True'];
+  const invalid = [false, 'false', ' true', 'true ', 'yes', '1', '', undefined, null];
+  valid.forEach((v) => {
+    const m = A.mapLedgerEvents([L({ '시간KPI유효': v })], idx, {});
+    assert.equal(m.excluded.filter((x) => x.reason === 'invalid_flag').length, 0, 'valid: ' + String(v));
+  });
+  invalid.forEach((v) => {
+    const m = A.mapLedgerEvents([L({ '시간KPI유효': v })], idx, {});
+    assert.equal(m.excluded.filter((x) => x.reason === 'invalid_flag').length, 1, 'invalid: ' + String(v));
+  });
 });

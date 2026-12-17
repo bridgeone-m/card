@@ -172,7 +172,8 @@
   }
 
   // ---------- 3. 원장 행 → L2/L3 활동 ----------
-  function isTrueFlag(v) { return v === true || str(v) === 'true'; }                 // 시간KPI유효: 정확히 'true'
+  // 시간KPI유효: 기존 b2b-kpi-chain.js 와 같은 판정 — String(값).toLowerCase() === 'true' (대소문자 무시, 공백은 다르게 본다)
+  function isTrueFlag(v) { return String(v).toLowerCase() === 'true'; }
   function isMarkedTrue(v) { return v === true || /^(true|y|yes|1)$/i.test(str(v)); } // 취소·삭제 표시
   function kindOf(type, consultingAsL3) {
     if (consultingAsL3 && CONSULT_RE.test(type)) return 'L3';
@@ -592,13 +593,14 @@
       var raw = r ? r['시간KPI유효'] : undefined;
       var key = typeof raw === 'boolean' ? String(raw) : (str(raw) || '(빈값)');
       flagValues[key] = (flagValues[key] || 0) + 1;
-      if (!isTrueFlag(raw) && key !== 'false') nonCanonical++;
-      if (key !== 'true' && key.toLowerCase() === 'true') caseVariant++;
+      var lk = key.toLowerCase();
+      if (lk !== 'true' && lk !== 'false') nonCanonical++;
+      if (key !== 'true' && key !== 'false' && lk === 'true') caseVariant++;
     });
     add('Q10', '시간KPI유효 값이 true/false 가 아닌 행', nonCanonical, warnIf(nonCanonical),
-      '엄격 판정: 정확히 \'true\' 만 유효. 제외 사유 invalid_flag.', plain(flagValues));
-    add('Q11', '대소문자만 다른 \'TRUE\' 등 행 (엄격 판정에서는 제외)', caseVariant, warnIf(caseVariant),
-      '기존 b2b-kpi-chain.js 는 소문자로 바꿔 유효로 본다. 두 판정의 차이이므로 확인 필요.');
+      '대소문자를 무시하고 true/false 만 인정한다(기존 KPI와 같음). 그 밖의 값은 제외 사유 invalid_flag.', plain(flagValues));
+    add('Q11', '대소문자만 다른 \'TRUE\' 등 행 (유효로 판정)', caseVariant, caseVariant > 0 ? 'info' : 'ok',
+      '기존 KPI와 같이 유효로 본다. 표기만 확인하면 된다.');
 
     // 취소·삭제
     var anyCancelField = rows.some(function (r) { return r && (hasField(r, 'canceled') || hasField(r, 'deleted')); });
