@@ -225,6 +225,19 @@ function keyIndex(data, keyCol) {
   return index;
 }
 
+// 세미나 탭 전용 쓰기. 쓰기 전에 (1) 필요한 만큼 행을 늘리고 (2) 쓸 칸 전체를 텍스트 형식('@')으로 맞춘다.
+// 탭 생성 때 한 번만 맞추면 1,000행을 넘는 행은 형식이 빠진 채 쓰여 날짜·숫자로 바뀐다.
+function writeSeminarBlock(sheet, width, from, data) {
+  var part = data.slice(from);
+  if (part.length === 0) return;
+  var top = from + 2, bottom = top + part.length - 1;
+  var maxRows = sheet.getMaxRows();
+  if (bottom > maxRows) sheet.insertRowsAfter(maxRows, bottom - maxRows);
+  var range = sheet.getRange(top, 1, part.length, width);
+  range.setNumberFormat('@');
+  range.setValues(part);
+}
+
 // data[from]부터 끝까지를 시트의 같은 자리에 한 번의 쓰기로 적는다.
 function writeBlock(sheet, width, from, data) {
   var part = data.slice(from);
@@ -415,7 +428,7 @@ function seminarUpsertRows(body) {
       }
       if (from < 0 || at < from) from = at;
     });
-    if (from >= 0) writeBlock(sheet, headers.length, from, data);
+    if (from >= 0) writeSeminarBlock(sheet, headers.length, from, data);
     var total = data.filter(function (r) { return seminarKey(r[0]) !== ''; }).length;
     return { ok: true, inserted: inserted, updated: updated, total: total };
   });
@@ -466,10 +479,11 @@ function seminarKey(v) {
   return cell(v).replace(/^'(?=\s*[=+\-@])/, '');
 }
 
-// 시트에 쓰는 글자. 수식으로 해석될 수 있는 앞글자(= + - @)는 작은따옴표를 붙여 글자로 둔다.
+// 시트에 쓰는 글자. 세미나 탭의 모든 칸은 텍스트 형식이므로 값을 그대로 쓴다.
+// 예전처럼 앞에 작은따옴표를 붙이면 텍스트 칸에서는 따옴표가 글자로 남아 보인다(데이터 변형).
+// 수식·날짜 변환은 writeSeminarBlock 이 쓰기 전에 칸을 텍스트 형식으로 맞추어 막는다.
 function sheetText(v) {
-  var s = cell(v);
-  return /^\s*[=+\-@]/.test(s) ? "'" + s : s;
+  return cell(v);
 }
 
 function isBlankRow(r) {

@@ -11,6 +11,7 @@ const CARD_UID = 'card-shared-uid';
 
 function makeSheet(name) {
   const data = [];
+  let maxRows = 1000;
   const sheet = {
     name: name,
     data: data,
@@ -20,7 +21,8 @@ function makeSheet(name) {
       return last;
     },
     formats: [],
-    getMaxRows() { return 1000; },
+    getMaxRows() { return maxRows; },
+    insertRowsAfter(after, n) { maxRows += n; return this; },
     getMaxColumns() { return 26; },
     getLastColumn() {
       let last = 0;
@@ -420,7 +422,7 @@ test('업서트: 행에 없는 열은 기존 값을 두고, 머리글에 없는 
   assert.ok(!sheet.data.some((r) => r.includes('쓰면안됨')));
 });
 
-test('업서트: 수식으로 해석될 수 있는 글자(= + - @)는 작은따옴표를 붙여 저장한다', () => {
+test('업서트: 수식처럼 보이는 글자도 작은따옴표 없이 그대로 쓰고, 쓰는 칸은 텍스트 형식으로 맞춘다', () => {
   const { ctx, tabs } = makeEnv();
   sem(ctx, { action: 'seminarEnsureTabs' });
   const sheet = tabs.get(PLAN_TAB);
@@ -430,11 +432,13 @@ test('업서트: 수식으로 해석될 수 있는 글자(= + - @)는 작은따�
   })] });
   const row = sheet.data[1];
   const at = (h) => row[EXPECTED_HEADERS[PLAN_TAB].indexOf(h)];
-  assert.equal(at('세미나명'), "'=HYPERLINK(1)");
-  assert.equal(at('운영정책메모'), "'+1 행사");
-  assert.equal(at('시작일'), "'-3");
-  assert.equal(at('종료일'), "'@SUM(A1)");
-  assert.equal(at('세미나ID'), "' =1+1");
+  assert.equal(at('세미나명'), '=HYPERLINK(1)');
+  assert.equal(at('운영정책메모'), '+1 행사');
+  assert.equal(at('시작일'), '-3');
+  assert.equal(at('종료일'), '@SUM(A1)');
+  assert.equal(at('세미나ID'), ' =1+1');
+  // 쓴 칸(2행)은 텍스트 형식이어야 한다
+  assert.ok(sheet.formats.some((f) => f.fmt === '@' && f.r0 <= 2 && f.r0 + f.nr - 1 >= 2), 'written row is text-formatted');
   assert.equal(at('운영상태'), '일반 글자');
   assert.equal(at('연도'), '2026');
 });
@@ -573,4 +577,22 @@ test('세미나 액션도 같은 인증을 거친다: 토큰 없음·확인 실�
     assert.equal(post(other.ctx, Object.assign({ idToken: 'x' }, b)).code, 'FORBIDDEN', b.action);
     assert.equal(other.tabs.size, 0, b.action);
   }
+});
+
+test('업서트: 1,000행을 넘는 행도 쓰기 전에 행을 늘리고 텍스트 형식으로 쓴다', () => {
+  const { ctx, tabs } = makeEnv();
+  sem(ctx, { action: 'seminarEnsureTabs' });
+  const sheet = tabs.get(PLAN_TAB);
+  // 한 번에 200행까지이므로 여섯 번 나눠 1,200행을 쓴다.
+  for (let batch = 0; batch < 6; batch++) {
+    const rows = [];
+    for (let i = 0; i < 200; i++) rows.push(PLAN({ '기록ID': 'R' + (batch * 200 + i), '시작일': '2027-01-01' }));
+    assert.equal(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: rows }).ok, true);
+  }
+  assert.equal(sheet.getLastRow(), 1201, 'header + 1200 rows');
+  assert.ok(sheet.getMaxRows() >= 1201, 'sheet grew before writing past 1000 rows');
+  // 1001행 이후에 쓴 칸도 텍스트 형식 범위 안에 있어야 한다
+  assert.ok(sheet.formats.some((f) => f.fmt === '@' && f.r0 <= 1201 && f.r0 + f.nr - 1 >= 1201), 'row 1201 is text-formatted');
+  // 날짜 문자열이 그대로 남아 있어야 한다(변환되지 않음)
+  assert.equal(sheet.data[1200][EXPECTED_HEADERS[PLAN_TAB].indexOf('시작일')], '2027-01-01');
 });
