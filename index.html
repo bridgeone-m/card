@@ -20510,7 +20510,7 @@ window.SHIN2_CRM_APP_INIT = function(){
   // 불가) — 그래서 gid를 아예 쓰지 않고, 위 5개 탭과 동일한 이름 기반(gviz `sheet=` 파라미터)
   // 방식으로 "26년 POUR 공고문 현황"을 직접 지정한다. 배포 후 실제 탭 이름이 시트와 정확히
   // 일치하는지는 실사이트에서 확인이 필요하다(보고서에 명시).
-  const POUR_WON_GSHEET_ID = '1uYftf05-dZ0VS3tPzvEV-G0fukcc8QFShXkbKMzRQ4U';
+  const POUR_WON_GSHEET_ID = '1xWprSMYdHenHVaVoGoPGVhoFNRZW-XoO3J0-fLK7FJg';
   const POUR_WON_TAB_NAME = '26년 POUR 공고문 현황';
   // §확인 필요 복원/3단계 분류 라운드(신규) — 자동 제외 규칙(§요청 4). 이 두 패턴에
   // 걸리는 행은 "확인 필요"/"건바이건 업체" 어디에도 절대 들어가지 않고 그 자리에서
@@ -36485,10 +36485,10 @@ window.SHIN2_CRM_APP_INIT = function(){
   }
   // 타공법 이용 현황 — 구글 시트 "분석_낙찰상세" 탭을 CSV로 읽어 이 업체 건만 보여준다.
   // 읽기 전용. 10분 동안은 같은 자료를 다시 받지 않는다(메모리 캐시).
-  const BID_SHEET_CSV = 'https://docs.google.com/spreadsheets/d/1uYftf05-dZ0VS3tPzvEV-G0fukcc8QFShXkbKMzRQ4U/export?format=csv&gid=262244349';
+  const BID_SHEET_CSV = 'https://docs.google.com/spreadsheets/d/1xWprSMYdHenHVaVoGoPGVhoFNRZW-XoO3J0-fLK7FJg/gviz/tq?tqx=out:csv&sheet=' + encodeURIComponent('분석_낙찰상세');
   let bidUsageCache = null;
   // 분석_협력사종합 탭: 업체별 POUR단독·타공법단독 건수 (비교 라벨용, 같은 10분 캐시 규칙)
-  const BID_SUMMARY_CSV = 'https://docs.google.com/spreadsheets/d/1uYftf05-dZ0VS3tPzvEV-G0fukcc8QFShXkbKMzRQ4U/export?format=csv&gid=291077393';
+  const BID_SUMMARY_CSV = 'https://docs.google.com/spreadsheets/d/1xWprSMYdHenHVaVoGoPGVhoFNRZW-XoO3J0-fLK7FJg/gviz/tq?tqx=out:csv&sheet=' + encodeURIComponent('분석_협력사종합');
   let bidSummaryCache = null;
   async function getSummaryCached(){
     if(bidSummaryCache && Date.now() - bidSummaryCache.at <= 10 * 60 * 1000) return bidSummaryCache.parsed;
