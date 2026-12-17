@@ -162,16 +162,68 @@ test('addStaff needs a name, rejects a duplicate active staff, and restores an e
   assert.equal(back.store.staff.length, 1, 'restoring must not create a second row');
 });
 
-test('addStaff blocks a second active person with the same name when no ID is given', () => {
+test('same name without an ID gets a new unique ID and a notice, never a block', () => {
   const s = newSeminar().store;
   const sid = s.plans[0]['세미나ID'];
   const a = S.addStaff(s, sid, 2027, { name: '김담당' }, ACTOR, NOW, rnd);
   assert.equal(a.ok, true);
-  const dup = S.addStaff(a.store, sid, 2027, { name: '김담당' }, ACTOR, NOW, rnd);
-  assert.equal(dup.ok, false);
-  assert.match(dup.errors[0], /같은 이름/);
-  const other = S.addStaff(a.store, sid, 2027, { name: '김담당', staffId: 'S9' }, ACTOR, NOW, rnd);
-  assert.equal(other.ok, true, 'an explicit ID is allowed for a different person');
+  const b = S.addStaff(a.store, sid, 2027, { name: '김담당' }, ACTOR, NOW, rnd);
+  assert.equal(b.ok, true, 'same name is a different person unless the user says otherwise');
+  assert.notEqual(a.staff['담당자ID'], b.staff['담당자ID']);
+  assert.match(b.notice, /같은 이름/);
+  assert.equal(b.store.staff.length, 2);
+});
+
+test('an existing staff ID keeps its name; a conflicting name is refused', () => {
+  const s = newSeminar().store;
+  const sid = s.plans[0]['세미나ID'];
+  const a = S.addStaff(s, sid, 2027, { name: '김담당', staffId: 'S1' }, ACTOR, NOW, rnd);
+  const bad = S.addStaff(a.store, sid, 2027, { name: '박담당', staffId: 'S1' }, ACTOR, NOW, rnd);
+  assert.equal(bad.ok, false);
+  assert.match(bad.errors[0], /김담당/);
+  const ok = S.addStaff(a.store, sid, 2027, { staffId: 'S1' }, ACTOR, NOW, rnd);
+  assert.equal(ok.ok, false, 'already active in this seminar');
+});
+
+test('the same person keeps one ID across years and past rows stay', () => {
+  let s = newSeminar(undefined, { year: 2027 }).store;
+  const sid27 = s.plans[0]['세미나ID'];
+  const a = S.addStaff(s, sid27, 2027, { name: '이담당' }, ACTOR, NOW, rnd);
+  const id = a.staff['담당자ID'];
+  s = newSeminar(a.store, { year: 2028, name: '2028 세미나', startDate: '2028-03-01', endDate: '2028-03-02' }).store;
+  const sid28 = s.plans.find(p => p['연도'] === '2028')['세미나ID'];
+  const b = S.addStaff(s, sid28, 2028, { staffId: id }, ACTOR, NOW, rnd);
+  assert.equal(b.ok, true);
+  assert.equal(b.staff['담당자명'], '이담당');
+  const dir = S.staffDirectory(b.store).filter(d => d.staffId === id);
+  assert.equal(dir.length, 1, 'one directory entry per ID');
+  assert.equal(dir[0].lastYear, 2028);
+  assert.equal(b.store.staff.filter(x => x['세미나ID'] === sid27).length, 1, '2027 record must remain');
+});
+
+test('renameStaff keeps the ID, updates every year, and logs each change', () => {
+  const s = newSeminar().store;
+  const sid = s.plans[0]['세미나ID'];
+  const a = S.addStaff(s, sid, 2027, { name: '최담당', staffId: 'S7' }, ACTOR, NOW, rnd);
+  const r = S.renameStaff(a.store, 'S7', '최바뀜', '개명', ACTOR, NOW, rnd);
+  assert.equal(r.ok, true);
+  assert.equal(r.store.staff[0]['담당자ID'], 'S7');
+  assert.equal(r.store.staff[0]['담당자명'], '최바뀜');
+  const h = r.store.history.at(-1);
+  assert.equal(h['작업'], '이름 변경');
+  assert.equal(h['변경전'], '최담당');
+  assert.equal(h['사유'], '개명');
+  assert.equal(S.renameStaff(r.store, 'NOPE', 'x', '', ACTOR, NOW, rnd).ok, false);
+});
+
+test('staffDirectory lists each ID once and keeps two people with the same name apart', () => {
+  const s = newSeminar().store;
+  const sid = s.plans[0]['세미나ID'];
+  let st = S.addStaff(s, sid, 2027, { name: '동명', staffId: 'A1' }, ACTOR, NOW, rnd).store;
+  st = S.addStaff(st, sid, 2027, { name: '동명', staffId: 'A2' }, ACTOR, NOW, rnd).store;
+  const dir = S.staffDirectory(st);
+  assert.equal(dir.length, 2);
+  assert.deepEqual(dir.map(d => d.staffId).sort(), ['A1', 'A2']);
 });
 
 test('setStaffParticipation requires a reason for 제외', () => {

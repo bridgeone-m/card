@@ -213,16 +213,21 @@
   function staffHtml(sem) {
     var sid = sem['세미나ID'];
     var rows = store.staff.filter(function (s) { return s['세미나ID'] === sid; });
+    var dir = Core.staffDirectory(store);
+    var pick = '<option value="">새 담당자 (ID 자동 부여)</option>' + dir.map(function (d) {
+      return '<option value="' + esc(d.staffId) + '" data-name="' + esc(d.name) + '">' + esc(d.name + ' · ID ' + d.staffId + (d.lastYear ? ' · 최근 ' + d.lastYear + '년' : '')) + '</option>';
+    }).join('');
     var add = '<form class="sem-panel" data-act="staff-add"><h3>참여 인원 추가</h3>' +
+      '<div class="sem-row"><label class="sem-inline">기존 담당자에서 고르기 <select data-act="pick-staff">' + pick + '</select></label></div>' +
       '<div class="sem-row"><input name="name" placeholder="담당자 이름" maxlength="30" required>' +
-      '<input name="staffId" placeholder="담당자 ID (비우면 자동)" maxlength="30">' +
+      '<input name="staffId" placeholder="담당자 ID (비우면 새로 부여)" maxlength="30">' +
       '<button type="submit" class="sem-primary">추가</button></div>' +
-      '<p class="sem-hint">담당자 선택은 기록용입니다. 로그인이나 권한 확인이 아닙니다. 팀 공용 계정은 그대로 사용합니다.</p></form>';
+      '<p class="sem-hint">담당자는 ID로 구분합니다. 이름이 같아도 ID가 다르면 다른 사람으로 기록합니다. 같은 사람을 다음 해에 쓰려면 기존 담당자에서 고르세요. 이 선택은 기록용이며 로그인이나 권한 확인이 아닙니다.</p></form>';
     var body = rows.map(function (s) {
       var rid = esc(s['기록ID']);
       return '<tr>' +
         '<td>' + esc(s['담당자명']) + '</td>' +
-        '<td>' + esc(s['담당자ID']) + '</td>' +
+        '<td>' + esc(s['담당자ID']) + ' <button type="button" data-act="staff-rename" data-sid="' + esc(s['담당자ID']) + '">이름 변경</button></td>' +
         '<td><select data-act="staff-part" data-id="' + rid + '">' + opt(Core.STAFF_STATUS, s['참여여부']) + '</select></td>' +
         '<td><input type="date" name="from" value="' + esc(s['참여가능시작일']) + '"></td>' +
         '<td><input type="date" name="to" value="' + esc(s['참여가능종료일']) + '"></td>' +
@@ -294,6 +299,13 @@
     if (act === 'pick') { ui.seminarId = el.value; ui.creating = false; setMsg(''); return render(); }
     if (act === 'actor') { try { localStorage.setItem(ACTOR_KEY, el.value.trim()); } catch (x) { /* 저장 못 해도 화면은 그대로 */ } return render(); }
     if (act === 'filter') { ui.filter = el.value; return render(); }
+    if (act === 'pick-staff') {
+      var fs2 = el.form || el.closest('form');
+      var chosen = el.options[el.selectedIndex];
+      fs2.querySelector('[name=name]').value = el.value ? (chosen.dataset.name || '') : '';
+      fs2.querySelector('[name=staffId]').value = el.value || '';
+      return;
+    }
     if (act === 'status' && sem) return apply(Core.setSeminarStatus(store, sem['세미나ID'], el.value, a, t, rnd), '운영 상태를 바꿨습니다.');
     if (act === 'target-field' && sem) {
       return apply(Core.changeTargetField(store, sem['세미나ID'], el.dataset.id, el.dataset.field, el.value, a, t, rnd), '변경했습니다.');
@@ -342,7 +354,7 @@
     }
     if (act === 'staff-add' && sem) {
       var rs = Core.addStaff(store, sem['세미나ID'], sem['연도'], { name: f.get('name'), staffId: f.get('staffId') }, a, t, rnd);
-      return apply(rs, '참여 인원을 추가했습니다.');
+      return apply(rs, '참여 인원을 추가했습니다.' + (rs.notice ? ' ' + rs.notice : ''));
     }
   }
 
@@ -358,6 +370,11 @@
     if (act === 'avail-save' && sem) {
       var row = el.closest('tr');
       return apply(Core.setStaffAvailability(store, el.dataset.id, row.querySelector('[name=from]').value, row.querySelector('[name=to]').value, a, t, rnd), '참여 가능 기간을 저장했습니다.');
+    }
+    if (act === 'staff-rename' && sem) {
+      var newName = window.prompt('새 이름을 입력하세요. 담당자 ID는 그대로 유지됩니다.', '');
+      if (newName === null) return;
+      return apply(Core.renameStaff(store, el.dataset.sid, newName, '', a, t, rnd), '이름을 바꿨습니다. 담당자 ID는 그대로입니다.');
     }
     if (act === 'excl-save' && sem) {
       var rowE = el.closest('tr');

@@ -300,25 +300,61 @@
   // ---------- 참여 담당자 ----------
   function staffRecordId(seminarId, staffId) { return 'STF-' + seminarId + '-' + str(staffId); }
 
-  function addStaff(store, seminarId, year, input, actor, now, rnd) {
-    var explicitId = str(input && input.staffId);
-    var staffId = explicitId || ('ST' + idPart(now, rnd));
-    var name = str(input && input.name);
-    if (!name) return { ok: false, errors: ['담당자 이름을 입력하세요.'] };
-    var next = clone(normalizeStore(store));
-    // ID를 비워 두면 새 사람으로 보이므로, 같은 이름의 참여 중 인원이 있으면 막는다.
-    if (!explicitId && next.staff.some(function (x) { return x['세미나ID'] === seminarId && x['담당자명'] === name && x['참여여부'] === '참여'; })) {
-      return { ok: false, errors: ['같은 이름의 참여 인원이 이미 있습니다. 다른 사람이면 담당자 ID를 입력하세요.'] };
+  // 담당자 ID는 연도와 무관하게 전체에서 하나다. 이름이 같아도 ID가 다르면 다른 사람이다.
+  // 이름으로 같은 사람인지 판단하지 않는다. 같은 사람을 다음 해에 쓰려면 기존 ID를 고른다.
+  function newStaffId(store, now, rnd) {
+    var taken = {};
+    normalizeStore(store).staff.forEach(function (x) { taken[x['담당자ID']] = 1; });
+    for (var i = 0; i < 20; i++) {
+      var r = typeof rnd === 'function' ? rnd() : Math.random();
+      var id = 'SF-' + toMs(now).toString(36).slice(-6) + '-' + Math.floor(r * 1e6).toString(36) + (i ? String(i) : '');
+      if (!taken[id]) return id;
     }
+    return null;
+  }
+
+  // 담당자 목록(ID 기준, 중복 없음). 이름은 가장 최근에 수정된 기록의 이름이다.
+  function staffDirectory(store) {
+    var s = normalizeStore(store), byId = {}, lastYear = {};
+    s.staff.forEach(function (x) {
+      var id = x['담당자ID'];
+      var cur = byId[id];
+      if (!cur || String(x['수정일시']) > String(cur['수정일시'])) byId[id] = x;
+      var y = Number(x['연도']);
+      if (!lastYear[id] || y > lastYear[id]) lastYear[id] = y;
+    });
+    return Object.keys(byId).map(function (id) {
+      return { staffId: id, name: byId[id]['담당자명'], lastYear: lastYear[id] };
+    }).sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+  }
+
+  // 참여 인원 추가. ID를 비우면 새 ID를 만든다. 이미 있는 ID를 주면 그 사람으로 보고, 이름은 기존 이름을 쓴다.
+  function addStaff(store, seminarId, year, input, actor, now, rnd) {
+    var base = normalizeStore(store);
+    var explicitId = str(input && input.staffId);
+    var inputName = str(input && input.name);
+    var known = explicitId ? staffDirectory(base).filter(function (d) { return d.staffId === explicitId; })[0] : null;
+    if (known && inputName && inputName !== known.name) {
+      return { ok: false, errors: ['이 담당자 ID는 "' + known.name + '"(으)로 등록되어 있습니다. 이름을 바꾸려면 이름 변경을 사용하세요.'] };
+    }
+    var name = known ? known.name : inputName;
+    if (!name) return { ok: false, errors: ['담당자 이름을 입력하세요.'] };
+    var staffId = explicitId || newStaffId(base, now, rnd);
+    if (!staffId) return { ok: false, errors: ['담당자 ID를 만들지 못했습니다. 다시 시도하세요.'] };
+    var next = clone(base);
     var rid = staffRecordId(seminarId, staffId);
     var t = nowIso(now), who = actorName(actor);
     var row = next.staff.filter(function (x) { return x['기록ID'] === rid; })[0];
     if (row) {
-      if (row['참여여부'] === '참여') return { ok: false, errors: ['이미 참여 인원으로 등록되어 있습니다.'] };
+      if (row['참여여부'] === '참여') return { ok: false, errors: ['이미 이 세미나의 참여 인원입니다.'] };
       row['참여여부'] = '참여'; row['수정일시'] = t; row['수정자'] = who;
       makeChange(next, { seminarId: seminarId, year: year, entity: 'staff', targetId: rid, action: '참여 복귀', before: '제외', after: '참여', reason: '', actor: actor, now: now, rnd: rnd });
-      return { ok: true, store: next, staff: row };
+      return { ok: true, store: next, staff: row, notice: '' };
     }
+    // 같은 이름이 참여 중이면 알려만 준다(막지 않는다). 같은 사람인지는 사용자가 정한다.
+    var sameName = next.staff.some(function (x) {
+      return x['세미나ID'] === seminarId && x['담당자명'] === name && x['담당자ID'] !== staffId && x['참여여부'] === '참여';
+    });
     row = {
       '기록ID': rid, '세미나ID': seminarId, '연도': String(year), '담당자ID': staffId, '담당자명': name,
       '참여여부': '참여', '참여가능시작일': '', '참여가능종료일': '', '배정제외일': '',
@@ -326,7 +362,28 @@
     };
     next.staff.push(row);
     makeChange(next, { seminarId: seminarId, year: year, entity: 'staff', targetId: rid, action: '참여 인원 추가', before: '', after: { 담당자ID: staffId, 담당자명: name }, reason: '', actor: actor, now: now, rnd: rnd });
-    return { ok: true, store: next, staff: row };
+    return {
+      ok: true, store: next, staff: row,
+      notice: sameName ? '같은 이름의 다른 담당자(다른 ID)가 이미 참여 중입니다. 다른 사람이면 그대로 두세요.' : ''
+    };
+  }
+
+  // 이름 변경: 담당자 ID는 그대로 두고, 그 ID의 모든 연도 기록 이름을 바꾼다. 바뀐 내용은 각 세미나 이력에 남긴다.
+  function renameStaff(store, staffId, newName, reason, actor, now, rnd) {
+    var name = str(newName);
+    if (!name) return { ok: false, errors: ['새 이름을 입력하세요.'] };
+    var next = clone(normalizeStore(store));
+    var rows = next.staff.filter(function (x) { return x['담당자ID'] === str(staffId); });
+    if (!rows.length) return { ok: false, errors: ['담당자를 찾지 못했습니다.'] };
+    if (rows.every(function (r) { return r['담당자명'] === name; })) return { ok: true, store: next, changed: 0 };
+    var t = nowIso(now), who = actorName(actor);
+    rows.forEach(function (row) {
+      var before = row['담당자명'];
+      if (before === name) return;
+      row['담당자명'] = name; row['수정일시'] = t; row['수정자'] = who;
+      makeChange(next, { seminarId: row['세미나ID'], year: row['연도'], entity: 'staff', targetId: row['기록ID'], action: '이름 변경', before: before, after: name, reason: str(reason), actor: actor, now: now, rnd: rnd });
+    });
+    return { ok: true, store: next, changed: rows.length };
   }
 
   function setStaffParticipation(store, recordId, status, reason, actor, now, rnd) {
@@ -462,7 +519,7 @@
     validatePlanInput: validatePlanInput, createSeminar: createSeminar, copySeminarPlan: copySeminarPlan,
     updateSeminarPlan: updateSeminarPlan, setSeminarStatus: setSeminarStatus, makeChange: makeChange,
     findTarget: findTarget, syncTargets: syncTargets, changeTargetField: changeTargetField, setTargetDecision: setTargetDecision,
-    staffRecordId: staffRecordId, addStaff: addStaff, setStaffParticipation: setStaffParticipation,
+    staffRecordId: staffRecordId, addStaff: addStaff, staffDirectory: staffDirectory, renameStaff: renameStaff, setStaffParticipation: setStaffParticipation,
     setStaffAvailability: setStaffAvailability, setStaffExclusionDates: setStaffExclusionDates,
     summarize: summarize, listYears: listYears, toSheetRows: toSheetRows, mergeFromSheet: mergeFromSheet
   };
