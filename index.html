@@ -11757,6 +11757,7 @@ html body .om-sort-btn:focus-visible{ outline:2px solid #1B4480; outline-offset:
 <link rel="stylesheet" href="company-contacts.css">
 <link rel="stylesheet" href="monthly-results.css">
 <link rel="stylesheet" href="addons-menu.css">
+<link rel="stylesheet" href="seminar-menu.css">
 <link rel="stylesheet" href="jandi-send-admin.css">
 <script src="company-contacts.js"></script>
 <!-- §지도 분포 라운드(신규): 카카오맵 JavaScript 키 설정 — firebaseConfig.js와 완전히
@@ -11921,6 +11922,11 @@ html body .om-sort-btn:focus-visible{ outline:2px solid #1B4480; outline-offset:
           <button type="button" class="addons-card" id="crmAddonJandi" role="menuitem">
             <span class="addons-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-7-8-3z"/></svg></span>
             <span class="addons-text"><b>잔디 발송관리</b><small>잔디 알림 발송 현황 · 재발송 · 수동 발송</small></span>
+            <span class="addons-chev" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="addons-card" id="crmAddonSeminar" role="menuitem">
+            <span class="addons-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="10" r="3"/><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/></svg></span>
+            <span class="addons-text"><b>찾아가는 세미나</b><small>연도별 세미나 · 대상 업체 · 참여 인원</small></span>
             <span class="addons-chev" aria-hidden="true">›</span>
           </button>
         </div>
@@ -36274,6 +36280,20 @@ window.SHIN2_CRM_APP_INIT = function(){
   };
   // §구글시트 KPI 연동(crm-sheet-sync.js) — 저장된 업체·요청 기록을 시트로 단방향 전송하는 다리.
   // 엔드포인트(crmSheetConfig.js)가 비어 있으면 아무것도 보내지 않는다. 시트에서 Firebase로 되돌리지 않는다.
+  // 찾아가는 세미나 화면(seminar-menu.js)이 협약사 명단을 읽는 통로. 읽기 전용이다.
+  // 판정은 위 isConfirmedPartner와 같다(MOU 체결 확정 또는 MOU 단계 완료). 삭제·협약 종료·협약 무효 업체는 뺀다.
+  window.SHIN2_SEMINAR_SOURCE = {
+    agreementCompanies: ()=>{
+      const list = [];
+      (D.loadCompanies() || []).forEach((co)=>{
+        if(!co || co.deletedAt) return;
+        if(D.isAgreementTerminated(co) || D.isAgreementInvalidated(co)) return;
+        if(!isConfirmedPartner(co, buildProgressStages(co))) return;
+        list.push({ id: String(co.id || ''), code: String(co.code || co.masterCode || ''), name: String(co.name || ''), address: String(co.address || '') });
+      });
+      return list;
+    }
+  };
   window.SHIN2_CRM_SHEET_BRIDGE = {
     // 삭제된 업체도 보낸다(삭제 여부·삭제일·삭제 사유 열로 구분).
     companies: ()=> D.loadCompanies(),
@@ -55605,6 +55625,8 @@ else { window.addEventListener('shin2-crm-gate-passed', window.SHIN2_CRM_APP_INI
 <script src="website-cleanup-ui.js"></script>
 <script src="monthly-results.js"></script>
 <script src="addons-menu.js"></script>
+<script src="seminar-core.js"></script>
+<script src="seminar-menu.js"></script>
 <script src="jandi-send-admin-core.js"></script>
 <script src="jandi-send-admin.js"></script>
 </body>
