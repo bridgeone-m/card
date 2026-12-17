@@ -225,8 +225,8 @@ function keyIndex(data, keyCol) {
   return index;
 }
 
-// 세미나 탭 전용 쓰기. 쓰기 전에 (1) 필요한 만큼 행을 늘리고 (2) 쓸 칸 전체를 텍스트 형식('@')으로 맞춘다.
-// 탭 생성 때 한 번만 맞추면 1,000행을 넘는 행은 형식이 빠진 채 쓰여 날짜·숫자로 바뀐다.
+// 세미나 탭 전용 쓰기. 쓰기 전에 (1) 필요한 만큼 행을 늘리고 (2) 쓸 칸을 기본 형식으로 맞춘다.
+// 글자 형식은 sheetText가 작은따옴표로 정한다(텍스트 형식 '@'은 수식 계산을 막지 못했다).
 function writeSeminarBlock(sheet, width, from, data) {
   var part = data.slice(from);
   if (part.length === 0) return;
@@ -234,8 +234,9 @@ function writeSeminarBlock(sheet, width, from, data) {
   var maxRows = sheet.getMaxRows();
   if (bottom > maxRows) sheet.insertRowsAfter(maxRows, bottom - maxRows);
   var range = sheet.getRange(top, 1, part.length, width);
-  range.setNumberFormat('@');
-  range.setValues(part);
+  range.setNumberFormat('General');
+  // 블록 안의 모든 칸을 다시 쓰므로, 기존 칸도 같은 규칙으로 맞춘다(읽어 온 "2028"이 숫자로 바뀌지 않도록).
+  range.setValues(part.map(function (r) { return r.map(sheetText); }));
 }
 
 // data[from]부터 끝까지를 시트의 같은 자리에 한 번의 쓰기로 적는다.
@@ -342,6 +343,8 @@ function withScriptLock(fn) {
   try {
     return fn();
   } finally {
+    // 쓰기를 시트에 먼저 반영하고 잠금을 푼다. 그렇지 않으면 다음 요청이 옛 값을 읽어 같은 기록ID가 두 행이 될 수 있다(검사 j).
+    SpreadsheetApp.flush();
     lock.releaseLock();
   }
 }
@@ -417,11 +420,11 @@ function seminarUpsertRows(body) {
       var at = index[key];
       if (at !== undefined) {
         headers.forEach(function (h, i) {
-          if (hasOwn(row, h)) data[at][i] = sheetText(row[h]);
+          if (hasOwn(row, h)) data[at][i] = cell(row[h]);
         });
         updated++;
       } else {
-        data.push(headers.map(function (h) { return hasOwn(row, h) ? sheetText(row[h]) : ''; }));
+        data.push(headers.map(function (h) { return hasOwn(row, h) ? cell(row[h]) : ''; }));
         at = data.length - 1;
         index[key] = at;
         inserted++;
@@ -476,14 +479,16 @@ function seminarBadRow(rows, headers) {
 
 // 기록ID 비교용 키. 시트가 앞의 작은따옴표를 남기는 경우에도 같은 키로 맞춘다.
 function seminarKey(v) {
-  return cell(v).replace(/^'(?=\s*[=+\-@])/, '');
+  return cell(v).replace(/^'/, '');
 }
 
-// 시트에 쓰는 글자. 세미나 탭의 모든 칸은 텍스트 형식이므로 값을 그대로 쓴다.
-// 예전처럼 앞에 작은따옴표를 붙이면 텍스트 칸에서는 따옴표가 글자로 남아 보인다(데이터 변형).
-// 수식·날짜 변환은 writeSeminarBlock 이 쓰기 전에 칸을 텍스트 형식으로 맞추어 막는다.
+// 시트에 쓰는 글자. 수식(=, +, -, @로 시작)이나 날짜·숫자로 바뀔 수 있는 글자는 앞에 작은따옴표를 붙인다.
+// 세미나 탭 칸은 '텍스트 형식(@)'이 아니라 기본 형식으로 쓴다. 텍스트 형식으로는 수식 계산을 막지 못했다(검사 q).
+// 기본 형식 칸에서는 작은따옴표가 글자로 남지 않고 숨겨진다. 이 방식이 실제 시트에서 맞는지는 테스트 시트 검사로 확인한다.
 function sheetText(v) {
-  return cell(v);
+  var s = cell(v);
+  if (s === '') return s;
+  return (/^\s*[=+\-@]/.test(s) || /\d/.test(s)) ? "'" + s : s;
 }
 
 function isBlankRow(r) {

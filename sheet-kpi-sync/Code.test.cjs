@@ -9,6 +9,17 @@ const vm = require('vm');
 const SRC = fs.readFileSync(path.join(__dirname, 'Code.gs'), 'utf8');
 const CARD_UID = 'card-shared-uid';
 
+// 칸의 형식(가장 마지막에 지정된 것)을 찾아, 그 칸에 쓰일 값을 돌려준다. 기본 형식이면 앞의 작은따옴표는 숨겨진다.
+function sheetStores(sheet, r, c, v) {
+  let fmt = 'General';
+  for (let k = sheet.formats.length - 1; k >= 0; k--) {
+    const f = sheet.formats[k];
+    if (r >= f.r0 && r <= f.r0 + f.nr - 1 && c >= f.c0 && c <= f.c0 + f.nc - 1) { fmt = f.fmt; break; }
+  }
+  if (typeof v === 'string' && v.charAt(0) === "'" && fmt !== '@') return v.slice(1);
+  return v;
+}
+
 function makeSheet(name) {
   const data = [];
   let maxRows = 1000;
@@ -50,9 +61,10 @@ function makeSheet(name) {
           return out;
         },
         setValues(vals) {
+          // 실제 시트를 흉내 낸다: 기본 형식 칸에서는 앞의 작은따옴표가 글자로 남지 않고 숨겨진다. '@' 칸에서는 남는다.
           vals.forEach((vr, i) => vr.forEach((v, j) => {
             fill(r0 + i, c0 + j);
-            data[r0 - 1 + i][c0 - 1 + j] = v;
+            data[r0 - 1 + i][c0 - 1 + j] = sheetStores(sheet, r0 + i, c0 + j, v);
           }));
           return this;
         },
@@ -75,7 +87,7 @@ function makeEnv(opts) {
     insertSheet(n) { const s = makeSheet(n); tabs.set(n, s); return s; }
   };
   const ctx = {
-    SpreadsheetApp: { getActiveSpreadsheet: () => spreadsheet },
+    SpreadsheetApp: { getActiveSpreadsheet: () => spreadsheet, flush: () => {} },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k in props ? props[k] : null) }) },
     LockService: {
       getScriptLock: () => ({
@@ -438,7 +450,7 @@ test('업서트: 수식처럼 보이는 글자도 작은따옴표 없이 그대�
   assert.equal(at('종료일'), '@SUM(A1)');
   assert.equal(at('세미나ID'), ' =1+1');
   // 쓴 칸(2행)은 텍스트 형식이어야 한다
-  assert.ok(sheet.formats.some((f) => f.fmt === '@' && f.r0 <= 2 && f.r0 + f.nr - 1 >= 2), 'written row is text-formatted');
+  assert.ok(sheet.formats.some((f) => f.fmt === 'General' && f.r0 <= 2 && f.r0 + f.nr - 1 >= 2), 'written row is plain-formatted so the apostrophe is hidden');
   assert.equal(at('운영상태'), '일반 글자');
   assert.equal(at('연도'), '2026');
 });
@@ -592,7 +604,7 @@ test('업서트: 1,000행을 넘는 행도 쓰기 전에 행을 늘리고 텍스
   assert.equal(sheet.getLastRow(), 1201, 'header + 1200 rows');
   assert.ok(sheet.getMaxRows() >= 1201, 'sheet grew before writing past 1000 rows');
   // 1001행 이후에 쓴 칸도 텍스트 형식 범위 안에 있어야 한다
-  assert.ok(sheet.formats.some((f) => f.fmt === '@' && f.r0 <= 1201 && f.r0 + f.nr - 1 >= 1201), 'row 1201 is text-formatted');
+  assert.ok(sheet.formats.some((f) => f.fmt === 'General' && f.r0 <= 1201 && f.r0 + f.nr - 1 >= 1201), 'row 1201 is plain-formatted so the apostrophe is hidden');
   // 날짜 문자열이 그대로 남아 있어야 한다(변환되지 않음)
   assert.equal(sheet.data[1200][EXPECTED_HEADERS[PLAN_TAB].indexOf('시작일')], '2027-01-01');
 });
