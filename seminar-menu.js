@@ -590,8 +590,8 @@
     var el = e.target.closest ? e.target.closest('[data-act]') : null;
     if (!el) return;
     var act = el.dataset.act, sem = cur(), a = actor(), t = now();
-    if (act === 'year') { ui.year = Number(el.value); ui.seminarId = null; ui.creating = false; setMsg(''); return render(); }
-    if (act === 'pick') { ui.seminarId = el.value; ui.creating = false; setMsg(''); return render(); }
+    if (act === 'year') { ui.year = Number(el.value); ui.seminarId = null; ui.creating = false; setMsg(''); ui.assignRun = null; ui.mailPreview = null; return render(); }
+    if (act === 'pick') { ui.seminarId = el.value; ui.creating = false; setMsg(''); ui.assignRun = null; ui.mailPreview = null; return render(); }
     if (act === 'actor') { try { localStorage.setItem(ACTOR_KEY, el.value.trim()); } catch (x) { /* 저장 못 해도 화면은 그대로 */ } return render(); }
     if (act === 'filter') { ui.filter = el.value; return render(); }
     if (act === 'assign-test-sent') { ui.assignTestSent = el.checked; ui.assignRun = null; return render(); }
