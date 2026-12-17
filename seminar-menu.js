@@ -61,11 +61,13 @@
   function companiesForHydrate() {
     try { return agreementList().map(toCore); } catch (e) { return []; }
   }
+  // 읽기에 성공한 저장소만 기록한다. 열 때 이 목록의 자료만 다시 저장해 옛 개인정보를 가린다.
+  var okKeys = {};
   function loadStore() {
     var raw = null;
     try { raw = localStorage.getItem(KEY); } catch (e) { raw = null; }
     if (!raw) { store = Core.emptyStore(); return; }
-    try { store = Privacy.hydrateCore(Core.normalizeStore(JSON.parse(raw)), companiesForHydrate()); }
+    try { store = Privacy.hydrateCore(Core.normalizeStore(JSON.parse(raw)), companiesForHydrate()); okKeys[KEY] = true; }
     catch (e) {
       // 읽을 수 없는 자료는 지우지 않고 옆에 보관한 뒤 새로 시작한다.
       try { localStorage.setItem(BROKEN_PREFIX + Date.now(), raw); } catch (e2) { /* 보관 실패 시에도 원본 키는 건드리지 않는다 */ }
@@ -288,7 +290,7 @@
     var raw = null;
     try { raw = localStorage.getItem(key); } catch (e) { raw = null; }
     if (!raw) return empty();
-    try { return normalize(JSON.parse(raw)); }
+    try { var parsed = normalize(JSON.parse(raw)); okKeys[key] = true; return parsed; }
     catch (e) {
       try { localStorage.setItem(key + '-broken-' + Date.now(), raw); } catch (e2) { /* 보관 실패 시에도 원본은 건드리지 않는다 */ }
       setMsg(label + ' 자료를 읽지 못해 옆에 따로 보관했습니다. 관리자에게 알려 주세요.', 'err');
@@ -1417,10 +1419,19 @@
     if (p) p.hidden = true;
     if (b) b.setAttribute('aria-expanded', 'false');
   }
+  // 예전 버전이 남긴 개인정보(이름·수신 주소 등)를 가린다. 읽지 못한 자료는 건드리지 않는다.
+  function scrubStored() {
+    if (okKeys[KEY]) saveStore();
+    if (okKeys[MAIL_KEY]) saveAux(MAIL_KEY, mailStore);
+    if (okKeys[INTAKE_KEY]) saveAux(INTAKE_KEY, intakeStore);
+    if (okKeys[ASSIGN_KEY]) saveAux(ASSIGN_KEY, assignStore);
+  }
   function open() {
     if (!view) build();
+    okKeys = {};
     loadStore();
     loadAux();
+    scrubStored();
     if (window.MonthlyResultsTab && typeof window.MonthlyResultsTab.close === 'function') window.MonthlyResultsTab.close(false);
     closeAddons();
     place();
