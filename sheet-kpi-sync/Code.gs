@@ -325,6 +325,8 @@ var SEMINAR_HEADERS = {
   '세미나_참여인원': ['기록ID', '세미나ID', '연도', '담당자ID', '담당자명', '참여여부', '참여가능시작일', '참여가능종료일', '배정제외일', '생성일시', '수정일시', '생성자', '수정자', '데이터버전'],
   '세미나_변경이력': ['기록ID', '세미나ID', '연도', '대상구분', '대상ID', '작업', '변경전', '변경후', '사유', '변경자', '변경시각']
 };
+// 저장 충돌 검사에 쓰는 시각 칸. 고친 쪽은 불러온 시각을 '_기대수정일시'로 함께 보내고, 시트의 시각과 다르면 저장을 막는다.
+var SEMINAR_STAMP = { '세미나_기획': '수정일시', '세미나_대상업체': '수정일시', '세미나_참여인원': '수정일시', '세미나_변경이력': '변경시각' };
 
 function handleSeminar(body) {
   if (body.action === 'seminarEnsureTabs') return withScriptLock(seminarEnsureTabs);
@@ -414,6 +416,21 @@ function seminarUpsertRows(body) {
       var k = seminarKey(r[0]);
       if (k !== '') index[k] = i;
     });
+    // 저장 충돌 검사: 이미 있는 행을 고치려면 불러올 때의 시각('_기대수정일시')이 시트와 같아야 한다.
+    // 하나라도 다르면 이 묶음 전체를 쓰지 않는다(일부만 저장되지 않도록).
+    var stampAt = headers.indexOf(SEMINAR_STAMP[name]);
+    var conflicts = [];
+    rows.forEach(function (row) {
+      var at = index[seminarKey(row['기록ID'])];
+      if (at === undefined) return;
+      var expected = row['_기대수정일시'];
+      if (expected === undefined || expected === null || seminarKey(expected) !== seminarKey(data[at][stampAt])) {
+        conflicts.push(seminarKey(row['기록ID']));
+      }
+    });
+    if (conflicts.length > 0) {
+      return { ok: false, code: 'CONFLICT', message: '다른 사람이 먼저 저장했습니다. 최신 내용을 다시 불러온 뒤 고쳐 주세요.', conflicts: conflicts };
+    }
     var inserted = 0, updated = 0, from = -1;
     rows.forEach(function (row) {
       var key = seminarKey(row['기록ID']);

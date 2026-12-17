@@ -407,13 +407,22 @@ test('탭 이름 화이트리스트: 기존 4개 탭은 PROTECTED_TAB, 목록 �
   assert.equal(tabs.size, 4);
 });
 
+// 클라이언트가 하는 일을 흉내 낸다: 시트에서 읽은 시각(수정일시 또는 변경시각)을 '_기대수정일시'로 붙인다.
+const STAMP_COL = { '세미나_기획': '수정일시', '세미나_대상업체': '수정일시', '세미나_참여인원': '수정일시', '세미나_변경이력': '변경시각' };
+function based(tabs, tab, id, patch) {
+  const sheet = tabs.get(tab);
+  const row = sheet.data.slice(1).find((r) => String(r[0]).replace(/^'/, '') === id);
+  const at = EXPECTED_HEADERS[tab].indexOf(STAMP_COL[tab]);
+  return Object.assign({ '기록ID': id }, patch, { '_기대수정일시': row[at] });
+}
+
 test('업서트: 기록ID가 같으면 그 행을 고치고(중복 없음), 없으면 붙이며, 행은 지우지 않는다', () => {
   const { ctx, tabs } = makeEnv();
   sem(ctx, { action: 'seminarEnsureTabs' });
   const sheet = tabs.get(PLAN_TAB);
   assert.deepEqual(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({ '기록ID': 'P-1' }), PLAN({ '기록ID': 'P-2', '세미나명': '두번째' })] }),
     { ok: true, inserted: 2, updated: 0, total: 2 });
-  assert.deepEqual(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({ '기록ID': 'P-1', '세미나명': '수정됨' }), PLAN({ '기록ID': 'P-3' })] }),
+  assert.deepEqual(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [based(tabs, PLAN_TAB, 'P-1', { '세미나명': '수정됨' }), PLAN({ '기록ID': 'P-3' })] }),
     { ok: true, inserted: 1, updated: 1, total: 3 });
   assert.equal(sheet.getLastRow(), 4);
   assert.deepEqual(sheet.data.slice(1).map((r) => r[0]), ['P-1', 'P-2', 'P-3']);
@@ -426,7 +435,7 @@ test('업서트: 행에 없는 열은 기존 값을 두고, 머리글에 없는 
   sem(ctx, { action: 'seminarEnsureTabs' });
   const sheet = tabs.get(PLAN_TAB);
   sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({ '기록ID': 'P-1', '생성일시': '2026-01-01 09:00' })] });
-  sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [{ '기록ID': 'P-1', '세미나명': '변경', '없는키': '쓰면안됨' }] });
+  sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [based(tabs, PLAN_TAB, 'P-1', { '세미나명': '변경', '없는키': '쓰면안됨' })] });
   const row = sheet.data[1];
   assert.equal(row[EXPECTED_HEADERS[PLAN_TAB].indexOf('생성일시')], '2026-01-01 09:00');
   assert.equal(row[3], '변경');
@@ -460,10 +469,10 @@ test('업서트: 수식 글자로 시작하는 기록ID도 같은 행으로 맞�
   sem(ctx, { action: 'seminarEnsureTabs' });
   const sheet = tabs.get(PLAN_TAB);
   assert.deepEqual(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({ '기록ID': '-K1' })] }), { ok: true, inserted: 1, updated: 0, total: 1 });
-  assert.deepEqual(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({ '기록ID': '-K1', '세미나명': '수정' })] }), { ok: true, inserted: 0, updated: 1, total: 1 });
+  assert.deepEqual(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [based(tabs, PLAN_TAB, '-K1', { '세미나명': '수정' })] }), { ok: true, inserted: 0, updated: 1, total: 1 });
   // 시트가 작은따옴표를 숨겨 값만 "-K2"로 돌려주는 경우를 흉내 낸다.
   sheet.data[1][0] = '-K2';
-  assert.deepEqual(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({ '기록ID': '-K2', '세미나명': '다시' })] }), { ok: true, inserted: 0, updated: 1, total: 1 });
+  assert.deepEqual(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [based(tabs, PLAN_TAB, '-K2', { '세미나명': '다시' })] }), { ok: true, inserted: 0, updated: 1, total: 1 });
   assert.equal(sheet.getLastRow(), 2);
   assert.equal(sheet.data[1][3], '다시');
 });
@@ -476,6 +485,57 @@ test('업서트: 한 묶음에 같은 기록ID가 두 번 오면 한 행으로 �
     { ok: true, inserted: 1, updated: 1, total: 1 });
   assert.equal(sheet.getLastRow(), 2);
   assert.equal(sheet.data[1][3], '나중');
+});
+
+test('충돌 검사: 시트의 수정일시가 기대값과 다르면 묶음 전체를 CONFLICT로 거절하고 아무것도 쓰지 않는다', () => {
+  const { ctx, tabs } = makeEnv();
+  sem(ctx, { action: 'seminarEnsureTabs' });
+  const sheet = tabs.get(PLAN_TAB);
+  sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({ '기록ID': 'P-1' }), PLAN({ '기록ID': 'P-2' })] });
+  const stale = based(tabs, PLAN_TAB, 'P-2', { '세미나명': '내 수정' });
+  // 다른 사람이 먼저 P-2를 저장한 상황
+  sheet.data[2][EXPECTED_HEADERS[PLAN_TAB].indexOf('수정일시')] = '2026-12-01T00:00:00.000Z';
+  const before = JSON.stringify(sheet.data);
+  const r = sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [based(tabs, PLAN_TAB, 'P-1', { '세미나명': '같이 바뀌면 안 됨' }), stale] });
+  assert.equal(r.code, 'CONFLICT');
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.conflicts, ['P-2']);
+  assert.equal(JSON.stringify(sheet.data), before, 'P-1 must not be written when P-2 conflicts');
+});
+
+test('충돌 검사: 기대 시각이 없는 기존 행 수정은 거절하고, 새 행 추가는 기대 시각 없이 된다', () => {
+  const { ctx, tabs } = makeEnv();
+  sem(ctx, { action: 'seminarEnsureTabs' });
+  const sheet = tabs.get(PLAN_TAB);
+  sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({ '기록ID': 'P-1' })] });
+  const before = JSON.stringify(sheet.data);
+  assert.equal(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({ '기록ID': 'P-1', '세미나명': '기대값 없음' })] }).code, 'CONFLICT');
+  assert.equal(JSON.stringify(sheet.data), before);
+  assert.deepEqual(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({ '기록ID': 'P-7' })] }), { ok: true, inserted: 1, updated: 0, total: 2 });
+});
+
+test('충돌 검사: 시트가 시각 앞에 작은따옴표를 남겨도 같은 시각으로 본다', () => {
+  const { ctx, tabs } = makeEnv();
+  sem(ctx, { action: 'seminarEnsureTabs' });
+  const sheet = tabs.get(PLAN_TAB);
+  sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({ '기록ID': 'P-1' })] });
+  const at = EXPECTED_HEADERS[PLAN_TAB].indexOf('수정일시');
+  const stamp = sheet.data[1][at];
+  sheet.data[1][at] = "'" + stamp;
+  assert.deepEqual(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [based(tabs, PLAN_TAB, 'P-1', { '세미나명': '통과' })] }), { ok: true, inserted: 0, updated: 1, total: 1 });
+});
+
+test('충돌 검사: 변경이력 탭은 변경시각을 기준으로 본다', () => {
+  const { ctx, tabs } = makeEnv();
+  sem(ctx, { action: 'seminarEnsureTabs' });
+  const log = tabs.get('세미나_변경이력');
+  const H = (over) => Object.assign({ '기록ID': 'H-1', '세미나ID': 'S-1', '연도': '2026', '대상구분': 'staff', '대상ID': 'T-1', '작업': '수정', '변경전': 'a', '변경후': 'b', '사유': '', '변경자': '가', '변경시각': '2026-03-01T00:00:00.000Z' }, over);
+  sem(ctx, { action: 'seminarUpsertRows', tab: '세미나_변경이력', rows: [H({})] });
+  const ok = based(tabs, '세미나_변경이력', 'H-1', { '사유': '확인' });
+  assert.equal(sem(ctx, { action: 'seminarUpsertRows', tab: '세미나_변경이력', rows: [ok] }).ok, true);
+  const stale = Object.assign({}, ok, { '_기대수정일시': '2026-01-01T00:00:00.000Z' });
+  assert.equal(sem(ctx, { action: 'seminarUpsertRows', tab: '세미나_변경이력', rows: [stale] }).code, 'CONFLICT');
+  assert.equal(log.data.length, 2);
 });
 
 test('업서트: 한 번에 200행까지 받고, 201행이나 빈 묶음은 BAD_BATCH로 거절하며 아무것도 쓰지 않는다', () => {
@@ -607,4 +667,58 @@ test('업서트: 1,000행을 넘는 행도 쓰기 전에 행을 늘리고 텍스
   assert.ok(sheet.formats.some((f) => f.fmt === 'General' && f.r0 <= 1201 && f.r0 + f.nr - 1 >= 1201), 'row 1201 is plain-formatted so the apostrophe is hidden');
   // 날짜 문자열이 그대로 남아 있어야 한다(변환되지 않음)
   assert.equal(sheet.data[1200][EXPECTED_HEADERS[PLAN_TAB].indexOf('시작일')], '2027-01-01');
+});
+
+// 통합: 클라이언트 동기화 모듈(seminar-sheet-sync.js)을 실제 수신 코드에 연결해 두 사람이 같은 기록을 고치는 경우를 본다.
+const SYNC = require(path.join(__dirname, '..', 'seminar-sheet-sync.js'));
+test('통합: 먼저 저장한 쪽이 이기고, 나중 쪽은 충돌을 보고 저장되지 않으며, 최신 내용을 받은 뒤 다시 저장할 수 있다', async () => {
+  const { ctx, tabs } = makeEnv();
+  const post = async (action, body) => sem(ctx, Object.assign({}, body, { action }));
+  const sheet = () => tabs.get(PLAN_TAB);
+  const nameOf = (id) => sheet().data.slice(1).find((r) => r[0] === id)[3];
+
+  // A가 새 기록을 올린다
+  const A = { version: 1, plans: [PLAN({ '기록ID': 'P-1', '세미나명': '원래', '수정일시': 'T1' })], targets: [], staff: [], history: [] };
+  let baseA = SYNC.emptyBase();
+  let r = await SYNC.syncOnce({ post, store: A, base: baseA });
+  assert.equal(r.ok, true, JSON.stringify(r.report));
+  assert.equal(r.report.pushed, 1);
+  baseA = r.base;
+
+  // B가 같은 기록을 불러온다
+  let B = { version: 1, plans: [], targets: [], staff: [], history: [] };
+  let baseB = SYNC.emptyBase();
+  r = await SYNC.syncOnce({ post, store: B, base: baseB });
+  assert.equal(r.ok, true);
+  B = r.store; baseB = r.base;
+  assert.equal(B.plans[0]['세미나명'], '원래');
+
+  // A가 먼저 고쳐 저장한다
+  A.plans[0]['세미나명'] = 'A가 고침'; A.plans[0]['수정일시'] = 'T2';
+  r = await SYNC.syncOnce({ post, store: A, base: baseA });
+  assert.equal(r.ok, true);
+  assert.equal(nameOf('P-1'), 'A가 고침');
+
+  // B는 옛 내용을 바탕으로 고친다 → 충돌, 시트는 그대로
+  B.plans[0]['세미나명'] = 'B가 고침'; B.plans[0]['수정일시'] = 'T1b';
+  r = await SYNC.syncOnce({ post, store: B, base: baseB });
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'CONFLICT');
+  assert.deepEqual(r.report.conflicts.map((c) => c.id), ['P-1']);
+  assert.equal(nameOf('P-1'), 'A가 고침', 'the rejected edit must not reach the sheet');
+
+  // B가 최신 내용을 받도록 로컬 기록을 비우고 다시 불러온다
+  r = await SYNC.syncOnce({ post, store: { version: 1, plans: [], targets: [], staff: [], history: [] }, base: SYNC.emptyBase() });
+  assert.equal(r.ok, true);
+  assert.equal(r.store.plans[0]['세미나명'], 'A가 고침');
+});
+
+test('통합: 기대 시각이 없이 기존 행을 덮으면 수신 프로그램이 거절하고 시트를 바꾸지 않는다', async () => {
+  const { ctx, tabs } = makeEnv();
+  sem(ctx, { action: 'seminarEnsureTabs' });
+  sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({ '기록ID': 'P-1', '세미나명': '원래' })] });
+  const before = JSON.stringify(tabs.get(PLAN_TAB).data);
+  const res = await Promise.resolve(sem(ctx, { action: 'seminarUpsertRows', tab: PLAN_TAB, rows: [PLAN({ '기록ID': 'P-1', '세미나명': '덮어씀' })] }));
+  assert.equal(res.code, 'CONFLICT');
+  assert.equal(JSON.stringify(tabs.get(PLAN_TAB).data), before);
 });
