@@ -36289,7 +36289,7 @@ window.SHIN2_CRM_APP_INIT = function(){
         if(!co || co.deletedAt) return;
         if(D.isAgreementTerminated(co) || D.isAgreementInvalidated(co)) return;
         if(!isConfirmedPartner(co, buildProgressStages(co))) return;
-        list.push({ id: String(co.id || ''), code: String(co.code || co.masterCode || ''), name: String(co.name || ''), address: String(co.address || '') });
+        list.push({ id: String(co.id || ''), code: String(co.code || co.masterCode || ''), name: String(co.name || ''), address: String(co.address || ''), bizRegNo: String(co.bizRegNo || '') });
       });
       return list;
     }
@@ -55629,6 +55629,7 @@ else { window.addEventListener('shin2-crm-gate-passed', window.SHIN2_CRM_APP_INI
 <script src="seminar-mail.js"></script>
 <script src="seminar-intake.js"></script>
 <script src="seminar-assign.js"></script>
+<script src="seminar-analysis.js"></script>
 <script src="seminar-menu.js"></script>
 <script src="jandi-send-admin-core.js"></script>
 <script src="jandi-send-admin.js"></script>
