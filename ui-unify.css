@@ -123,3 +123,15 @@ html body #mapTabRoot .map-modal-infocol{
   border-radius:var(--ui-radius) !important;
   border-color:var(--ui-border) !important;
 }
+
+/* 9) 찾아가는 세미나 화면을 공통 흰 패널 안에 넣는다. 원래는 화면 왼쪽 끝(0)부터 펼쳐져
+   다른 상단 탭과 가장자리가 달랐다. 프레임(body.crm-page-shell)의 여백과 본문 24px 여백에 맞춘다. */
+html body.crm-page-shell #seminarView{
+  left:calc(var(--crm-frame-x, 26px) + 1px) !important;
+  right:calc(var(--crm-frame-x, 26px) + 1px) !important;
+  bottom:calc(var(--crm-frame-y, 20px) + 1px) !important;
+  box-sizing:border-box !important;
+  background:transparent !important;
+  border-radius:var(--ui-radius);
+  overflow:hidden;
+}
