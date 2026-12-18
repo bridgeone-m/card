@@ -150,9 +150,9 @@ html body #mailSettingsView .mail-settings-panel:has(> #mailTabsBar) > #mailTabP
 #mapTabRoot .map-modal-panel{ position:static !important; width:100% !important; max-width:none !important; height:100%; box-shadow:none !important; border:0 !important; border-radius:0 !important; display:flex; flex-direction:column; background:transparent; }
 #mapTabRoot .map-modal-head{ flex:none; padding:0 0 8px; }
 #mapTabRoot .map-modal-tabs{ flex:none; }
-#mapTabRoot #mapModalBody{ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+#mapTabRoot #mapModalBody{ flex:1 1 auto !important; min-height:0; display:flex !important; flex-direction:column; width:100%; }
 #mapTabRoot .map-modal-body-main{ flex:1 1 auto; min-height:0; display:flex !important; flex-direction:row !important; gap:12px; overflow:hidden; }
-#mapTabRoot .map-modal-mapcol{ flex:1 1 0 !important; min-width:0; height:auto !important; position:relative; border:1px solid #E3EAF4; border-radius:10px; overflow:hidden; }
+#mapTabRoot .map-modal-mapcol{ flex:1 1 0 !important; min-width:0; height:auto !important; display:block !important; position:relative; border:1px solid #E3EAF4; border-radius:10px; overflow:hidden; }
 #mapTabRoot .map-modal-infocol{ flex:0 0 380px !important; min-width:0; overflow-y:auto; padding:12px 14px; border:1px solid #E3EAF4; border-radius:10px; }
 @media (max-width:900px){
   #mapTabView{ height:auto; min-height:0; }
