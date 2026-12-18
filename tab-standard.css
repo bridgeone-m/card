@@ -80,3 +80,29 @@ html body #workQueueView #workQueueMain > .workq-results-scroll{ grid-column:2 !
   html body #workQueueView #workQueueMain > .workq-filter-row > *{ width:auto !important; }
   html body #workQueueView #workQueueMain > .workq-filter-row .list-filter-chip{ background:initial !important; border:1px solid #DFE8F3 !important; }
 }
+
+/* 8. 왼쪽 세로 메뉴 배치 통일: 고객관리(KPI 칸), 타공법 비교(필터), 계약서 발송(칩)
+ * 메일 설정·MOU 진행상황(6·7 항목)과 같은 자리: 왼쪽 184px 메뉴, 오른쪽 본문. 좁은 화면(900px 이하)은 한 줄로 쌓는다. */
+/* 8-1. 타공법 비교: 필터 바를 왼쪽 목록으로 */
+html body #bidCompareView .bu-sec{ display:grid !important; grid-template-columns:184px minmax(0,1fr) !important; column-gap:16px !important; row-gap:10px !important; align-items:start !important; }
+html body #bidCompareView .bu-sec > .bu-title{ grid-column:1 / -1 !important; }
+html body #bidCompareView .bu-sec > .mg-filter{ grid-column:1 !important; grid-row:2 / span 2 !important; display:flex !important; flex-direction:column !important; flex-wrap:nowrap !important; gap:2px !important; background:#fff !important; border:1px solid #DFE8F3 !important; border-radius:10px !important; padding:8px !important; }
+html body #bidCompareView .bu-sec > .mg-filter > button{ width:100% !important; text-align:left !important; border:0 !important; background:transparent !important; color:#5D6676 !important; border-radius:6px !important; padding:7px 10px !important; font-size:13.5px !important; }
+html body #bidCompareView .bu-sec > .mg-filter > button[style*="background:#14284B"]{ background:#E1EEFB !important; color:#14284B !important; font-weight:700 !important; }
+html body #bidCompareView .bu-sec > div[style*="overflow-x"]{ grid-column:2 !important; grid-row:2 !important; min-width:0 !important; }
+html body #bidCompareView .bu-sec > .bu-note{ grid-column:2 !important; grid-row:3 !important; }
+/* 8-2. 계약서 발송: 상태 칩을 왼쪽 목록으로 */
+html body #cesignHistory .cesign-history-inner{ display:grid !important; grid-template-columns:184px minmax(0,1fr) !important; column-gap:16px !important; row-gap:12px !important; align-items:start !important; }
+html body #cesignHistory .cesign-history-head{ grid-column:1 / -1 !important; grid-row:1 !important; }
+html body #cesignHistory .cesign-history-chips{ grid-column:1 !important; grid-row:2 / span 3 !important; display:flex !important; flex-direction:column !important; flex-wrap:nowrap !important; gap:2px !important; background:#fff !important; border:1px solid #DFE8F3 !important; border-radius:10px !important; padding:8px !important; }
+html body #cesignHistory .cesign-hchip{ width:100% !important; justify-content:space-between !important; text-align:left !important; border:0 !important; background:transparent !important; border-radius:6px !important; padding:7px 10px !important; font-size:13.5px !important; color:#5D6676 !important; }
+html body #cesignHistory .cesign-hchip.is-on{ background:#E1EEFB !important; color:#14284B !important; font-weight:700 !important; }
+html body #cesignHistory .cesign-history-search{ grid-column:2 !important; grid-row:2 !important; }
+html body #cesignHistory .cesign-history-table{ grid-column:2 !important; grid-row:3 !important; min-width:0 !important; }
+@media (max-width:900px){
+  html body #bidCompareView .bu-sec, html body #cesignHistory .cesign-history-inner{ display:block !important; }
+  html body #bidCompareView .bu-sec > .mg-filter{ flex-direction:row !important; flex-wrap:wrap !important; border:0 !important; background:transparent !important; padding:0 !important; }
+  html body #bidCompareView .bu-sec > .mg-filter > button{ width:auto !important; border:1px solid #DFE8F3 !important; }
+  html body #cesignHistory .cesign-history-chips{ flex-direction:row !important; flex-wrap:wrap !important; border:0 !important; background:transparent !important; padding:0 !important; }
+  html body #cesignHistory .cesign-hchip{ width:auto !important; }
+}
