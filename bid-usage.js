@@ -300,7 +300,7 @@
       '<div style="padding:9px 12px">타사 (공법 보유사)</div></div>';
     var body = rows.map(function (r) {
       var name = '<div style="padding:10px 12px"><div style="font-weight:700;font-size:13px">' + esc(r.name) + '</div>' +
-        '<div style="margin-top:4px"><span class="bu-chip is-' + esc(r.key) + '">' + esc(r.label) + '</span></div></div>';
+        '<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center"><span class="bu-chip is-' + esc(r.key) + '">' + esc(r.label) + '</span>' + (r.badgeHtml || '') + '</div></div>';
       /* 우리 POUR: 오른쪽 정렬, 가운데 선 쪽에 탭이 붙는다. */
       var pourSide = '<div style="padding:10px 12px;display:flex;flex-direction:column;align-items:flex-end;gap:5px;' + LEFT + '">' +
         '<span style="font-size:12px;color:#1D4ED8;font-weight:700;font-variant-numeric:tabular-nums">' + r.pour + '건 · ' + esc(money(r.pourAmt)) + '</span>' +
