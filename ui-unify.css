@@ -135,3 +135,13 @@ html body.crm-page-shell #seminarView{
   border-radius:var(--ui-radius);
   overflow:hidden;
 }
+
+/* 10) 월말실적정리 화면도 공통 흰 패널 안에 든다. 헤더 바로 아래(--ui-head-bottom)에서 시작하고 좌우·하단 여백은 프레임과 같다. */
+html body.crm-page-shell .mres-view{
+  top:var(--ui-head-bottom, 89px) !important;
+  left:calc(var(--crm-frame-x, 26px) + 1px) !important;
+  right:calc(var(--crm-frame-x, 26px) + 1px) !important;
+  bottom:calc(var(--crm-frame-y, 20px) + 1px) !important;
+  border-radius:var(--ui-radius);
+  overflow:auto;
+}

@@ -55729,5 +55729,16 @@ else { window.addEventListener('shin2-crm-gate-passed', window.SHIN2_CRM_APP_INI
 <script src="seminar-menu.js"></script>
 <script src="jandi-send-admin-core.js"></script>
 <script src="jandi-send-admin.js"></script>
+<script>
+/* ui-unify: 상단 헤더 아래 위치를 CSS 변수로 알려 준다(월말실적정리 화면이 헤더를 가리지 않도록). */
+(function(){
+  function syncHeadBottom(){
+    var h = document.querySelector('header.gnav');
+    if(h) document.documentElement.style.setProperty('--ui-head-bottom', Math.round(h.getBoundingClientRect().bottom) + 'px');
+  }
+  syncHeadBottom();
+  window.addEventListener('resize', syncHeadBottom);
+})();
+</script>
 </body>
 </html>
