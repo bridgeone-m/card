@@ -1,0 +1,29 @@
+/* ==========================================================================
+   고객관리 목록 — 찾아가는 세미나 기준 적용 (UI 리뉴얼 Phase 4)
+
+   · 대상: #listView 안의 검색·정렬·추가·쓰레기통 버튼, 업체 목록 카드, 목록 행, KPI 카드.
+   · DOM·id·class·이벤트는 바꾸지 않는다. 모양(높이·반경·글자 크기·간격)만 맞춘다.
+   · 기존 design-refresh.css 와 index.html 의 규칙이 대부분 !important 와
+     `html body #listView …` 형태라 같은 우선순위로는 이길 수 없다. 그래서 이 파일도
+     같은 선택자 형태와 !important 를 쓴다(design-refresh.css 의 규칙과 같은 방식).
+   · 되돌리기: index.html 의 <link rel="stylesheet" href="list-standard.css"> 한 줄을 지운다.
+   ========================================================================== */
+
+/* 검색창 · 정렬 · 상태 드롭다운 · 쓰레기통 · 추가 버튼 — 세미나 컨트롤 높이 30px, 반경 6px */
+html body #listView .crm-toolrow-search{ height:30px !important; min-height:30px !important; border-radius:6px !important; padding:0 10px !important; gap:6px !important; }
+html body #listView .crm-toolrow-search svg{ width:15px !important; height:15px !important; }
+html body #listView #crmSearchInput{ font-size:13.5px !important; }
+html body #listView #crmToolrowTop .crm-status-dd-btn,
+html body #listView #crmSortSelect{ height:30px !important; min-height:30px !important; border-radius:6px !important; font-size:13.5px !important; font-weight:600 !important; padding-top:0 !important; padding-bottom:0 !important; }
+html body #listView #crmTrashSummaryBtn.kpi-trash-summary-btn{ width:30px !important; min-width:30px !important; height:30px !important; min-height:30px !important; border-radius:6px !important; align-self:center !important; }
+html body #listView .crm-toolrow-v3 #crmAddBtn{ height:30px !important; min-height:30px !important; border-radius:6px !important; padding:0 12px !important; font-size:13.5px !important; font-weight:700 !important; gap:6px !important; }
+
+/* 업체 목록 카드 · KPI 카드 — 패널 반경 10px */
+html body #listView .crm-panel.crm-list-col{ border-radius:10px !important; }
+html body #listView #crmKpiStrip .kpi-item{ border-radius:10px !important; }
+
+/* 목록 머리줄 · 행 — 높이는 행 내용(업체명·뱃지·실적 2줄)이 잘리지 않는 최소값으로 맞춘다 */
+html body #listView #crmCoTableHead.co-table-head{ min-height:34px !important; }
+/* 행 52px: 가장 높은 칸(업체명·뱃지 또는 최근 실적 2줄)의 내용 높이가 52px 이다. 이보다 줄이면 글자가 잘린다. */
+html body #listView .co-list .co-row{ min-height:52px !important; padding-top:0 !important; padding-bottom:0 !important; }
+html body #listView .co-row .co-name-text{ font-size:14px !important; }
