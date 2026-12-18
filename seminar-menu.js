@@ -838,16 +838,54 @@
       '</tr></thead><tbody>' + body + '</tbody></table></div>' +
       '<div class="sem-actions"><button type="submit" class="sem-primary">고른 업체 저장</button></div></form></div>';
   }
+  // ---------- 구글폼 회신 가져오기 (붙여넣기, 대상 업체 탭) ----------
+  // 회신은 이 화면 메모리에만 둔다. 저장하는 것은 업체 연결·희망일·참석 의사뿐이다(seminar-replies.js).
+  var repliesDraft = null;
+  function repliesPanelHtml() {
+    var h = '<div class="sem-panel"><h3>구글폼 회신 가져오기</h3>' +
+      '<p class="sem-hint">구글 폼 응답 시트에서 머리글부터 끝까지 선택해 복사(Ctrl+A, Ctrl+C)한 뒤 아래 칸에 붙여넣으세요. ' +
+      '주소·연락처·담당자 이름은 읽지 않습니다. 희망일은 확정이 아니며 일정은 바뀌지 않습니다. 같은 업체가 여러 줄이면 아래쪽 줄만 저장합니다.</p>' +
+      '<form class="sem-sub" data-act="replies-preview"><textarea name="text" rows="4" placeholder="여기에 붙여넣기"></textarea>' +
+      '<div class="sem-actions"><button type="submit" class="sem-primary">미리보기</button></div></form>';
+    if (repliesDraft) h += repliesDraftHtml(repliesDraft);
+    return h + '</div>';
+  }
+  var REPLY_LABEL = { MATCHED: '연결됨', AMBIGUOUS: '후보 여럿 · 직접 고르기', NOT_FOUND: '찾지 못함 · 직접 고르기' };
+  function repliesDraftHtml(d) {
+    if (!d.ok) return '<p class="sem-warn">' + esc(d.message) + '</p>';
+    var partners = surveyPartners();
+    var body = d.rows.map(function (r, i) {
+      var opts = '<option value="">선택 안 함</option>' + partners.map(function (p) {
+        return '<option value="' + esc(p.id) + '"' + (p.id === r.companyId ? ' selected' : '') + '>' + esc(p.name) + '</option>';
+      }).join('');
+      var how = r.status === 'MATCHED' ? REPLY_LABEL.MATCHED + ' (' + esc(r.how) + ')' : esc(REPLY_LABEL[r.status] || r.status);
+      return '<tr><td>' + esc(r.line) + '</td><td>' + esc(r.company || '(이름 없음)') + '</td><td>' + how + '</td>' +
+        '<td>' + esc(r.prefs.join(' · ')) + '</td><td>' + esc(r.attend) + '</td>' +
+        '<td><select name="pick-' + i + '">' + opts + '</select></td></tr>';
+    }).join('');
+    return '<div class="sem-sub"><h4>미리보기: ' + d.rows.length + '줄</h4>' +
+      '<p class="sem-hint">연결이 맞는지 확인하고, 연결되지 않은 줄은 협약사를 골라 주세요. 고르지 않은 줄은 저장되지 않습니다.</p>' +
+      '<form data-act="replies-save"><div class="sem-table-wrap"><table class="sem-table"><thead><tr>' +
+      '<th>줄</th><th>회신 업체명</th><th>연결</th><th>희망일 1·2·3순위</th><th>참석 의사</th><th>협약사 선택</th>' +
+      '</tr></thead><tbody>' + body + '</tbody></table></div>' +
+      '<div class="sem-actions"><button type="submit" class="sem-primary">고른 회신 저장</button></div></form></div>';
+  }
+  // 회신율은 세미나 전용 지표다(기존 KPI와 다르다). 대상 탭 머리에 보여 준다.
+  function repliesRateHtml(sem) {
+    var r = window.SeminarReplies.replyRate(store, sem['세미나ID']);
+    if (!r.total) return '';
+    return '<span class="sem-hint">회신율 ' + (r.rate === null ? '-' : r.rate + '%') + ' (회신 ' + r.responded + '곳 / 진행 대상 ' + r.total + '곳 · 세미나 전용 지표)</span>';
+  }
   function targetsHtml(sem) {
     var sid = sem['세미나ID'];
     var rows = store.targets.filter(function (t) { return t['세미나ID'] === sid; });
     var shown = rows.filter(function (t) { return ui.filter === 'all' || t['대상여부'] === ui.filter; });
-    var head = (window.SeminarSurvey ? surveyPanelHtml() : '') + '<div class="sem-toolbar">' +
+    var head = (window.SeminarSurvey ? surveyPanelHtml() : '') + (window.SeminarReplies ? repliesPanelHtml() : '') + '<div class="sem-toolbar">' +
       '<button type="button" class="sem-primary" data-act="sync-targets">전체 협약사 불러오기</button>' +
       '<label class="sem-inline">보기 <select data-act="filter">' + FILTERS.map(function (f) {
         return '<option value="' + esc(f) + '"' + (ui.filter === f ? ' selected' : '') + '>' + (f === 'all' ? '전체' : esc(f)) + '</option>';
       }).join('') + '</select></label>' +
-      '<span class="sem-hint">전체 ' + rows.length + '곳 · 표시 ' + shown.length + '곳</span></div>';
+      '<span class="sem-hint">전체 ' + rows.length + '곳 · 표시 ' + shown.length + '곳</span>' + (window.SeminarReplies ? repliesRateHtml(sem) : '') + '</div>';
     if (!rows.length) {
       return head + '<p class="sem-hint">아직 대상 업체가 없습니다. [전체 협약사 불러오기]를 누르면 MOU 체결(협약 확정)된 업체가 들어옵니다. 삭제·협약 종료·협약 무효 업체는 들어오지 않습니다.</p>';
     }
@@ -1270,6 +1308,34 @@
       ui.tab = 'targets';
       var doneMsg = '설문 업체 ' + addRes.added.length + '곳을 저장했습니다.' + (addRes.skipped.length ? ' 이미 있던 ' + addRes.skipped.length + '곳은 건너뛰었습니다.' : '');
       return apply({ ok: true, store: addRes.store, seminar: seminarRowS }, doneMsg);
+    }
+    if (act === 'replies-preview') {
+      repliesDraft = window.SeminarReplies.parseReplies(String(f.get('text') || ''));
+      if (repliesDraft.ok) {
+        var mm = window.SeminarReplies.matchReplies(repliesDraft.rows, (function () { try { return agreementList(); } catch (e) { return []; } })());
+        repliesDraft.rows = mm;
+      }
+      setMsg(repliesDraft.ok ? repliesDraft.rows.length + '줄을 읽었습니다. 연결을 확인해 주세요.' : repliesDraft.message, repliesDraft.ok ? 'ok' : 'err');
+      return render();
+    }
+    if (act === 'replies-save') {
+      if (!repliesDraft || !repliesDraft.ok) { setMsg('먼저 미리보기를 해 주세요.', 'err'); return render(); }
+      var pById3 = {};
+      surveyPartners().forEach(function (p) { pById3[p.id] = p; });
+      var chosen = repliesDraft.rows.map(function (r, i) {
+        var pid = String(f.get('pick-' + i) || '');
+        if (!pid || !pById3[pid]) return Object.assign({}, r, { status: 'NOT_PICKED' });
+        return Object.assign({}, r, { status: 'MATCHED', companyId: pid, companyName: pById3[pid].name });
+      });
+      var latest = window.SeminarReplies.pickLatest(chosen);
+      if (!latest.some(function (r) { return r.status === 'MATCHED'; })) { setMsg('저장할 업체를 골라 주세요.', 'err'); return render(); }
+      var semR = cur();
+      var resR = window.SeminarReplies.applyReplies(store, semR, latest, a, t, rnd);
+      repliesDraft = null;
+      var notHere = resR.skipped.filter(function (s) { return s.reason !== 'NOT_PICKED' && s.reason !== 'SUPERSEDED'; }).length;
+      var doneR = '구글폼 회신 ' + resR.applied.length + '곳을 반영했습니다. 일정은 바뀌지 않았습니다.' + (notHere ? ' 세미나 대상이 아니거나 제외된 ' + notHere + '줄은 건너뛰었습니다.' : '');
+      ui.tab = 'targets';
+      return apply({ ok: true, store: resR.store, seminar: semR }, doneR);
     }
     if (act === 'create-submit') {
       var input = {
