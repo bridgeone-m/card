@@ -131,7 +131,7 @@ html body.crm-page-shell #seminarView{
   right:calc(var(--crm-frame-x, 26px) + 1px) !important;
   bottom:calc(var(--crm-frame-y, 20px) + 1px) !important;
   box-sizing:border-box !important;
-  background:transparent !important;
+  background:#fff !important;
   border-radius:var(--ui-radius);
   overflow:hidden;
 }
