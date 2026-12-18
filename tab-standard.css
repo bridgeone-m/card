@@ -1,0 +1,36 @@
+/* 전 탭 공통 맞춤 (UI 리뉴얼 Phase 5)
+ * 기준: 메일 설정 시안 (왼쪽 메뉴 목록 + 오른쪽 카드), 찾아가는 세미나 화면의 색·크기 기준.
+ * 원칙: 데이터·기능·DOM 구조는 바꾸지 않고 모양(크기·간격·색·배치)만 맞춘다.
+ * 이 파일은 list-standard.css 다음에 불러온다. */
+
+/* 1. 상단 탭: 한 줄 유지, 좁으면 가로로 밀어서 본다 */
+html body #crmTopTabs.gnav-menu{ flex-wrap:nowrap !important; overflow-x:auto !important; gap:4px !important; }
+html body #crmTopTabs .top-tab{ white-space:nowrap !important; font-size:14px !important; padding:8px 12px !important; flex:0 0 auto !important; }
+
+/* 2. 메일 설정: 왼쪽 메뉴 목록 + 오른쪽 카드 (보낸 시안과 같은 배치) */
+html body #mailSettingsView .mail-settings-panel:has(> #mailTabsBar){ display:grid !important; grid-template-columns:184px minmax(0,1fr) !important; gap:16px !important; align-items:start !important; }
+html body #mailSettingsView .mail-settings-panel > #mailTabsBar{ grid-column:1 !important; grid-row:1 !important; display:flex !important; flex-direction:column !important; width:184px !important; background:#fff !important; border:1px solid #DFE8F3 !important; border-radius:10px !important; padding:8px !important; gap:2px !important; overflow:visible !important; }
+html body #mailSettingsView .mail-settings-panel > #mailTabPanels{ grid-column:2 !important; grid-row:1 !important; min-width:0 !important; }
+html body #mailSettingsView #mailTabsBar .mail-tab-btn-wrap{ display:block !important; width:100% !important; }
+html body #mailSettingsView #mailTabsBar .mail-tab-btn{ display:flex !important; align-items:center !important; width:100% !important; height:auto !important; min-height:36px !important; white-space:normal !important; line-height:1.35 !important; border-radius:6px !important; padding:8px 10px !important; font-size:13.5px !important; color:#5D6676 !important; text-align:left !important; }
+html body #mailSettingsView #mailTabsBar .mail-tab-btn.is-active{ background:#E6F0FB !important; color:#14284B !important; font-weight:700 !important; }
+html body #mailSettingsView #mailTabsBar .mail-tab-add-btn{ width:100% !important; height:30px !important; border-radius:6px !important; }
+html body #mailSettingsView .workq-title{ font-size:20px !important; font-weight:800 !important; color:#14284B !important; }
+html body #mailSettingsView .workq-subtitle{ font-size:13px !important; color:#5D6676 !important; }
+html body #mailSettingsView input, html body #mailSettingsView select, html body #mailSettingsView textarea{ border-radius:6px !important; font-size:13.5px !important; }
+html body #mailSettingsView .mail-asset-box, html body #mailSettingsView .mail-account-panel{ border-radius:10px !important; }
+
+/* 3. 타공법 비교: 바깥 여백과 카드 틀을 세미나 기준에 맞춘다 */
+html body #bidCompareView{ padding:16px !important; background:#EFF5FC !important; }
+html body #bidCompareView .bu-sec{ border:1px solid #DFE8F3 !important; border-radius:10px !important; background:#fff !important; padding:14px 16px !important; max-width:none !important; }
+html body #bidCompareView .bu-title{ font-size:15px !important; font-weight:700 !important; color:#14284B !important; margin-bottom:10px !important; }
+html body #bidCompareView .bu-sub{ font-size:12.5px !important; font-weight:500 !important; color:#5D6676 !important; }
+
+/* 4. 계약서 발송 이력 */
+html body #cesignHistory{ padding:16px 20px !important; background:#EFF5FC !important; }
+html body #cesignHistory h2{ font-size:20px !important; font-weight:800 !important; color:#14284B !important; }
+html body #cesignHistory .cesign-btn{ height:30px !important; border-radius:6px !important; font-size:13px !important; }
+
+/* 5. MOU 진행상황: 칩 높이와 모서리를 공통 값으로 */
+html body #workQueueView .workq-title{ font-size:20px !important; font-weight:800 !important; color:#14284B !important; }
+html body #workQueueView input, html body #workQueueView select{ height:28px !important; border-radius:6px !important; font-size:13.5px !important; }

@@ -44,3 +44,11 @@ html body #listView #crmCoTableHead.co-table-head{ min-height:34px !important; }
    위아래 여백 4px 만 둔다. 내용이 칸 밖으로 넘치지 않는지는 라이브에서 확인한다. */
 html body #listView .co-list .co-row{ min-height:0 !important; padding-top:4px !important; padding-bottom:4px !important; }
 html body #listView .co-row .co-name-text{ font-size:14px !important; }
+
+/* 좁은 화면(701~1100px): 열 최소 너비 규칙이 맞지 않아 글자가 옆 칸과 겹쳤다.
+   칸 안에서 줄을 바꿔 겹침을 없앤다. 행 높이는 내용에 따라 늘어난다. */
+@media (min-width:701px) and (max-width:1100px){
+  html body #listView .crm-list-col .co-list .co-row > *{ min-width:0 !important; white-space:normal !important; overflow-wrap:anywhere !important; }
+  html body #listView .crm-list-col .co-list .co-row .col-revenue-combo *, html body #listView .crm-list-col .co-list .co-row .col-request *{ white-space:normal !important; }
+  html body #listView .crm-list-col .co-list .co-row{ column-gap:8px !important; }
+}
