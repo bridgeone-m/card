@@ -1488,11 +1488,16 @@
     place();
     view.classList.remove('is-off');
     document.body.classList.add('sem-on');
+    // 상단 바에서 이 화면이 켜져 있음을 표시한다(다른 탭의 강조는 끈다).
+    var tabs = document.querySelectorAll('#crmTopTabs .top-tab');
+    for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('is-active', tabs[i].id === 'crmTabSeminar');
     render();
   }
   function close() {
     if (view) view.classList.add('is-off');
     document.body.classList.remove('sem-on');
+    var sb = document.getElementById('crmTabSeminar');
+    if (sb) sb.classList.remove('is-active');
   }
 
   function install() {
@@ -1500,6 +1505,12 @@
     if (btn && !btn.dataset.wired) {
       btn.dataset.wired = '1';
       btn.addEventListener('click', function () { open(); });
+    }
+    // 상단 바의 [찾아가는 세미나] 탭: 부가기능 메뉴를 거치지 않고 바로 연다.
+    var topBtn = document.getElementById('crmTabSeminar');
+    if (topBtn && !topBtn.dataset.wired) {
+      topBtn.dataset.wired = '1';
+      topBtn.addEventListener('click', function () { open(); });
     }
     // 다른 상단 메뉴를 누르면 이 화면을 닫는다(그 메뉴의 원래 동작은 그대로 실행된다).
     document.addEventListener('click', function (e) {
