@@ -10076,6 +10076,7 @@ body.crm-page-shell #mailSettingsView .mail-settings-header-wrap{
   box-shadow:-18px 0 50px rgba(15,23,42,.16) !important;
   animation:crmMapDrawerIn .20s ease-out both;
 }
+/* 협력사 지도: 오른쪽 서랍이 아니라 화면 전체로 연다(사용자 요청). 팝업 안의 내용·지도·목록은 그대로, 크기만 바꾼다. */ #mapDistributionModalRoot .map-modal-overlay.map-fullpage{ justify-content:stretch !important; align-items:stretch !important; padding:0 !important; background:#fff !important; } #mapDistributionModalRoot .map-modal-overlay.map-fullpage > .map-modal-panel{ width:100% !important; min-width:0 !important; max-width:none !important; height:100vh !important; max-height:none !important; margin:0 !important; border-radius:0 !important; border-left:0 !important; box-shadow:none !important; animation:none !important; }
 @keyframes crmMapDrawerIn{
   from{ transform:translateX(28px); opacity:.55; }
   to{ transform:translateX(0); opacity:1; }
@@ -49581,7 +49582,7 @@ window.SHIN2_CRM_APP_INIT = function(){
     // 말고, 기존 지도 컴포넌트 안에서 탭으로 전환되도록" — 탭 자체는 모달 head 바로 아래
     // 고정 영역에 한 번만 그린다(#mapModalBody 재렌더와 무관하게 유지). 기본 탭은 '시공사'.
     root.innerHTML = `
-      <div class="map-modal-overlay" id="mapModalOverlay">
+      <div class="map-modal-overlay map-fullpage" id="mapModalOverlay">
         <div class="map-modal-panel" role="dialog" aria-modal="true" aria-label="시공사 지역 분포">
           <div class="map-modal-head">
             <!-- §엑셀/Google Sheets 가져오기 제거 라운드(신규) — "엑셀 실적 가져오기" 버튼과
