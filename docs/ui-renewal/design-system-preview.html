@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NETFORM 공통 디자인 시스템 미리보기</title>
+<link rel="stylesheet" href="../../design-refresh.css">
+<link rel="stylesheet" href="../../design-system.css">
+</head>
+<body style="margin:0">
+<div class="nf-ds-layout" style="height:100vh">
+  <aside class="nf-ds-sidebar" aria-label="세부 메뉴">
+    <button class="nf-ds-nav-item" aria-current="page" type="button">통합 대시보드</button>
+    <button class="nf-ds-nav-item" type="button">세미나 기획</button>
+    <button class="nf-ds-nav-item" type="button">대상 업체</button>
+    <button class="nf-ds-nav-item" type="button">메일·질문서</button>
+  </aside>
+  <main class="nf-ds-main">
+    <div class="nf-ds-page-head">
+      <h1 class="nf-ds-page-title">화면 제목</h1>
+      <span class="nf-ds-hint">보조 문구는 여기에 둔다</span>
+    </div>
+
+    <div class="nf-ds-cards">
+      <div class="nf-ds-card"><span class="nf-ds-card-num">128</span><span class="nf-ds-card-label">대상 업체</span></div>
+      <div class="nf-ds-card"><span class="nf-ds-card-num">42</span><span class="nf-ds-card-label">참석 확정</span></div>
+    </div>
+
+    <section class="nf-ds-panel">
+      <h2 class="nf-ds-panel-title">패널 제목</h2>
+      <div class="nf-ds-msg nf-ds-msg--ok">저장되었습니다.</div>
+      <div class="nf-ds-msg nf-ds-msg--info">안내 문구입니다.</div>
+      <div class="nf-ds-msg nf-ds-msg--err">오류 문구입니다.</div>
+      <label class="nf-ds-field">업체명
+        <input class="nf-ds-input" type="text" value="샘플 업체명 (긴 이름 확인용 텍스트가 여기에 들어갑니다)">
+      </label>
+      <p></p>
+      <button class="nf-ds-btn nf-ds-btn--primary" type="button">주요 작업</button>
+      <button class="nf-ds-btn" type="button">보조 작업</button>
+      <span class="nf-ds-badge">배지</span>
+    </section>
+
+    <div class="nf-ds-table-wrap">
+      <table class="nf-ds-table">
+        <thead><tr><th>업체명</th><th>상태</th><th>담당</th><th>비고</th></tr></thead>
+        <tbody>
+          <tr><td>샘플 업체 A</td><td><span class="nf-ds-badge">진행</span></td>
+            <td><select class="nf-ds-select"><option>김담당</option></select></td>
+            <td class="nf-ds-note">비고 칸은 줄바꿈이 허용되는 칸입니다.</td></tr>
+          <tr><td>샘플 업체 B</td><td><span class="nf-ds-badge">보류</span></td>
+            <td><select class="nf-ds-select"><option>이담당</option></select></td>
+            <td class="nf-ds-note">표 행 높이 확인용.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+</body>
+</html>

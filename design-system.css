@@ -1,0 +1,343 @@
+/* ==========================================================================
+   NETFORM 공통 디자인 시스템 (UI 리뉴얼 Phase 3)
+   기준: 찾아가는 세미나 화면(seminar-menu.css). 값은 세미나 기준 수치를 그대로 쓴다.
+
+   · 모든 선택자는 .nf-ds- 로 시작한다. 기존 화면 선택자와 겹치지 않는다.
+   · 이 파일을 불러와도 기존 화면은 바뀌지 않는다. 클래스를 붙인 요소만 영향을 받는다.
+   · !important 를 쓰지 않는다.
+   · 색은 design-refresh.css 의 토큰(--navy, --line 등)을 따른다. 없으면 아래 값을 쓴다.
+   · 되돌리기: index.html 의 <link rel="stylesheet" href="design-system.css"> 한 줄을 지운다.
+   ========================================================================== */
+
+/* ---------- 1. 토큰 ---------- */
+:root {
+  /* 글꼴 (본문·숫자 공통) */
+  --nf-ds-font: 'Pretendard Variable', 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* 글자 크기 — 역할별 고정값 (세미나 기준) */
+  --nf-ds-fs-base: 13.5px;    /* 본문·표·메뉴 */
+  --nf-ds-fs-small: 12.5px;   /* 보조 문구·표 안 입력 */
+  --nf-ds-fs-caption: 12px;   /* 코드·미리보기 */
+  --nf-ds-fs-section: 14px;   /* 패널 제목 */
+  --nf-ds-fs-title: 15px;     /* 화면 제목 */
+  --nf-ds-fs-stat: 20px;      /* 통계 숫자 */
+  --nf-ds-lh: 1.45;
+
+  /* 굵기 */
+  --nf-ds-fw-regular: 400;
+  --nf-ds-fw-medium: 600;
+  --nf-ds-fw-bold: 700;
+
+  /* 색 */
+  --nf-ds-bg: var(--bg, #EFF5FC);
+  --nf-ds-surface: var(--surface, #FFFFFF);
+  --nf-ds-line: var(--line, #DFE8F3);
+  --nf-ds-line-row: #EEF1F5;
+  --nf-ds-navy: var(--navy, #14284B);
+  --nf-ds-navy-hover: var(--navy-700, #0D1D3A);
+  --nf-ds-text: var(--text, #151C2A);
+  --nf-ds-text-muted: var(--text-muted, #5D6676);
+  --nf-ds-text-sub: #64748B;
+  --nf-ds-hover: var(--soft-blue, #F2F4F8);
+  --nf-ds-selected: var(--soft-blue-2, #ECEFF4);
+  --nf-ds-thead: #F8FAFC;
+  --nf-ds-focus: 0 0 0 3px rgba(20, 40, 75, .18);
+
+  /* 모양 — 세미나 기준: 패널 10px, 컨트롤 6px */
+  --nf-ds-radius-panel: 10px;
+  --nf-ds-radius-ctrl: 6px;
+  --nf-ds-radius-pill: 999px;
+
+  /* 크기 — 컨트롤 높이 */
+  --nf-ds-h-btn: 30px;
+  --nf-ds-h-input: 28px;
+  --nf-ds-h-input-cell: 24px;
+  --nf-ds-h-row: 32px;
+
+  /* 간격 */
+  --nf-ds-sp-1: 4px;
+  --nf-ds-sp-2: 8px;
+  --nf-ds-sp-3: 10px;
+  --nf-ds-sp-4: 14px;
+  --nf-ds-sp-5: 18px;
+
+  /* 레이아웃 */
+  --nf-ds-sidebar-w: 184px;
+  --nf-ds-page-pad-x: 18px;
+}
+
+/* ---------- 2. 페이지 레이아웃 (사이드바 + 본문) ---------- */
+/* 카드 본체(index.html)는 전역 box-sizing:border-box 를 쓴다. 단독 미리보기에서도 같은 크기가 나도록 맞춘다. */
+.nf-ds-layout,
+.nf-ds-layout *,
+.nf-ds-layout *::before,
+.nf-ds-layout *::after { box-sizing: border-box; }
+
+.nf-ds-layout {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  background: var(--nf-ds-bg);
+  color: var(--nf-ds-text);
+  font-family: var(--nf-ds-font);
+  font-size: var(--nf-ds-fs-base);
+  line-height: var(--nf-ds-lh);
+}
+
+.nf-ds-sidebar {
+  width: var(--nf-ds-sidebar-w);
+  flex: 0 0 var(--nf-ds-sidebar-w);
+  background: var(--nf-ds-surface);
+  border-right: 1px solid var(--nf-ds-line);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--nf-ds-sp-3) var(--nf-ds-sp-2);
+  overflow-y: auto;
+}
+
+.nf-ds-nav-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  color: var(--nf-ds-navy);
+  font: inherit;
+  font-size: var(--nf-ds-fs-base);
+  font-weight: var(--nf-ds-fw-regular);
+  padding: 8px 10px;
+  border-radius: var(--nf-ds-radius-ctrl);
+  cursor: pointer;
+}
+
+.nf-ds-nav-item:hover { background: var(--nf-ds-hover); }
+
+.nf-ds-nav-item[aria-current="page"] {
+  background: var(--nf-ds-selected);
+  font-weight: var(--nf-ds-fw-bold);
+  box-shadow: inset 3px 0 0 var(--nf-ds-navy);
+}
+
+.nf-ds-nav-item:focus-visible {
+  outline: none;
+  box-shadow: var(--nf-ds-focus);
+}
+
+.nf-ds-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto;
+  padding: var(--nf-ds-sp-4) var(--nf-ds-page-pad-x) 40px;
+}
+
+@media (max-width: 760px) {
+  .nf-ds-layout { flex-direction: column; }
+  .nf-ds-sidebar {
+    width: auto;
+    flex: 0 0 auto;
+    flex-direction: row;
+    overflow-x: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--nf-ds-line);
+  }
+  .nf-ds-nav-item { width: auto; white-space: nowrap; }
+}
+
+/* ---------- 3. 화면 제목 · 패널 ---------- */
+.nf-ds-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nf-ds-sp-3) var(--nf-ds-sp-4);
+  margin-bottom: var(--nf-ds-sp-4);
+}
+
+.nf-ds-page-title {
+  margin: 0;
+  font-size: var(--nf-ds-fs-title);
+  font-weight: var(--nf-ds-fw-bold);
+  color: var(--nf-ds-navy);
+  line-height: 1.3;
+}
+
+.nf-ds-panel {
+  background: var(--nf-ds-surface);
+  border: 1px solid var(--nf-ds-line);
+  border-radius: var(--nf-ds-radius-panel);
+  padding: var(--nf-ds-sp-4) 16px;
+  margin-bottom: var(--nf-ds-sp-4);
+}
+
+.nf-ds-panel-title {
+  margin: 0 0 var(--nf-ds-sp-3);
+  font-size: var(--nf-ds-fs-section);
+  font-weight: var(--nf-ds-fw-bold);
+  color: var(--nf-ds-navy);
+}
+
+.nf-ds-hint {
+  margin: 6px 0;
+  font-size: var(--nf-ds-fs-small);
+  color: var(--nf-ds-text-sub);
+}
+
+/* ---------- 4. 통계 카드 ---------- */
+.nf-ds-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: var(--nf-ds-sp-3);
+  margin-bottom: var(--nf-ds-sp-4);
+}
+
+.nf-ds-card {
+  background: var(--nf-ds-surface);
+  border: 1px solid var(--nf-ds-line);
+  border-radius: var(--nf-ds-radius-panel);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nf-ds-card-num {
+  font-size: var(--nf-ds-fs-stat);
+  font-weight: var(--nf-ds-fw-bold);
+  color: var(--nf-ds-navy);
+  line-height: 1.2;
+}
+
+.nf-ds-card-label {
+  font-size: var(--nf-ds-fs-small);
+  color: var(--nf-ds-text-sub);
+}
+
+/* ---------- 5. 표 ---------- */
+.nf-ds-table-wrap {
+  overflow-x: auto;
+  background: var(--nf-ds-surface);
+  border: 1px solid var(--nf-ds-line);
+  border-radius: var(--nf-ds-radius-panel);
+}
+
+.nf-ds-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--nf-ds-fs-base);
+}
+
+.nf-ds-table th,
+.nf-ds-table td {
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--nf-ds-line-row);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+  min-height: var(--nf-ds-h-row);
+}
+
+.nf-ds-table th {
+  background: var(--nf-ds-thead);
+  color: var(--nf-ds-text-muted);
+  font-weight: var(--nf-ds-fw-medium);
+  position: sticky;
+  top: 0;
+}
+
+.nf-ds-table td.nf-ds-note {
+  white-space: normal;
+  color: var(--nf-ds-text-sub);
+  max-width: 280px;
+}
+
+.nf-ds-table tbody tr:hover { background: var(--nf-ds-hover); }
+
+/* ---------- 6. 버튼 · 입력 ---------- */
+.nf-ds-btn {
+  font: inherit;
+  font-size: var(--nf-ds-fs-base);
+  min-height: var(--nf-ds-h-btn);
+  padding: 6px 12px;
+  border: 1px solid var(--nf-ds-line);
+  border-radius: var(--nf-ds-radius-ctrl);
+  background: var(--nf-ds-surface);
+  color: var(--nf-ds-navy);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.nf-ds-btn:hover { background: var(--nf-ds-hover); }
+
+.nf-ds-btn--primary {
+  background: var(--nf-ds-navy);
+  color: var(--nf-ds-surface);
+  border-color: var(--nf-ds-navy);
+}
+
+.nf-ds-btn--primary:hover { background: var(--nf-ds-navy-hover); }
+
+.nf-ds-btn:focus-visible,
+.nf-ds-input:focus-visible,
+.nf-ds-select:focus-visible {
+  outline: none;
+  box-shadow: var(--nf-ds-focus);
+}
+
+.nf-ds-input,
+.nf-ds-select {
+  font: inherit;
+  font-size: var(--nf-ds-fs-base);
+  min-height: var(--nf-ds-h-input);
+  padding: 5px 8px;
+  border: 1px solid var(--nf-ds-line);
+  border-radius: var(--nf-ds-radius-ctrl);
+  background: var(--nf-ds-surface);
+  color: var(--nf-ds-text);
+}
+
+.nf-ds-table .nf-ds-input,
+.nf-ds-table .nf-ds-select {
+  font-size: var(--nf-ds-fs-small);
+  min-height: var(--nf-ds-h-input-cell);
+  padding: 3px 6px;
+}
+
+.nf-ds-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--nf-ds-fs-small);
+  color: var(--nf-ds-text-muted);
+}
+
+/* ---------- 7. 배지 · 상태 문구 ---------- */
+.nf-ds-badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: var(--nf-ds-radius-pill);
+  border: 1px solid var(--nf-ds-line);
+  background: var(--nf-ds-hover);
+  color: var(--nf-ds-text-muted);
+  font-size: 11px;
+  font-weight: var(--nf-ds-fw-medium);
+  vertical-align: middle;
+}
+
+.nf-ds-msg {
+  padding: 9px 12px;
+  border-radius: var(--nf-ds-radius-ctrl);
+  margin-bottom: 12px;
+  border: 1px solid transparent;
+  font-size: var(--nf-ds-fs-base);
+}
+
+.nf-ds-msg--ok { background: #ECFDF3; border-color: #B7E4C7; color: #14532D; }
+.nf-ds-msg--info { background: #EFF6FF; border-color: #BFDBFE; color: #1E3A8A; }
+.nf-ds-msg--err { background: #FFF1F2; border-color: #FECDD3; color: #9F1239; }
+
+.nf-ds-empty {
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--nf-ds-text-sub);
+  font-size: var(--nf-ds-fs-base);
+}
