@@ -11,7 +11,9 @@ test('메인자재: 써밋 페인트·우레탄·에폭시만 메인이고 엠�
   assert.ok(M.isMainProduct('써밋에폭시 610'));
   assert.ok(!M.isMainProduct('POUR 써밋 엠보 라이닝 회색(D) [24kg]'));
   assert.ok(!M.isMainProduct('POUR 써밋바인더 [18kg]'));
-  assert.ok(!M.isMainProduct('POUR 써밋 에폭시 상도 코팅 GR1089 [16KG]'));
+  assert.ok(M.isMainProduct('POUR 써밋 에폭시 상도 코팅 GR1089 [16KG]'), '써밋에폭시는 코팅이어도 메인');
+  assert.ok(M.isMainProduct('POUR 써밋 에폭시 상도 엠보 회색 [16kg]'), '써밋에폭시는 엠보여도 메인');
+  assert.ok(!M.isMainProduct('POUR 써밋우레탄 상도 코팅 [15kg]'), '우레탄 코팅은 제외');
   assert.ok(!M.isMainProduct('써밋 시트'));
   assert.ok(!M.isMainProduct('힐스테이트'), '브랜드 이름만 있으면 메인이 아니다');
 });
