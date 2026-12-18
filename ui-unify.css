@@ -91,3 +91,10 @@ html body.crm-page-shell #mapTabView{
   flex:1 1 auto; min-height:0; overflow:auto;
 }
 html body.crm-page-shell #mapTabView{ height:auto; min-height:0; }
+
+/* 6) 고객관리 화면 오른쪽 빈 칸 제거: 지도가 상단 탭 화면으로 옮겨가면서 남은 빈 지도 칸(340px)이
+   목록 옆에 빈 열로 남아 있었다. 지도 자리(#mapDistributionModalRoot)는 더 이상 쓰지 않으므로 숨기고,
+   고객관리 본문을 한 열 전체 폭으로 편다. */
+html body #listView > #mapDistributionModalRoot{ display:none !important; }
+html body #listView{ grid-template-columns:minmax(0,1fr) !important; }
+html body #listView > .crm-main-grid{ width:100% !important; }
