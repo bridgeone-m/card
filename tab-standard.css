@@ -64,3 +64,19 @@ html body #workQueueView #workQueueMain .workq-task-section .workq-task-row.is-c
 html body #workQueueView #workQueueMain .workq-task-section .workq-task-row.is-compact > .workq-task-card{ background:#fff !important; border:1px solid #DFE8F3 !important; border-radius:10px !important; padding:14px 16px !important; min-height:72px; }
 /* 목록 줄 구분선은 세미나 업무 흐름 표와 같은 얇은 선 */
 html body #workQueueView .workq-table tbody tr{ border-bottom:1px solid #EEF2F7 !important; }
+/* 7-3. MOU 진행상황: 세미나 화면처럼 왼쪽 세로 탭 메뉴 (필터 칩을 왼쪽 목록으로, 본문은 오른쪽)
+ * 좁은 화면(900px 이하)에서는 예전처럼 한 줄로 쌓는다. */
+html body #workQueueView #workQueueMain{ display:grid !important; grid-template-columns:184px minmax(0,1fr) !important; column-gap:16px !important; row-gap:12px !important; align-items:start !important; }
+html body #workQueueView #workQueueMain > .workq-filter-row{ grid-column:1 !important; grid-row:1 / span 4 !important; display:flex !important; flex-direction:column !important; flex-wrap:nowrap !important; align-items:stretch !important; gap:2px !important; background:#fff !important; border:1px solid #DFE8F3 !important; border-radius:10px !important; padding:8px !important; }
+html body #workQueueView #workQueueMain > .workq-filter-row > *{ width:100% !important; justify-content:flex-start !important; text-align:left !important; }
+html body #workQueueView #workQueueMain > .workq-filter-row .list-filter-chip{ height:auto !important; min-height:34px !important; padding:7px 10px !important; border:0 !important; background:transparent !important; color:#5D6676 !important; font-size:13.5px !important; }
+html body #workQueueView #workQueueMain > .workq-filter-row .list-filter-chip.is-active{ background:#E1EEFB !important; color:#14284B !important; font-weight:700 !important; }
+html body #workQueueView #workQueueMain > .workq-task-section{ grid-column:2 !important; grid-row:1 !important; }
+html body #workQueueView #workQueueMain > .workq-search-row{ grid-column:2 !important; grid-row:2 !important; }
+html body #workQueueView #workQueueMain > .workq-results-scroll{ grid-column:2 !important; grid-row:3 !important; }
+@media (max-width:900px){
+  html body #workQueueView #workQueueMain{ display:block !important; }
+  html body #workQueueView #workQueueMain > .workq-filter-row{ display:flex !important; flex-direction:row !important; flex-wrap:wrap !important; border:0 !important; background:transparent !important; padding:0 !important; }
+  html body #workQueueView #workQueueMain > .workq-filter-row > *{ width:auto !important; }
+  html body #workQueueView #workQueueMain > .workq-filter-row .list-filter-chip{ background:initial !important; border:1px solid #DFE8F3 !important; }
+}
