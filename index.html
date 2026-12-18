@@ -22565,23 +22565,19 @@ window.SHIN2_CRM_APP_INIT = function(){
     const searchRow = document.querySelector('#listView .list-search-row');
     if(toolTop){ if(wrap.parentElement !== toolTop) toolTop.appendChild(wrap); }
     else if(searchRow && wrap.parentElement !== searchRow) searchRow.insertBefore(wrap, searchRow.firstElementChild);
-    wrap.classList.add('is-dropdown');
+    wrap.classList.add('is-side-menu');
+    // §왼쪽 탭 라운드 — 위쪽 KPI 카드(전체 업체·MOU 체결·타공법 이용·실적 상승 TOP 5)는 그대로 두고,
+    // 나머지 상태 항목만 왼쪽 세로 탭으로 보인다. 항목·키(filterKey)·건수·클릭 처리는 드롭다운과 같다.
+    const SIDE_TOP_KEYS = ['all','mouDone','otherMethod','risingTop5'];
+    const sideItems = DROPDOWN_DEFS.filter(([key])=> !SIDE_TOP_KEYS.includes(key));
     wrap.innerHTML = `
-      <div class="crm-status-dd" id="crmStatusDd">
-        <button type="button" class="crm-status-dd-btn" id="crmStatusDdBtn" aria-haspopup="listbox" aria-expanded="false">
-          <span class="crm-status-dd-label">${esc(labelOf(curKey))}</span>
-          <span class="crm-status-dd-count">${esc(String(countOf(curKey)))}</span>
-          <span class="crm-status-dd-caret" aria-hidden="true">▾</span>
-        </button>
-        <div class="crm-status-dd-menu" id="crmStatusDdMenu" role="listbox" hidden>
-          ${DROPDOWN_DEFS.map(([key,label])=> `
-            <button type="button" class="crm-status-dd-item${key===curKey?' is-active':''}${key==='trash'?' is-trash':''}${key==='prepay'?' is-group-start':''}" role="option" aria-selected="${key===curKey?'true':'false'}" data-filter="${esc(key)}">
-              <span class="crm-status-dd-check" aria-hidden="true">${key===curKey?'✓':''}</span>
-              <span class="crm-status-dd-item-label">${esc(key === 'all' ? '전체 업체' : label)}</span>
-              <span class="crm-status-dd-item-count">${esc(String(countOf(key)))}</span>
-            </button>`).join('')}
-        </div>
-      </div>
+      <nav class="crm-status-menu" aria-label="업체 상태 필터">
+        ${sideItems.map(([key,label])=> `
+          <button type="button" class="crm-status-tab${filterKey===key?' is-active':''}${key==='trash'?' is-trash':''}" data-filter="${esc(key)}" aria-pressed="${filterKey===key?'true':'false'}">
+            <span class="crm-status-tab-label">${esc(label)}</span>
+            <span class="crm-status-tab-count">${esc(String(countOf(key)))}</span>
+          </button>`).join('')}
+      </nav>
     `;
     const ddBtn = wrap.querySelector('#crmStatusDdBtn');
     const ddMenu = wrap.querySelector('#crmStatusDdMenu');
