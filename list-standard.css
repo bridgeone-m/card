@@ -50,5 +50,6 @@ html body #listView .co-row .co-name-text{ font-size:14px !important; }
 @media (min-width:701px) and (max-width:1100px){
   html body #listView .crm-list-col .co-list .co-row > *{ min-width:0 !important; white-space:normal !important; overflow-wrap:anywhere !important; }
   html body #listView .crm-list-col .co-list .co-row .col-revenue-combo *, html body #listView .crm-list-col .co-list .co-row .col-request *{ white-space:normal !important; }
-  html body #listView .crm-list-col .co-list .co-row{ column-gap:8px !important; }
+  html body #listView .crm-list-col #crmCoTableHead.co-table-head:has(> .col-otherm), html body #listView .crm-list-col .co-list .co-row:has(> .col-otherm), html body #listView .crm-list-col #crmCoTableHead.co-table-head, html body #listView .crm-list-col .co-list .co-row{ grid-template-columns: minmax(92px,1.6fr) minmax(70px,1fr) minmax(86px,1.1fr) minmax(104px,1.5fr) minmax(84px,1fr) minmax(50px,.7fr) minmax(54px,.8fr) minmax(56px,1fr) !important; column-gap:6px !important; }
+  html body #listView .crm-list-col .co-list .co-row .revenue-combo-yr-label, html body #listView .crm-list-col .co-list .co-row .revenue-combo-total > span{ white-space:nowrap !important; }
 }
