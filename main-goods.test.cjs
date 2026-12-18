@@ -82,7 +82,7 @@ test('확인 전 항목이 있는 출고 없음은 「확인 전」으로 표시
 test('배지 문구와 필터 개수', () => {
   const map = M.build(sites, orders, norm);
   const rows = ['(주)가나다', '라마바', '하하', '사아자', '아무도없음'].map((name) => ({ name, goodsInfo: M.infoFor(map, name, norm) }));
-  assert.strictEqual(M.badgeText(rows[0].goodsInfo), '메인 사용 1현장');
+  assert.strictEqual(M.badgeText(rows[0].goodsInfo), '메인 사용 1/1현장 · 100%');
   assert.strictEqual(M.badgeText(rows[3].goodsInfo), '메인 구매만');
   const c = M.countRows(rows);
   assert.deepStrictEqual(c, { all: 5, main: 1, bought: 1, other: 2, none: 1 });

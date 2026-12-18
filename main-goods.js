@@ -178,17 +178,31 @@
     return rows.filter(function (r) { return r.goodsInfo && r.goodsInfo.key === key; });
   }
 
+  /* 메인자재 사용율: 메인 사용 현장 ÷ 그 업체가 출고받은 전체 현장(메인·다른 자재 합쳐 중복 없이) */
+  function usageOf(info) {
+    var main = {}, all = {};
+    (info.siteMain || []).forEach(function (s) { main[s.site] = true; all[s.site] = true; });
+    (info.siteOther || []).forEach(function (s) { all[s.site] = true; });
+    var m = Object.keys(main).length, t = Object.keys(all).length;
+    return { main: m, total: t, pct: t ? Math.round(m * 100 / t) : 0 };
+  }
   function badgeText(info) {
-    if (info.key === 'main') return '메인 사용 ' + info.mainSites + '현장';
+    if (info.key === 'main') { var u = usageOf(info); return '메인 사용 ' + u.main + '/' + u.total + '현장 · ' + u.pct + '%'; }
     if (info.key === 'none' && info.unconfirmed) return '출고 없음 · 확인 전';
     return META[info.key].label;
   }
 
-  /* 업체 행의 「많음」 칸 옆에 붙는 배지. 누르면 상세 팝업이 열린다. */
+  /* 업체 행의 「많음」 칸 옆에 붙는 배지. 누르면 상세 팝업이 열린다.
+     메인 사용 배지는 사용율만큼 연두색 막대가 채워져서 비율이 한눈에 보인다. */
   function badgeHtml(info, companyKey) {
     var m = META[info.key];
+    var bg = m.bg;
+    if (info.key === 'main') {
+      var pct = usageOf(info).pct;
+      bg = 'linear-gradient(90deg,#86EFAC ' + pct + '%,#DCFCE7 ' + pct + '%)';
+    }
     return '<button type="button" class="mg-badge" data-mg-co="' + esc(companyKey) + '" ' +
-      'style="border:0;border-radius:999px;padding:3px 9px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;color:' + m.fg + ';background:' + m.bg + '">' +
+      'style="border:0;border-radius:999px;padding:3px 9px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;color:' + m.fg + ';background:' + bg + '">' +
       esc(badgeText(info)) + '</button>';
   }
 
