@@ -106,3 +106,18 @@ html body #cesignHistory .cesign-history-table{ grid-column:2 !important; grid-r
   html body #cesignHistory .cesign-history-chips{ flex-direction:row !important; flex-wrap:wrap !important; border:0 !important; background:transparent !important; padding:0 !important; }
   html body #cesignHistory .cesign-hchip{ width:auto !important; }
 }
+
+/* 9. 고객관리: 왼쪽 세로 메뉴(KPI 카드·전체 업체 필터·+고객 등록) + 오른쪽 검색줄·표 (세미나·MOU와 같은 배치)
+ * 검색줄(.crm-toolrow-bottom)은 index.html에서 목록 카드 안으로 옮겼다. 900px 이하는 기존 한 줄 배치 그대로. */
+@media (min-width:901px){
+html body #listView .crm-main-grid.crm-main-grid{ display:grid !important; grid-template-columns:184px minmax(0,1fr) !important; column-gap:16px !important; row-gap:0 !important; align-items:start !important; }
+html body #listView .crm-main-grid > .crm-kpi-cell.kpi-strip-row{ grid-column:1 !important; grid-row:1 !important; display:flex !important; flex-direction:column !important; gap:8px !important; min-width:0 !important; }
+html body #listView .crm-main-grid > .kpi-strip-row > .crm-toolrow.crm-toolrow-v3{ display:flex !important; flex-direction:column !important; grid-template-columns:none !important; grid-template-areas:none !important; width:100% !important; gap:8px !important; padding:0 !important; background:transparent !important; border:0 !important; box-shadow:none !important; }
+html body #listView .crm-main-grid > .kpi-strip-row .crm-toolrow-r1.crm-toolrow-r1{ width:100% !important; display:flex !important; flex-direction:column !important; gap:8px !important; min-width:0 !important; }
+html body #listView .crm-main-grid .kpi-strip-row > .crm-toolrow-v3 .crm-toolrow-r1 > #crmKpiStrip.kpi-strip{ grid-template-columns:none !important; display:flex !important; flex-direction:column !important; gap:8px !important; height:auto !important; flex:none !important; min-width:0 !important; }
+html body #listView .crm-main-grid #crmKpiStrip > *{ width:100% !important; flex:none !important; min-height:64px !important; height:auto !important; }
+html body #listView .crm-main-grid #crmToolrowTop{ width:100% !important; min-width:0 !important; }
+html body #listView .crm-main-grid #crmAddBtn{ width:100% !important; justify-content:center !important; }
+html body #listView .crm-main-grid > .crm-panel.crm-list-col.crm-list-col{ grid-column:2 !important; grid-row:1 !important; min-width:0 !important; }
+html body #listView .crm-main-grid > .crm-panel.crm-list-col > .crm-toolrow-bottom.crm-toolrow-bottom{ padding:0 0 10px !important; margin:0 0 10px !important; background:transparent !important; border:0 !important; border-bottom:1px solid #E3EAF3 !important; border-radius:0 !important; box-shadow:none !important; }
+}

@@ -12025,6 +12025,11 @@ html body .om-sort-btn:focus-visible{ outline:2px solid #1B4480; outline-offset:
             </div>
             <button type="button" id="crmAddBtn" class="list-add-btn list-add-btn-inline">+ 고객 등록</button>
           </div>
+        </div>
+      </div>
+      <!-- 좌: 업체 목록 카드 — 검색/정렬/필터 pill/표는 전부 기존 DOM·id·렌더 함수
+           (renderFilterChips/renderList/applySort 등) 그대로, 카드 틀만 새로 씌운다. -->
+      <div class="crm-panel crm-list-col">
           <div class="crm-toolrow-bottom">
               <label class="search-box crm-toolrow-search">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -12058,11 +12063,6 @@ html body .om-sort-btn:focus-visible{ outline:2px solid #1B4480; outline-offset:
             <span class="kpi-trash-summary-badge" id="crmTrashSummaryBadge" hidden>0</span>
           </button>
             </div>
-        </div>
-      </div>
-      <!-- 좌: 업체 목록 카드 — 검색/정렬/필터 pill/표는 전부 기존 DOM·id·렌더 함수
-           (renderFilterChips/renderList/applySort 등) 그대로, 카드 틀만 새로 씌운다. -->
-      <div class="crm-panel crm-list-col">
         <!-- §목록 compact 라운드(신규) — "업체 목록" 제목은 뺐다. 바로 위 탭이 이미
              "고객관리"라 같은 말이 두 번이고, 제목 한 줄(23px + 아래 여백 8px)이
              업체 한 줄만큼의 세로 공간을 먹고 있었다. 제목만 없애고 카드 위쪽 여백
