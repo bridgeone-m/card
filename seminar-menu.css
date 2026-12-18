@@ -24,7 +24,7 @@
 #seminarView button.sem-primary:hover { background: var(--navy-700); }
 #seminarView .sem-main { flex: 1; display: flex; min-height: 0; }
 #seminarView .sem-nav {
-  width: 184px; flex: 0 0 184px; background: var(--surface); border-right: 1px solid var(--line);
+  width: 200px; flex: 0 0 200px; background: var(--surface); border-right: 1px solid var(--line);
   display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; overflow-y: auto;
 }
 #seminarView .sem-nav button { text-align: left; border: none; background: transparent; padding: 8px 10px; border-radius: 6px; }

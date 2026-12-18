@@ -11761,6 +11761,7 @@ html body .om-sort-btn:focus-visible{ outline:2px solid #1B4480; outline-offset:
 <link rel="stylesheet" href="list-standard.css">
 <!-- 전 탭 공통 맞춤(UI 리뉴얼 Phase 5): 메일 설정 시안 배치, 탭별 여백·카드 틀. 이 줄을 지우면 이전 모양으로 돌아간다. -->
 <link rel="stylesheet" href="tab-standard.css">
+<link rel="stylesheet" href="ui-unify.css">
 <link rel="stylesheet" href="company-contacts.css">
 <link rel="stylesheet" href="monthly-results.css">
 <link rel="stylesheet" href="addons-menu.css">
@@ -24066,7 +24067,7 @@ window.SHIN2_CRM_APP_INIT = function(){
   // 길목(renderList / openCard / 탭 전환)에서 모두 이 함수 하나만 부른다.
   // 메인 탭 세 개(고객관리 / MOU 진행상황 / 메일 설정)의 view id. 전체화면 상세
   // (#cardView)는 원래대로 길이에 따라 페이지가 늘어난다 — 탭이 아니라서 제외했다.
-  const CRM_SHELL_VIEW_IDS = ['listView', 'workQueueView', 'mailSettingsView'];
+  const CRM_SHELL_VIEW_IDS = ['listView', 'workQueueView', 'mailSettingsView', 'bidCompareView', 'mapTabView'];
   // 이 세 화면을 켜고 끄는 유일한 스위치는 인라인 style.display다. 아래 CSS가
   // "지금 보이는 화면"에만 display:flex !important를 걸기 때문에, computed display로
   // 판정하면 방금 숨긴 화면도 계속 보인다고 읽혀 탭이 바뀌어도 값이 안 따라온다
@@ -55728,5 +55729,19 @@ else { window.addEventListener('shin2-crm-gate-passed', window.SHIN2_CRM_APP_INI
 <script src="seminar-menu.js"></script>
 <script src="jandi-send-admin-core.js"></script>
 <script src="jandi-send-admin.js"></script>
+<script>
+/* ui-unify: 상단 헤더 아래 위치를 CSS 변수로 알려 준다(월말실적정리 화면이 헤더를 가리지 않도록). */
+(function(){
+  function syncHeadBottom(){
+    var h = document.querySelector('header.gnav');
+    var y = h ? Math.round(h.getBoundingClientRect().bottom) : 0;
+    if(y > 0) document.documentElement.style.setProperty('--ui-head-bottom', y + 'px');
+  }
+  syncHeadBottom();
+  window.addEventListener('resize', syncHeadBottom);
+  window.addEventListener('shin2-crm-gate-passed', function(){ setTimeout(syncHeadBottom, 300); });
+  document.addEventListener('click', function(){ setTimeout(syncHeadBottom, 0); }, true);
+})();
+</script>
 </body>
 </html>

@@ -62,8 +62,8 @@
   --nf-ds-sp-5: 18px;
 
   /* 레이아웃 */
-  --nf-ds-sidebar-w: 184px;
-  --nf-ds-page-pad-x: 18px;
+  --nf-ds-sidebar-w: 200px;
+  --nf-ds-page-pad-x: 24px;
 }
 
 /* ---------- 2. 페이지 레이아웃 (사이드바 + 본문) ---------- */
