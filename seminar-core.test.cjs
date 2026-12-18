@@ -336,3 +336,18 @@ test('updateSeminarPlan rejects an end date before the start date and changes no
 test('target field sets match the approved five status groups', () => {
   assert.deepEqual(Object.keys(S.TARGET_FIELDS).sort(), ['대상여부', '경영진참석', '일정상태', '질문서상태', '참석상태'].sort());
 });
+
+// ---------- 연도별 요약 (yearSummary) ----------
+test('연도별 요약: 세미나 수, 제외 뺀 대상 수, 확정 수와 확정률', () => {
+  const store = {
+    plans: [{ '기록ID': 'S26', '세미나ID': 'S26', '연도': '2026' }],
+    targets: [
+      { '기록ID': 'T1', '세미나ID': 'S26', '연도': '2026', '대상여부': '진행 대상', '일정상태': '확정' },
+      { '기록ID': 'T2', '세미나ID': 'S26', '연도': '2026', '대상여부': '진행 대상', '일정상태': '승인 대기' },
+      { '기록ID': 'T3', '세미나ID': 'S26', '연도': '2026', '대상여부': '제외', '일정상태': '확정' }
+    ]
+  };
+  const CoreY = require('./seminar-core.js');
+  assert.deepEqual(CoreY.yearSummary(store, 2026), { year: 2026, seminars: 1, targets: 2, confirmed: 1, rate: 0.5 });
+  assert.deepEqual(CoreY.yearSummary(store, 2027), { year: 2027, seminars: 0, targets: 0, confirmed: 0, rate: null });
+});

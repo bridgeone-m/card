@@ -455,6 +455,15 @@
     };
   }
 
+  // 연도별 요약(화면 상단 카드용). 제외 업체는 뺀다. 확정률은 세미나 전용 지표이며 기존 KPI와 다른 계산이다.
+  function yearSummary(store, year) {
+    var s = normalizeStore(store), y = String(year);
+    var seminars = s.plans.filter(function (p) { return String(p['연도']) === y; }).length;
+    var targets = s.targets.filter(function (t) { return String(t['연도']) === y && t['대상여부'] !== '제외'; });
+    var confirmed = targets.filter(function (t) { return t['일정상태'] === '확정'; }).length;
+    return { year: Number(year), seminars: seminars, targets: targets.length, confirmed: confirmed, rate: targets.length ? confirmed / targets.length : null };
+  }
+
   function listYears(store) {
     var s = normalizeStore(store), seen = {}, out = [];
     s.plans.forEach(function (p) { var y = Number(p['연도']); if (!seen[y]) { seen[y] = 1; out.push(y); } });
@@ -554,7 +563,7 @@
     findTarget: findTarget, syncTargets: syncTargets, addSurveyTargets: addSurveyTargets, changeTargetField: changeTargetField, setTargetDecision: setTargetDecision,
     staffRecordId: staffRecordId, addStaff: addStaff, staffDirectory: staffDirectory, renameStaff: renameStaff, setStaffParticipation: setStaffParticipation,
     setStaffAvailability: setStaffAvailability, setStaffExclusionDates: setStaffExclusionDates,
-    summarize: summarize, listYears: listYears, toSheetRows: toSheetRows, mergeFromSheet: mergeFromSheet
+    summarize: summarize, listYears: listYears, yearSummary: yearSummary, toSheetRows: toSheetRows, mergeFromSheet: mergeFromSheet
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
