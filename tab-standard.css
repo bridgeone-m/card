@@ -34,3 +34,19 @@ html body #cesignHistory .cesign-btn{ height:30px !important; border-radius:6px 
 /* 5. MOU 진행상황: 칩 높이와 모서리를 공통 값으로 */
 html body #workQueueView .workq-title{ font-size:20px !important; font-weight:800 !important; color:#14284B !important; }
 html body #workQueueView input, html body #workQueueView select{ height:28px !important; border-radius:6px !important; font-size:13.5px !important; }
+
+/* 6. 2차 세미나 기준 맞춤: 타공법 비교 표, 계약서 발송 목록, MOU 진행상황 카드
+ * 타공법 비교 표는 인라인 스타일이라 !important로 덮는다. POUR(파랑)·타공(주황) 글자색은 그대로 둔다. */
+html body #bidCompareView .bu-cmp-table{ border-color:#DFE8F3 !important; border-radius:10px !important; }
+html body #bidCompareView .bu-cmp-table > div:first-child{ background:#EFF5FC !important; color:#14284B !important; }
+html body #bidCompareView details.bu-cmp-row{ border-top-color:#DFE8F3 !important; }
+html body #bidCompareView .bu-note{ color:#5D6676 !important; }
+
+/* 계약서 발송: 목록을 흰 카드 안에 넣고, 머리글과 칩을 세미나 톤으로 */
+html body #cesignHistory .cesign-history-table{ background:#fff !important; border:1px solid #DFE8F3 !important; border-radius:10px !important; overflow:hidden !important; }
+html body #cesignHistory .cesign-hrow.is-head{ background:#EFF5FC !important; color:#14284B !important; font-weight:700 !important; }
+html body #cesignHistory .cesign-history-search{ border-radius:6px !important; height:30px !important; font-size:13px !important; }
+
+/* MOU 진행상황: 카드 모서리를 세미나 기준 10px로 */
+html body #workQueueView .workq-task-row, html body #workQueueView .workq-results-scroll{ border-radius:10px !important; border-color:#DFE8F3 !important; }
+html body #workQueueView .workq-table{ border-radius:10px !important; }
