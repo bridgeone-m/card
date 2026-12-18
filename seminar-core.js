@@ -496,6 +496,39 @@
     return { rows: Object.keys(byId).map(function (k) { return byId[k]; }), added: added, updated: updated };
   }
 
+  // 작년 설문에서 고른 협약사를 대상 업체로 넣는다(취합용).
+  // 이미 있는 업체는 건드리지 않고 건너뛴다. 다른 업체의 상태·대기 표시도 바꾸지 않는다(syncTargets 와 다름).
+  // 설문의 연락처·담당자 이름·메모는 받지 않는다. 확정 날짜·시간·순위·초청 날짜는 변경 이력에 남긴다.
+  function addSurveyTargets(store, seminarRow, picks, actor, now, rnd) {
+    var next = clone(normalizeStore(store));
+    var sid = seminarRow['세미나ID'], year = seminarRow['연도'];
+    var t = nowIso(now), who = actorName(actor);
+    var added = [], skipped = [];
+    (picks || []).forEach(function (p) {
+      var cid = str(p && p.id);
+      if (!cid) { skipped.push({ reason: 'NO_ID', name: str(p && p.name) }); return; }
+      var rid = 'TGT-' + sid + '-' + cid;
+      if (next.targets.some(function (x) { return x['기록ID'] === rid; })) {
+        skipped.push({ reason: 'ALREADY', id: cid });
+        return;
+      }
+      var row = {
+        '기록ID': rid, '세미나ID': sid, '연도': year, '업체고유번호': cid, 'B2B코드': str(p.code),
+        '업체명_스냅샷': str(p.name), '지역_스냅샷': str(p.region),
+        '대상여부': TARGET_DEFAULTS['대상여부'], '제외사유': '',
+        '질문서상태': '회신 완료', '일정상태': str(p.schedule) || '미배정', '참석상태': TARGET_DEFAULTS['참석상태'],
+        '경영진참석': TARGET_DEFAULTS['경영진참석'],
+        '추가일시': t, '수정일시': t, '생성자': who, '수정자': who, '데이터버전': String(DATA_VERSION)
+      };
+      next.targets.push(row);
+      makeChange(next, { seminarId: sid, year: year, entity: 'target', targetId: rid, action: '설문 가져오기', before: '',
+        after: { 업체고유번호: cid, 확정순위: Number(p.rank) || 0, 날짜: str(p.date), 시간: str(p.time), 초청날짜: str(p.invite), 일정상태: row['일정상태'], 원본줄: Number(p.sourceLine) || 0 },
+        reason: '작년 설문 취합 가져오기', actor: actor, now: now, rnd: rnd });
+      added.push(cid);
+    });
+    return { ok: true, store: next, added: added, skipped: skipped };
+  }
+
   function mergeFromSheet(store, tabRows) {
     var s = clone(normalizeStore(store));
     var out = { added: 0, updated: 0 };
@@ -518,7 +551,7 @@
     emptyStore: emptyStore, normalizeStore: normalizeStore,
     validatePlanInput: validatePlanInput, createSeminar: createSeminar, copySeminarPlan: copySeminarPlan,
     updateSeminarPlan: updateSeminarPlan, setSeminarStatus: setSeminarStatus, makeChange: makeChange,
-    findTarget: findTarget, syncTargets: syncTargets, changeTargetField: changeTargetField, setTargetDecision: setTargetDecision,
+    findTarget: findTarget, syncTargets: syncTargets, addSurveyTargets: addSurveyTargets, changeTargetField: changeTargetField, setTargetDecision: setTargetDecision,
     staffRecordId: staffRecordId, addStaff: addStaff, staffDirectory: staffDirectory, renameStaff: renameStaff, setStaffParticipation: setStaffParticipation,
     setStaffAvailability: setStaffAvailability, setStaffExclusionDates: setStaffExclusionDates,
     summarize: summarize, listYears: listYears, toSheetRows: toSheetRows, mergeFromSheet: mergeFromSheet

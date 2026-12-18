@@ -797,11 +797,73 @@
       }).join('') + '</tbody></table></div></div>';
   }
 
+  // ---------- 작년 설문 가져오기 (취합용, 대상 업체 탭) ----------
+  // 미리보기 결과는 이 화면 메모리에만 둔다(연락처·이름을 저장하지 않으려고). 저장하면 지운다.
+  var surveyDraft = null;
+  function surveyPartners() {
+    try { return agreementList().map(toCore); } catch (e) { return []; }
+  }
+  function surveySeminar() {
+    var Y = window.SeminarSurvey;
+    return store.plans.filter(function (p) { return Number(p['연도']) === Y.YEAR && p['세미나명'] === Y.SEMINAR_NAME; })[0] || null;
+  }
+  function surveyPanelHtml() {
+    var h = '<div class="sem-panel"><h3>작년 설문 가져오기 (취합용)</h3>' +
+      '<p class="sem-hint">구글 시트에서 머리글부터 끝까지 선택해 복사(Ctrl+A, Ctrl+C)한 뒤 아래 칸에 붙여넣으세요. ' +
+      '연락처·담당자 이름·메모는 저장하지 않습니다. 세미나는 협약사만 대상이므로, 업체는 협약사 목록에서 직접 골라 주세요.</p>' +
+      '<form class="sem-sub" data-act="survey-preview"><textarea name="text" rows="4" placeholder="여기에 붙여넣기"></textarea>' +
+      '<div class="sem-actions"><button type="submit" class="sem-primary">미리보기</button></div></form>';
+    if (surveyDraft) h += surveyDraftHtml(surveyDraft);
+    h += surveyResultHtml();
+    return h + '</div>';
+  }
+  function surveyDraftHtml(d) {
+    if (!d.ok) return '<p class="sem-warn">' + esc(d.message) + '</p>';
+    var partners = surveyPartners();
+    var opts = '<option value="">선택 안 함</option>' + partners.map(function (p) {
+      return '<option value="' + esc(p.id) + '">' + esc(p.name) + (p.region ? ' (' + esc(p.region) + ')' : '') + '</option>';
+    }).join('');
+    var range = window.SeminarSurvey.seminarRange(d.rows);
+    var body = d.rows.map(function (r, i) {
+      var notes = r.flags.slice();
+      if (r.schedule === '미배정') notes.push('확정 아님');
+      return '<tr><td>' + esc(r.line) + '</td><td>' + esc(r.company) + '</td><td>' + esc(r.schedule) + '</td>' +
+        '<td>' + esc(r.date) + '</td><td>' + esc(r.time) + '</td><td>' + esc(r.invite) + '</td>' +
+        '<td class="sem-note">' + esc(notes.join(' · ')) + '</td>' +
+        '<td><select name="pick-' + i + '">' + opts + '</select></td></tr>';
+    }).join('');
+    return '<div class="sem-sub"><h4>미리보기: ' + d.rows.length + '줄 (확정 기간 ' + esc(range.start) + ' ~ ' + esc(range.end) + ')</h4>' +
+      '<p class="sem-hint">각 줄의 협약사를 골라 주세요. 고르지 않은 줄은 저장되지 않습니다. 같은 협약사를 두 줄에 고르면 저장되지 않습니다.</p>' +
+      '<form data-act="survey-save"><div class="sem-table-wrap"><table class="sem-table"><thead><tr>' +
+      '<th>줄</th><th>설문 업체명</th><th>상태</th><th>날짜</th><th>시간</th><th>초청</th><th>확인</th><th>협약사 선택</th>' +
+      '</tr></thead><tbody>' + body + '</tbody></table></div>' +
+      '<div class="sem-actions"><button type="submit" class="sem-primary">고른 업체 저장</button></div></form></div>';
+  }
+  // 저장된 설문 기록을 날짜순으로 보여 준다(취합 확인용).
+  function surveyResultHtml() {
+    var sem = surveySeminar();
+    if (!sem) return '';
+    var recs = store.history.filter(function (h) { return h['세미나ID'] === sem['세미나ID'] && h['작업'] === '설문 가져오기'; });
+    if (!recs.length) return '';
+    var items = recs.map(function (h) {
+      var a = {};
+      try { a = JSON.parse(h['변경후']) || {}; } catch (e) { a = {}; }
+      var t = store.targets.filter(function (x) { return x['기록ID'] === h['대상ID']; })[0];
+      return { name: t ? t['업체명_스냅샷'] : '(명단에 없음)', schedule: a['일정상태'] || '', date: a['날짜'] || '', time: a['시간'] || '', rank: a['확정순위'] || 0, invite: a['초청날짜'] || '' };
+    }).sort(function (x, y) { return (x.date + x.time).localeCompare(y.date + y.time) || x.name.localeCompare(y.name); });
+    var body = items.map(function (x) {
+      return '<tr><td>' + esc(x.name) + '</td><td>' + esc(x.schedule) + '</td><td>' + esc(x.date) + '</td><td>' + esc(x.time) +
+        '</td><td>' + (x.rank ? x.rank + '순위' : '') + '</td><td>' + esc(x.invite) + '</td></tr>';
+    }).join('');
+    return '<h4>가져온 설문 기록 ' + items.length + '곳</h4><div class="sem-table-wrap"><table class="sem-table"><thead><tr>' +
+      '<th>업체</th><th>일정</th><th>확정 날짜</th><th>시간</th><th>확정 순위</th><th>초청</th></tr></thead><tbody>' + body + '</tbody></table></div>';
+  }
+
   function targetsHtml(sem) {
     var sid = sem['세미나ID'];
     var rows = store.targets.filter(function (t) { return t['세미나ID'] === sid; });
     var shown = rows.filter(function (t) { return ui.filter === 'all' || t['대상여부'] === ui.filter; });
-    var head = '<div class="sem-toolbar">' +
+    var head = (window.SeminarSurvey ? surveyPanelHtml() : '') + '<div class="sem-toolbar">' +
       '<button type="button" class="sem-primary" data-act="sync-targets">전체 협약사 불러오기</button>' +
       '<label class="sem-inline">보기 <select data-act="filter">' + FILTERS.map(function (f) {
         return '<option value="' + esc(f) + '"' + (ui.filter === f ? ' selected' : '') + '>' + (f === 'all' ? '전체' : esc(f)) + '</option>';
@@ -1194,6 +1256,40 @@
     e.preventDefault();
     var f = new FormData(form), a = actor(), t = now();
     var sem = cur();
+    if (act === 'survey-preview') {
+      var parsedSurvey = window.SeminarSurvey.parseSurvey(String(f.get('text') || ''));
+      surveyDraft = parsedSurvey;
+      setMsg(parsedSurvey.ok ? parsedSurvey.rows.length + '줄을 읽었습니다. 각 줄의 협약사를 골라 주세요.' : parsedSurvey.message, parsedSurvey.ok ? 'ok' : 'err');
+      return render();
+    }
+    if (act === 'survey-save') {
+      if (!surveyDraft || !surveyDraft.ok) { setMsg('먼저 미리보기를 해 주세요.', 'err'); return render(); }
+      var pById = {};
+      surveyPartners().forEach(function (p) { pById[p.id] = p; });
+      var picks = [], usedIds = {}, dupName = '';
+      surveyDraft.rows.forEach(function (r, i) {
+        var pid = String(f.get('pick-' + i) || '');
+        if (!pid || !pById[pid]) return;
+        if (usedIds[pid]) { dupName = dupName || pById[pid].name; return; }
+        usedIds[pid] = 1;
+        var pp = pById[pid];
+        picks.push({ id: pp.id, code: pp.code, name: pp.name, region: pp.region, rank: r.rank, date: r.date, time: r.time, schedule: r.schedule, invite: r.invite, sourceLine: r.line });
+      });
+      if (dupName) { setMsg('같은 협약사를 두 줄에 골랐습니다: ' + dupName + '. 한 줄만 고쳐 주세요.', 'err'); return render(); }
+      if (!picks.length) { setMsg('저장할 업체를 골라 주세요.', 'err'); return render(); }
+      var rangeS = window.SeminarSurvey.seminarRange(surveyDraft.rows);
+      var surveySem = surveySeminar();
+      var baseStore = store, seminarRowS = surveySem;
+      if (!surveySem) {
+        var cs = Core.createSeminar(store, { year: window.SeminarSurvey.YEAR, name: window.SeminarSurvey.SEMINAR_NAME, startDate: rangeS.start, endDate: rangeS.end, dayStart: '09:00', dayEnd: '18:00', slotMinutes: 120, dailyMax: 2 }, a, t, rnd);
+        if (!cs.ok) return apply(cs, '');
+        baseStore = cs.store; seminarRowS = cs.seminar;
+      }
+      var addRes = Core.addSurveyTargets(baseStore, seminarRowS, picks, a, t, rnd);
+      surveyDraft = null;
+      var doneMsg = '설문 업체 ' + addRes.added.length + '곳을 저장했습니다.' + (addRes.skipped.length ? ' 이미 있던 ' + addRes.skipped.length + '곳은 건너뛰었습니다.' : '');
+      return apply({ ok: true, store: addRes.store, seminar: seminarRowS }, doneMsg);
+    }
     if (act === 'create-submit') {
       var input = {
         year: f.get('year'), name: f.get('name'), startDate: f.get('startDate'), endDate: f.get('endDate'),
