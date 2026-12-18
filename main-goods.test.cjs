@@ -100,3 +100,19 @@ test('팝업 본문에는 금액·단가·합계·적요가 들어가지 않는�
   assert.ok(html.includes('담당자 확인 전'));
   assert.ok(html.includes('행복아파트'));
 });
+
+test("월별 추이: 공고일 월에 현장을 넣고 누적 사용율은 배지 %와 같은 분모를 쓴다", () => {
+  const info = {
+    siteMain: [{ site: "A현장", notice: "2026-01-10" }, { site: "B현장", notice: "2026-03-02" }],
+    siteOther: [{ site: "C현장", noticeDate: "2026-02-05" }, { site: "D현장", noticeDate: "" }]
+  };
+  const t = M.trendOf(info);
+  assert.deepStrictEqual(t.rows.slice(0, 3).map((r) => r.pct), [100, 50, 67]);
+  assert.strictEqual(t.undated.other, 1, '공고일 없는 현장은 그래프 대신 개수로 따로 센다');
+  assert.strictEqual(t.rows[11].pct, 67, "마지막 달 누적 = 메인 2 ÷ 전체 3");
+});
+
+test("추이 팝업에도 금액·단가가 없다", () => {
+  const html = M.trendHtml({ siteMain: [{ site: "A현장", notice: "2026-01-10", product: "x", qty: 1, period: "" }], siteOther: [] });
+  assert.ok(!/단가|공급가액|합계/.test(html));
+});

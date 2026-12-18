@@ -122,7 +122,7 @@
       var v = r['판정'] || '';
       if (v === '메인자재 출고') {
         if (!isMainProduct(r['메인자재_수량'])) return; // 브랜드 이름만 맞은 건은 버린다
-        e.siteMain.push({ site: r['현장명'] || '', product: mainLabelOf(r['메인자재_수량']), qty: qtyOf(r['메인자재_수량']), period: r['출고기간'] || '' });
+        e.siteMain.push({ site: r['현장명'] || '', product: mainLabelOf(r['메인자재_수량']), qty: qtyOf(r['메인자재_수량']), period: r['출고기간'] || '', notice: r['공고일'] || '' });
       } else if (v === '다른 자재만 출고') {
         e.siteOther.push({ site: r['현장명'] || '', noticeDate: r['공고일'] || '' });
       } else if (/확인 안 됨/.test(v)) {
@@ -231,9 +231,103 @@
       '</tbody></table></div>';
   }
 
+  /* 공고일(YYYY-MM-DD 등)에서 해당 연도의 월(1~12)을 꺼낸다. 다른 연도·날짜 없음은 0. */
+  function monthOf(text) {
+    var m = /^(\d{4})[-./](\d{1,2})/.exec(String(text || '').trim());
+    return m && m[1] === YEAR ? Number(m[2]) : 0;
+  }
+
+  /* 월별 추이. 현장은 공고일 기준 월에 넣고, 누적 사용율 = 누적 메인 사용 현장 ÷ 누적 전체 현장(메인 ∪ 다른 자재).
+     usageOf와 같은 분모를 쓰므로 마지막 달의 누적 사용율은 배지 %와 같다. */
+  function trendOf(info) {
+    var months = [];
+    for (var i = 1; i <= 12; i++) months.push({ m: i, newMain: {}, newOther: {} });
+    var undated = { main: 0, other: 0 };
+    (info.siteMain || []).forEach(function (s) {
+      var mo = monthOf(s.notice);
+      if (mo) months[mo - 1].newMain[s.site] = true; else undated.main++;
+    });
+    (info.siteOther || []).forEach(function (s) {
+      var mo = monthOf(s.noticeDate);
+      if (mo) months[mo - 1].newOther[s.site] = true; else undated.other++;
+    });
+    var cumMain = {}, cumAll = {}, rows = [];
+    months.forEach(function (x) {
+      var nm = Object.keys(x.newMain), no = Object.keys(x.newOther);
+      nm.forEach(function (k) { cumMain[k] = true; cumAll[k] = true; });
+      no.forEach(function (k) { cumAll[k] = true; });
+      var cm = Object.keys(cumMain).length, ca = Object.keys(cumAll).length;
+      rows.push({ m: x.m, newMain: nm.length, newOther: no.length, cumMain: cm, cumAll: ca, pct: ca ? Math.round(cm * 100 / ca) : null });
+    });
+    return { rows: rows, undated: undated };
+  }
+
+  /* 추이 그래프: 달마다 새로 공고된 현장(메인 사용 초록, 다른 자재 회색) 막대 + 누적 사용율 선, 그리고 공고 순서 목록. */
+  function trendHtml(info) {
+    var t = trendOf(info);
+    var last = t.rows[11];
+    if (!last || !last.cumAll) return '';
+    var W = 640, H = 210, x0 = 44, x1 = 624, yTop = 16, yBot = 176;
+    var slot = (x1 - x0) / 12, barW = Math.min(26, slot * 0.55);
+    var maxNew = Math.max(1, Math.max.apply(null, t.rows.map(function (r) { return r.newMain + r.newOther; })));
+    var yOf = function (v) { return yBot - (yBot - yTop) * v / maxNew; };
+    var yPct = function (p) { return yBot - (yBot - yTop) * p / 100; };
+    var svg = [];
+    [0, 50, 100].forEach(function (p) {
+      svg.push('<line x1="' + x0 + '" x2="' + x1 + '" y1="' + yPct(p) + '" y2="' + yPct(p) + '" stroke="#E6ECF3" stroke-dasharray="3 4"/>');
+      svg.push('<text x="' + (x0 - 6) + '" y="' + (yPct(p) + 4) + '" text-anchor="end" font-size="10" fill="#7C8AA0">' + p + '%</text>');
+    });
+    var pts = [];
+    t.rows.forEach(function (r, i) {
+      var cx = x0 + slot * i + slot / 2, bx = cx - barW / 2;
+      var yM = yOf(r.newMain), yO = yOf(r.newMain + r.newOther);
+      if (r.newMain) svg.push('<rect x="' + bx + '" y="' + yM + '" width="' + barW + '" height="' + (yBot - yM) + '" rx="3" fill="#86EFAC"/>');
+      if (r.newOther) svg.push('<rect x="' + bx + '" y="' + yO + '" width="' + barW + '" height="' + (yM - yO) + '" rx="3" fill="#CBD5E1"/>');
+      svg.push('<text x="' + cx + '" y="' + (yBot + 16) + '" text-anchor="middle" font-size="10.5" fill="#5B6B82">' + r.m + '월</text>');
+      if (r.pct !== null) pts.push([cx, yPct(r.pct), r.pct]);
+    });
+    if (pts.length) {
+      svg.push('<polyline fill="none" stroke="#14284B" stroke-width="2" points="' + pts.map(function (p) { return p[0] + ',' + p[1]; }).join(' ') + '"/>');
+      pts.forEach(function (p) { svg.push('<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3" fill="#14284B"/>'); });
+      var lp = pts[pts.length - 1];
+      svg.push('<text x="' + lp[0] + '" y="' + (lp[1] - 8) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#14284B">' + lp[2] + '%</text>');
+    }
+    var legend = '<div style="display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:#5B6B82;margin-top:4px">' +
+      '<span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#86EFAC;margin-right:4px"></i>새로 메인 사용 현장</span>' +
+      '<span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#CBD5E1;margin-right:4px"></i>새로 다른 자재 현장</span>' +
+      '<span><i style="display:inline-block;width:14px;height:2px;background:#14284B;margin-right:4px;vertical-align:middle"></i>누적 메인 사용율</span></div>';
+    var summary = '<div style="font-size:13px;color:#14284B;margin-bottom:6px"><b>2026년 누적 메인 사용율 ' + last.pct + '%</b>' +
+      ' <span style="color:#5B6B82">(메인 사용 ' + last.cumMain + ' ÷ 전체 ' + last.cumAll + '현장)</span></div>';
+    var undatedCount = t.undated.main + t.undated.other;
+    var undatedNote = undatedCount
+      ? '<div style="font-size:11.5px;color:#7C8AA0;margin-top:4px">공고일이 없는 현장 ' + undatedCount + '곳은 월별 그래프에서 빠졌습니다.</div>' : '';
+    // 공고 순서 목록: 현장명·월·구분만 쓴다(금액·단가 없음)
+    var seq = [];
+    (info.siteMain || []).forEach(function (s) { var mo = monthOf(s.notice); if (mo) seq.push({ m: mo, site: s.site, main: true }); });
+    (info.siteOther || []).forEach(function (s) { var mo = monthOf(s.noticeDate); if (mo) seq.push({ m: mo, site: s.site, main: false }); });
+    seq.sort(function (a, b) { return (a.m - b.m) || (a.site < b.site ? -1 : a.site > b.site ? 1 : 0); });
+    var seen = {};
+    var uniq = seq.filter(function (x) { var k = x.m + '|' + x.site; if (seen[k]) return false; seen[k] = true; return true; });
+    var chips = uniq.slice(0, 80).map(function (x) {
+      var c = x.main ? 'background:#DCFCE7;color:#166534;border-color:#BBE5CB' : 'background:#F1F5F9;color:#475569;border-color:#DDE3EC';
+      return '<span style="display:inline-flex;gap:5px;align-items:center;border:1px solid;border-radius:999px;padding:2px 9px;font-size:11.5px;margin:0 6px 6px 0;' + c + '">' +
+        '<b>' + x.m + '월</b>' + esc(x.site) + '</span>';
+    }).join('');
+    var more = uniq.length > 80 ? '<div style="font-size:11.5px;color:#7C8AA0">외 ' + (uniq.length - 80) + '곳</div>' : '';
+    return '<div style="border:1px solid #E3EAF4;border-radius:12px;padding:12px 14px;margin-bottom:12px;background:#fff">' +
+      '<div style="font-weight:700;margin-bottom:6px">메인 사용율 추이 (월별)</div>' + summary +
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="월별 메인 사용율 추이" style="display:block;max-height:230px">' + svg.join('') + '</svg>' +
+      legend + undatedNote +
+      '<div style="font-weight:700;margin:12px 0 6px">현장 공고 순서</div>' +
+      '<div>' + (chips || '<span style="font-size:12px;color:#7C8AA0">날짜가 있는 현장이 없습니다.</span>') + more + '</div>' +
+      '</div>';
+  }
+
   /* 배지 팝업 본문. 금액·단가·적요는 넣지 않는다. */
   function detailHtml(info) {
     var parts = [];
+    var trend = trendHtml(info);
+    if (trend) parts.push(trend);
     parts.push('<div style="font-size:12px;line-height:1.6;color:#7C2D12;background:#FFF7ED;border:1px solid #FED7AA;border-radius:8px;padding:8px 10px;margin-bottom:10px">' +
       '「담당자 확인 전」 자료가 포함될 수 있습니다. 확인 전 건은 「안 씀」으로 보지 않습니다.' +
       (info.unconfirmed ? ' (확인 전 현장 ' + info.unconfirmed + '곳)' : '') + '</div>');
@@ -273,6 +367,8 @@
     isMainProduct: isMainProduct,
     productName: productName,
     build: build,
+    trendOf: trendOf,
+    trendHtml: trendHtml,
     infoFor: infoFor,
     countRows: countRows,
     filterRows: filterRows,
