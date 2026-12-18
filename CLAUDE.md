@@ -39,7 +39,7 @@ KAKAO_MAP_JS_KEY 유지
 
 | 역할 | 프로젝트 (Script ID) | 배포 ID 앞부분 | 연결 시트 | 현재 버전 |
 |---|---|---|---|---|
-| 고객관리카드 → 구글시트 수신 웹 앱 | 제목 없는 프로젝트, 시트 안에 묶인(바인딩) 프로젝트 `1_XnfvwqMRg0lBkmEB4YpUgt842EjuSGoADuI0y2AR-JJ3MZAGx_wrl2u` (parentId = 시트 ID 확인됨) | `AKfycbzHnvkL` | `1xWprSMYdHenHVaVoGoPGVhoFNRZW-XoO3J0-fLK7FJg` (고객관리카드(B2B전용시트 토탈)) | 버전 9 (2026-12-17 배포, 세미나 탭 수신 추가. 이전 운영 버전 8) |
+| 고객관리카드 → 구글시트 수신 웹 앱 | 제목 없는 프로젝트, 시트 안에 묶인(바인딩) 프로젝트 `1_XnfvwqMRg0lBkmEB4YpUgt842EjuSGoADuI0y2AR-JJ3MZAGx_wrl2u` (parentId = 시트 ID 확인됨) | `AKfycbzHnvkL` | `1xWprSMYdHenHVaVoGoPGVhoFNRZW-XoO3J0-fLK7FJg` (고객관리카드(B2B전용시트 토탈)) | 버전 10 (2026-12-18 배포, 저장 충돌 검사 추가. 이전 운영 버전 9) |
 | B2B 통합 KPI 대시보드 (읽기 전용 웹 앱) | B2B 통합 KPI 대시보드 (읽기 전용 웹앱), 독립형 `1h28OWTQN9W445yCkcxgdFk3Hy9nkZSVBmQJn1Ub8dDQ0JgTtatCbkbms` | `AKfycbxVUyuJ` (운영) | 대시보드 자체 시트 (수신 시트 아님) | 운영 버전 25 (2026-12-11 되돌림) |
 
 규칙
