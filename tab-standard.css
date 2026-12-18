@@ -132,3 +132,12 @@ html body #listView .crm-main-grid #crmAddBtn{ grid-column:1 !important; grid-ro
 html body #listView .crm-main-grid > .crm-panel.crm-list-col.crm-list-col{ grid-column:2 !important; grid-row:2 / span 2 !important; min-width:0 !important; }
 html body #listView .crm-main-grid > .crm-panel.crm-list-col > .crm-toolrow-bottom.crm-toolrow-bottom{ padding:0 0 10px !important; margin:0 0 10px !important; background:transparent !important; border:0 !important; border-bottom:1px solid #E3EAF3 !important; border-radius:0 !important; box-shadow:none !important; }
 }
+
+/* 10. 메일 설정: 발송 계정·발송 이력 패널이 왼쪽 184px 열에 끼어 화면이 엉키던 문제 수정.
+ * 계정·이력 패널은 맨 위에 전체 폭으로 펼치고, 왼쪽 메뉴(탭)와 본문은 그 아래 한 줄로 둔다. */
+@media (min-width:901px){
+html body #mailSettingsView .mail-settings-panel:has(> #mailTabsBar) > .mail-account-section{ grid-column:1 / -1 !important; grid-row:1 !important; min-width:0 !important; width:100% !important; }
+html body #mailSettingsView .mail-settings-panel:has(> #mailTabsBar) > .mail-history-panel{ grid-column:1 / -1 !important; grid-row:2 !important; min-width:0 !important; width:100% !important; box-sizing:border-box !important; }
+html body #mailSettingsView .mail-settings-panel:has(> #mailTabsBar) > #mailTabsBar{ grid-row:3 !important; }
+html body #mailSettingsView .mail-settings-panel:has(> #mailTabsBar) > #mailTabPanels{ grid-row:3 !important; }
+}
