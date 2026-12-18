@@ -62,19 +62,19 @@ test('시트 내용: 확정 순위에 맞는 날짜를 고르고, 업체 없는 
   assert.equal(ga.rank, 1);
   assert.equal(ga.date, '2026-01-19');
   assert.equal(ga.time, '10:00');
-  assert.equal(ga.schedule, '확정');
+  assert.equal(ga.schedule, '미배정', '확정N은 희망일 순위이므로 확정이 아니다');
   assert.deepEqual(ga.flags, []);
   assert.equal(Object.prototype.hasOwnProperty.call(ga, 'phone'), false, '연락처는 결과에 없다');
   assert.equal(Object.prototype.hasOwnProperty.call(ga, 'memo'), false, '메모는 결과에 없다');
 });
 
-test('초청 칸만 있으면 승인 대기, 확정 날짜와 초청 날짜가 다르면 표시', () => {
+test('초청 칸만 있으면 미배정(희망일), 희망 날짜와 초청 날짜가 다르면 표시', () => {
   const res = S.parseSurvey(SAMPLE);
   const da = res.rows[1];
   assert.equal(da.company, '다온건설');
   assert.equal(da.rank, 0);
   assert.equal(da.invite, '2026-02-24');
-  assert.equal(da.schedule, '승인 대기');
+  assert.equal(da.schedule, '미배정', '초청 24·25는 희망일이며 승인 대기나 확정이 아니다');
   const ra = res.rows[2];
   assert.equal(ra.rank, 2);
   assert.equal(ra.date, '2026-03-13', '확정2는 두 번째 희망일');
@@ -89,6 +89,7 @@ test('연도가 다른 날짜와 시간 없는 확정은 검증 필요, 확정 �
   assert.ok(ma.flags.some((f) => f.indexOf('연도 확인 필요') >= 0));
   const ba = res.rows[4];
   assert.equal(ba.schedule, '미배정');
+  assert.ok(res.rows.every((r) => r.schedule !== '확정'), '희망일 행은 어떤 것도 확정으로 만들지 않는다');
   assert.equal(ba.rank, 0);
 });
 
@@ -130,16 +131,16 @@ test('선택한 협약사만 대상 업체로 넣고, 기존 업체는 건드리
   const before = Core.syncTargets(r.store, sem, [{ id: 'CO-OLD', code: 'B-1', name: '기존업체', region: '서울' }], ACTOR, NOW, RND);
   const oldRow = JSON.stringify(before.store.targets.filter((t) => t['업체고유번호'] === 'CO-OLD'));
   const res = Core.addSurveyTargets(before.store, sem, [
-    { id: 'CO-A', code: 'B-A', name: '가나건설', region: '경기', rank: 1, date: '2026-01-19', time: '10:00', schedule: '확정', invite: '', sourceLine: 2 },
-    { id: 'CO-B', code: 'B-B', name: '다온건설', region: '서울', rank: 0, date: '', time: '', schedule: '승인 대기', invite: '2026-02-24', sourceLine: 3 }
+    { id: 'CO-A', code: 'B-A', name: '가나건설', region: '경기', rank: 1, date: '2026-01-19', time: '10:00', schedule: '미배정', invite: '', sourceLine: 2 },
+    { id: 'CO-B', code: 'B-B', name: '다온건설', region: '서울', rank: 0, date: '', time: '', schedule: '미배정', invite: '2026-02-24', sourceLine: 3 }
   ], ACTOR, NOW, RND);
   assert.deepEqual(res.added, ['CO-A', 'CO-B']);
   const rowA = res.store.targets.find((t) => t['업체고유번호'] === 'CO-A');
   assert.equal(rowA['질문서상태'], '회신 완료');
-  assert.equal(rowA['일정상태'], '확정');
+  assert.equal(rowA['일정상태'], '미배정');
   assert.equal(rowA['세미나ID'], sem['세미나ID']);
   const rowB = res.store.targets.find((t) => t['업체고유번호'] === 'CO-B');
-  assert.equal(rowB['일정상태'], '승인 대기');
+  assert.equal(rowB['일정상태'], '미배정');
   assert.equal(JSON.stringify(res.store.targets.filter((t) => t['업체고유번호'] === 'CO-OLD')), oldRow, '기존 업체 행은 그대로');
   const hist = res.store.history.filter((h) => h['작업'] === '설문 가져오기');
   assert.equal(hist.length, 2);
@@ -152,7 +153,7 @@ test('선택한 협약사만 대상 업체로 넣고, 기존 업체는 건드리
 
 test('이미 있는 업체는 건너뛰고 이력을 더 만들지 않는다', () => {
   const r = freshSeminar();
-  const pick = { id: 'CO-A', code: 'B-A', name: '가나건설', region: '경기', rank: 1, date: '2026-01-19', time: '10:00', schedule: '확정', invite: '', sourceLine: 2 };
+  const pick = { id: 'CO-A', code: 'B-A', name: '가나건설', region: '경기', rank: 1, date: '2026-01-19', time: '10:00', schedule: '미배정', invite: '', sourceLine: 2 };
   const first = Core.addSurveyTargets(r.store, r.seminar, [pick], ACTOR, NOW, RND);
   const second = Core.addSurveyTargets(first.store, r.seminar, [pick], ACTOR, NOW, RND);
   assert.deepEqual(second.added, []);

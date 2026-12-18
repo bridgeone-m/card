@@ -3,7 +3,8 @@
  * · 구글 시트에서 전체를 복사해 붙여넣거나 CSV 내용을 붙여넣는다(탭·쉼표 모두 받는다).
  * · 업체는 이름만 있으므로 자동으로 협약사와 연결하지 않는다. 화면에서 사람이 고른다.
  * · 연락처·담당자 이름·메모는 읽지도 저장하지도 않는다.
- * · 확정여부 '확정N' = N순위 희망일로 확정. 초청세미나 칸의 24·25 = 2026년 2월 24일·25일 초청 세미나. */
+ * · 확정여부 '확정N' = N순위 희망일(방문 확정이 아님). 초청세미나 칸의 24·25 = 2026년 2월 24일·25일 초청 세미나 희망일.
+ *   두 칸 모두 일정상태는 '미배정'으로 둔다. 연도가 2026이 아니면 '검증 필요'. */
 (function (root) {
   'use strict';
 
@@ -117,10 +118,9 @@
       var invite = parseInvite(invRaw);
       if (invRaw && !invite) flags.push('초청 칸 값 확인 (' + invRaw + ')');
       if (invite && date && invite !== date) flags.push('초청 날짜와 확정 날짜가 다름');
+      // 확정N과 초청 24·25는 희망일이다. 방문 확정이 아니므로 '확정'으로 두지 않는다.
       var schedule;
-      if (rank && date && yearOk) schedule = '확정';
-      else if (rank && date) schedule = '검증 필요';
-      else if (invite) schedule = '승인 대기';
+      if (rank && date && !yearOk) schedule = '검증 필요';
       else schedule = '미배정';
       rows.push({
         line: j + 1, company: company, rank: rank, date: date, time: time,
@@ -130,9 +130,9 @@
     return { ok: true, reason: '', message: '', rows: rows };
   }
 
-  // 확정된 날짜들의 가장 이른 날과 늦은 날. 없으면 기본 범위.
+  // 확정N 희망일 중 2026년 날짜의 가장 이른 날과 늦은 날. 없으면 기본 범위.
   function seminarRange(rows) {
-    var dates = (rows || []).filter(function (r) { return r.schedule === '확정' && r.date; }).map(function (r) { return r.date; }).sort();
+    var dates = (rows || []).filter(function (r) { return r.rank && r.date && String(r.date).indexOf(YEAR + '-') === 0; }).map(function (r) { return r.date; }).sort();
     if (!dates.length) return { start: DEFAULT_RANGE.start, end: DEFAULT_RANGE.end };
     return { start: dates[0], end: dates[dates.length - 1] };
   }

@@ -111,13 +111,13 @@
     var years = Core.listYears(store);
     [cy, cy + 1].forEach(function (y) { if (years.indexOf(y) < 0) years.push(y); });
     years.sort(function (a, b) { return a - b; });
-    return '<p class="sem-hint">연도별 요약 · 확정률은 세미나 전용 지표입니다(기존 KPI와 다른 계산).</p>' +
+    return '<p class="sem-hint">연도별 요약 · 일정 확정은 실제 날짜가 잡힌 업체만 셉니다. 원본 희망일은 확정이 아닙니다.</p>' +
       '<div class="sem-year-cards">' + years.map(function (y) {
         var s = Core.yearSummary(store, y);
         var active = Number(ui.year) === y ? ' is-active' : '';
         var body = s.seminars
           ? '<span>세미나 ' + s.seminars + '개 · 대상 ' + s.targets + '곳</span>' +
-            '<span>확정 ' + s.confirmed + '곳 · 확정률 ' + (s.rate === null ? '-' : Math.round(s.rate * 100) + '%') + '</span>'
+            '<span>일정 확정 ' + s.confirmed + '곳</span>'
           : '<span>아직 없음</span><span>누르면 새 세미나를 만듭니다</span>';
         return '<button type="button" class="sem-year-card' + active + '" data-act="year-card" data-year="' + y + '">' +
           '<strong>' + y + '년</strong>' + body + '</button>';
@@ -833,7 +833,6 @@
       '<form class="sem-sub" data-act="survey-preview"><textarea name="text" rows="4" placeholder="여기에 붙여넣기"></textarea>' +
       '<div class="sem-actions"><button type="submit" class="sem-primary">미리보기</button></div></form>';
     if (surveyDraft) h += surveyDraftHtml(surveyDraft);
-    h += surveyResultHtml();
     return h + '</div>';
   }
   function surveyDraftHtml(d) {
@@ -858,33 +857,6 @@
       '</tr></thead><tbody>' + body + '</tbody></table></div>' +
       '<div class="sem-actions"><button type="submit" class="sem-primary">고른 업체 저장</button></div></form></div>';
   }
-  // 저장된 설문 기록을 날짜순으로 보여 준다(취합 확인용).
-  function surveyResultHtml() {
-    var sem = surveySeminar();
-    if (!sem) return '';
-    var recs = store.history.filter(function (h) { return h['세미나ID'] === sem['세미나ID'] && h['작업'] === '설문 가져오기'; });
-    if (!recs.length) return '';
-    var importedIds = {};
-    recs.forEach(function (h) { importedIds[h['대상ID']] = true; });
-    var rate = window.SeminarSurvey.confirmRate(store.targets.filter(function (x) { return importedIds[x['기록ID']]; }));
-    var pct = rate.rate === null ? '-' : Math.round(rate.rate * 100) + '%';
-    var metric = '<p class="sem-hint"><span class="sem-badge">세미나 전용 지표</span> 날짜 확정률 ' + esc(pct) +
-      ' (' + rate.confirmed + '곳 / ' + rate.total + '곳). 기존 KPI와 다른 계산입니다. 확정은 날짜가 잡힌 업체이며 실제 참석 여부가 아닙니다. ' +
-      '명단에 연결하지 않은 설문 줄은 포함되지 않습니다.</p>';
-    var items = recs.map(function (h) {
-      var a = {};
-      try { a = JSON.parse(h['변경후']) || {}; } catch (e) { a = {}; }
-      var t = store.targets.filter(function (x) { return x['기록ID'] === h['대상ID']; })[0];
-      return { name: t ? t['업체명_스냅샷'] : '(명단에 없음)', schedule: a['일정상태'] || '', date: a['날짜'] || '', time: a['시간'] || '', rank: a['확정순위'] || 0, invite: a['초청날짜'] || '' };
-    }).sort(function (x, y) { return (x.date + x.time).localeCompare(y.date + y.time) || x.name.localeCompare(y.name); });
-    var body = items.map(function (x) {
-      return '<tr><td>' + esc(x.name) + '</td><td>' + esc(x.schedule) + '</td><td>' + esc(x.date) + '</td><td>' + esc(x.time) +
-        '</td><td>' + (x.rank ? x.rank + '순위' : '') + '</td><td>' + esc(x.invite) + '</td></tr>';
-    }).join('');
-    return metric + '<h4>가져온 설문 기록 ' + items.length + '곳</h4><div class="sem-table-wrap"><table class="sem-table"><thead><tr>' +
-      '<th>업체</th><th>일정</th><th>확정 날짜</th><th>시간</th><th>확정 순위</th><th>초청</th></tr></thead><tbody>' + body + '</tbody></table></div>';
-  }
-
   function targetsHtml(sem) {
     var sid = sem['세미나ID'];
     var rows = store.targets.filter(function (t) { return t['세미나ID'] === sid; });
@@ -965,7 +937,7 @@
 
   // ---------- 시트 맞추기 (수동) ----------
   // SHEET_SYNC_ON 이 false 인 동안에는 시트로 아무것도 보내지 않는다. 켜는 것은 운영 연결 승인 뒤에 한다.
-  var SHEET_SYNC_ON = true;
+  var SHEET_SYNC_ON = false;
   var sheetBusy = false;
   function sheetEndpoint() { var c = window.SHIN2_CRM_SHEET_CONFIG; return c && c.endpoint ? String(c.endpoint) : ''; }
   function sheetSyncState() {
