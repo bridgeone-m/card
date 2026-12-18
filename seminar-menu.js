@@ -1142,7 +1142,8 @@
     var t = ui.tab;
     if (t === 'archive') return archiveHtml(sem);
     if (t === 'data') return dataHtml(sem);
-    if (!sem) return '<div class="sem-panel"><p>아직 만든 세미나가 없습니다.</p></div>' + createFormHtml();
+    if (!sem) return '<div class="sem-panel"><p>아직 만든 세미나가 없습니다.</p></div>' +
+      (window.SeminarSurvey ? surveyPanelHtml() : '') + createFormHtml();
     if (t === 'plan') return overviewHtml(sem, 'plan');
     if (t === 'mail') return mailHtml(sem);
     if (t === 'assign') return assignHtml(sem);
@@ -1287,6 +1288,7 @@
       }
       var addRes = Core.addSurveyTargets(baseStore, seminarRowS, picks, a, t, rnd);
       surveyDraft = null;
+      ui.tab = 'targets';
       var doneMsg = '설문 업체 ' + addRes.added.length + '곳을 저장했습니다.' + (addRes.skipped.length ? ' 이미 있던 ' + addRes.skipped.length + '곳은 건너뛰었습니다.' : '');
       return apply({ ok: true, store: addRes.store, seminar: seminarRowS }, doneMsg);
     }
