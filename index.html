@@ -55734,10 +55734,13 @@ else { window.addEventListener('shin2-crm-gate-passed', window.SHIN2_CRM_APP_INI
 (function(){
   function syncHeadBottom(){
     var h = document.querySelector('header.gnav');
-    if(h) document.documentElement.style.setProperty('--ui-head-bottom', Math.round(h.getBoundingClientRect().bottom) + 'px');
+    var y = h ? Math.round(h.getBoundingClientRect().bottom) : 0;
+    if(y > 0) document.documentElement.style.setProperty('--ui-head-bottom', y + 'px');
   }
   syncHeadBottom();
   window.addEventListener('resize', syncHeadBottom);
+  window.addEventListener('shin2-crm-gate-passed', function(){ setTimeout(syncHeadBottom, 300); });
+  document.addEventListener('click', function(){ setTimeout(syncHeadBottom, 0); }, true);
 })();
 </script>
 </body>
