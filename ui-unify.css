@@ -75,3 +75,19 @@ html body #workQueueView select{
     padding-right:14px !important;
   }
 }
+
+/* 5) 공통 틀(body.crm-page-shell)을 다섯 상단 탭 모두에 적용 — 타공법 비교·협력사 지도도 같은 흰 패널 안에 든다.
+   본문 좌우 여백은 24px, 위쪽 시작 위치는 MOU·메일과 같은 14px로 맞춘다. */
+html body.crm-page-shell #listView,
+html body.crm-page-shell #workQueueView,
+html body.crm-page-shell #mailSettingsView,
+html body.crm-page-shell #bidCompareView,
+html body.crm-page-shell #mapTabView{
+  padding-left:var(--ui-gutter) !important;
+  padding-right:var(--ui-gutter) !important;
+}
+html body.crm-page-shell #bidCompareView,
+html body.crm-page-shell #mapTabView{
+  flex:1 1 auto; min-height:0; overflow:auto;
+}
+html body.crm-page-shell #mapTabView{ height:auto; min-height:0; }
