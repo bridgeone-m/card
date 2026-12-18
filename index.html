@@ -35742,7 +35742,7 @@ window.SHIN2_CRM_APP_INIT = function(){
     bg.innerHTML = '<div class="om-sites-box" role="dialog" aria-modal="true" aria-label="메인자재 사용 상세">' +
       '<div class="om-sites-hd"><b></b><button type="button" class="om-sites-x" aria-label="닫기">×</button></div>' +
       '<div class="om-sites-body"></div></div>';
-    bg.querySelector('.om-sites-hd b').textContent = row.name + ' · 메인자재 ' + window.MainGoods.badgeText(row.goodsInfo);
+    bg.querySelector('.om-sites-hd b').textContent = row.name + ' · 메인자재 사용 현황';
     bg.querySelector('.om-sites-body').innerHTML = window.MainGoods.detailHtml(row.goodsInfo);
     document.body.appendChild(bg);
     bg.addEventListener('click', e=>{ if(e.target === bg) closeGoodsPop(); });
