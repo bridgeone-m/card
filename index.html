@@ -12121,6 +12121,7 @@ html body .om-sort-btn:focus-visible{ outline:2px solid #1B4480; outline-offset:
        별개인 네 번째 최상위 view — 메일 발신자/문구 템플릿 + EmailJS 연동 설정 전용. -->
   <div id="mailSettingsView" style="display:none;"></div>
   <div id="bidCompareView" style="display:none;"></div>
+  <div id="mapTabView" style="display:none;"><div id="mapTabRoot"></div></div>
   <!-- §1차미팅 메일 자동발송 라운드(신규): 업무관리 "1차미팅 잡기" 목록의 [메일발송]이
        여는 발송 팝업 전용 root — 다른 중앙 모달과 같은 .pi-overlay/.pi-panel 패턴. -->
   <div id="mailComposeModalRoot"></div>
@@ -35604,6 +35605,21 @@ window.SHIN2_CRM_APP_INIT = function(){
     updateTopTabsUI('workqueue');
     requestAnimationFrame(()=> requestAnimationFrame(()=>{ renderWorkQueueView(); renderConsultRequestAlert(); scheduleUpcomingMeetingsRender(); }));
   }
+  // 상단 탭 "협력사 지도": 팝업 대신 고객관리 화면 아래 본문 영역에 지도(왼쪽)·목록(오른쪽)으로 연다.
+  function showMapTab(){
+    listView.style.display = 'none';
+    cardView.style.display = 'none';
+    document.getElementById('workQueueView').style.display = 'none';
+    document.getElementById('mailSettingsView').style.display = 'none';
+    const bcMap = document.getElementById('bidCompareView'); if(bcMap) bcMap.style.display = 'none';
+    renderConsultRequestAlert();
+    document.getElementById('mapTabView').style.display = 'block';
+    updateTopTabsUI('map');
+    mountMapDistributionInline();
+    requestAnimationFrame(()=> requestAnimationFrame(()=>{
+      try{ if(mapCanvasState && typeof mapCanvasState.relayout === 'function') mapCanvasState.relayout(); }catch(err){ /* 무시 */ }
+    }));
+  }
   // §1차미팅 메일 자동발송 라운드(신규): 나머지 세 view와 완전히 같은 전환 패턴.
   // §업무관리 탭 속도 개선 라운드(신규) — renderMailSettingsView 자체는 업체 반복 계산이
   // 없어 가볍지만, 다른 두 탭과 일관되게 "화면 전환 먼저, 렌더는 다음 프레임" 원칙을
@@ -35739,6 +35755,8 @@ window.SHIN2_CRM_APP_INIT = function(){
   }
   function updateTopTabsUI(tab){
     syncCrmFixedViewClass();
+    const mapTabEl = document.getElementById('mapTabView'); if(mapTabEl && tab !== 'map') mapTabEl.style.display = 'none';
+    const mapTopBtn = document.getElementById('crmAddonMap'); if(mapTopBtn) mapTopBtn.classList.toggle('is-active', tab === 'map');
     const custBtn = document.getElementById('crmTabCustomer');
     const wqBtn = document.getElementById('crmTabWorkQueue');
     const mailBtn = document.getElementById('crmTabMailSettings');
@@ -49567,7 +49585,7 @@ window.SHIN2_CRM_APP_INIT = function(){
     const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     console.log('[MAP-PERF] ' + label + ' +' + (now - _mapPerfT0).toFixed(1) + 'ms' + (extra ? ' ' + extra : ''));
   }
-  window.SHIN2_OPEN_MAP_POPUP = function(){ try{ if(!mapModalOpen) openMapDistributionModal(); }catch(err){ console.warn('협력사 지도 열기 실패:', err); } };
+  window.SHIN2_OPEN_MAP_POPUP = function(){ try{ showMapTab(); }catch(err){ console.warn('협력사 지도 열기 실패:', err); } };
   function openMapDistributionModal(){
     if(mapModalOpen) return; // 이미 열려있으면 다시 열지 않음(중복 방지)
     _mapPerfT0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
@@ -49679,15 +49697,14 @@ window.SHIN2_CRM_APP_INIT = function(){
   // 위해서다(§요청 30 "새 템플릿을 만들지 말고 기존 마운트 지점만 바꿔서 재사용").
   function mountMapDistributionInline(){
     if(mapModalOpen) return; // 이미 마운트됨 — 카카오맵 인스턴스를 매 renderList마다 새로 만들지 않는다
-    const root = document.getElementById('mapDistributionModalRoot');
+    const root = document.getElementById('mapTabRoot');
     if(!root) return;
     mapModalOpen = true;
     invalidateMapCompaniesCache();
     // §지도 왼쪽 고정 라운드(신규) — 오른쪽 드로어 그대로를 왼쪽 화면 맨 위~맨 아래에 상시 고정한다.
     // .map-docked: ModalManager가 팝업으로 잡지 않게 하는 표시(스크롤 잠금·ESC·z-index 대상 아님).
     // 상시 영역이라 닫기 버튼은 두지 않는다. 내부(탭·검색·필터·지도·목록)는 드로어와 같은 렌더 경로.
-    root.classList.add('crm-mapdock-root');
-    document.body.classList.add('crm-mapdock');
+    root.classList.add('map-tab-root');
     root.innerHTML = `
       <div class="map-modal-overlay map-docked" id="mapModalOverlay">
         <div class="map-modal-panel" role="region" aria-label="시공사 지역 분포">
