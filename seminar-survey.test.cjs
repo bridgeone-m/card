@@ -160,3 +160,20 @@ test('이미 있는 업체는 건너뛰고 이력을 더 만들지 않는다', (
   assert.equal(second.store.targets.length, 1);
   assert.equal(second.store.history.filter((h) => h['작업'] === '설문 가져오기').length, 1);
 });
+
+// ---------- 확정률 (세미나 전용 지표) ----------
+test('확정률: 제외는 분모에서 빼고, 일정상태가 확정인 것만 분자', () => {
+  const t = [
+    { '대상여부': '진행 대상', '일정상태': '확정' },
+    { '대상여부': '진행 대상', '일정상태': '확정' },
+    { '대상여부': '진행 대상', '일정상태': '승인 대기' },
+    { '대상여부': '제외', '일정상태': '확정' },
+    { '대상여부': '대기', '일정상태': '미배정' }
+  ];
+  assert.deepEqual(S.confirmRate(t), { confirmed: 2, total: 4, rate: 0.5 });
+});
+
+test('확정률: 대상이 없으면 비율은 null (0%로 보이지 않게)', () => {
+  assert.deepEqual(S.confirmRate([]), { confirmed: 0, total: 0, rate: null });
+  assert.deepEqual(S.confirmRate(undefined), { confirmed: 0, total: 0, rate: null });
+});

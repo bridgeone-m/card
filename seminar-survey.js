@@ -137,8 +137,16 @@
     return { start: dates[0], end: dates[dates.length - 1] };
   }
 
+  // 설문으로 넣은 업체 중 날짜가 확정('일정상태' = 확정)된 비율. 세미나 전용 지표이며 기존 KPI와 다른 계산이다.
+  // '제외'로 표시한 업체는 분모에서 뺀다. 확정은 날짜가 잡혔다는 뜻이고, 실제 참석 여부를 뜻하지 않는다.
+  function confirmRate(targets) {
+    var list = (targets || []).filter(function (t) { return t && t['대상여부'] !== '제외'; });
+    var confirmed = list.filter(function (t) { return t['일정상태'] === '확정'; }).length;
+    return { confirmed: confirmed, total: list.length, rate: list.length ? confirmed / list.length : null };
+  }
+
   var api = {
-    YEAR: YEAR, SEMINAR_NAME: SEMINAR_NAME,
+    YEAR: YEAR, SEMINAR_NAME: SEMINAR_NAME, confirmRate: confirmRate,
     parseTable: parseTable, parseDate: parseDate, parseTime: parseTime, parseRank: parseRank, parseInvite: parseInvite,
     parseSurvey: parseSurvey, seminarRange: seminarRange
   };

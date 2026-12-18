@@ -845,6 +845,13 @@
     if (!sem) return '';
     var recs = store.history.filter(function (h) { return h['세미나ID'] === sem['세미나ID'] && h['작업'] === '설문 가져오기'; });
     if (!recs.length) return '';
+    var importedIds = {};
+    recs.forEach(function (h) { importedIds[h['대상ID']] = true; });
+    var rate = window.SeminarSurvey.confirmRate(store.targets.filter(function (x) { return importedIds[x['기록ID']]; }));
+    var pct = rate.rate === null ? '-' : Math.round(rate.rate * 100) + '%';
+    var metric = '<p class="sem-hint"><span class="sem-badge">세미나 전용 지표</span> 날짜 확정률 ' + esc(pct) +
+      ' (' + rate.confirmed + '곳 / ' + rate.total + '곳). 기존 KPI와 다른 계산입니다. 확정은 날짜가 잡힌 업체이며 실제 참석 여부가 아닙니다. ' +
+      '명단에 연결하지 않은 설문 줄은 포함되지 않습니다.</p>';
     var items = recs.map(function (h) {
       var a = {};
       try { a = JSON.parse(h['변경후']) || {}; } catch (e) { a = {}; }
@@ -855,7 +862,7 @@
       return '<tr><td>' + esc(x.name) + '</td><td>' + esc(x.schedule) + '</td><td>' + esc(x.date) + '</td><td>' + esc(x.time) +
         '</td><td>' + (x.rank ? x.rank + '순위' : '') + '</td><td>' + esc(x.invite) + '</td></tr>';
     }).join('');
-    return '<h4>가져온 설문 기록 ' + items.length + '곳</h4><div class="sem-table-wrap"><table class="sem-table"><thead><tr>' +
+    return metric + '<h4>가져온 설문 기록 ' + items.length + '곳</h4><div class="sem-table-wrap"><table class="sem-table"><thead><tr>' +
       '<th>업체</th><th>일정</th><th>확정 날짜</th><th>시간</th><th>확정 순위</th><th>초청</th></tr></thead><tbody>' + body + '</tbody></table></div>';
   }
 
