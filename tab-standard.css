@@ -50,3 +50,59 @@ html body #cesignHistory .cesign-history-search{ border-radius:6px !important; h
 /* MOU 진행상황: 카드 모서리를 세미나 기준 10px로 */
 html body #workQueueView .workq-task-row, html body #workQueueView .workq-results-scroll{ border-radius:10px !important; border-color:#DFE8F3 !important; }
 html body #workQueueView .workq-table{ border-radius:10px !important; }
+
+/* 7. MOU 진행상황: 찾아가는 세미나 화면과 같은 카드·입력칸·칩 모양
+ * 기준(세미나 화면 측정): 카드 흰색·테두리 #DFE8F3·모서리 10px, 입력칸 28px·모서리 6px, 머리글 연한 파랑 #EFF5FC. */
+html body #workQueueView .workq-search-row{ background:#fff !important; border:1px solid #DFE8F3 !important; border-radius:10px !important; }
+html body #workQueueView .workq-search-row input{ height:28px !important; border:1px solid #DFE8F3 !important; border-radius:6px !important; background:#fff !important; }
+html body #workQueueView .workq-filter-row .list-filter-chip{ height:30px !important; border-radius:6px !important; border-color:#DFE8F3 !important; }
+html body #workQueueView .workq-filter-row .list-filter-chip.is-active{ background:#14284B !important; border-color:#14284B !important; }
+html body #workQueueView .workq-table thead th{ background:#EFF5FC !important; color:#14284B !important; }
+html body #workQueueView .workq-table th, html body #workQueueView .workq-table td{ border-color:#DFE8F3 !important; }
+/* 7-2. MOU 상단 숫자 3개: 세미나 대시보드처럼 칸마다 따로 된 카드 (테두리 #DFE8F3, 모서리 10px) */
+html body #workQueueView #workQueueMain .workq-task-section .workq-task-row.is-compact{ background:transparent !important; border:0 !important; border-radius:0 !important; padding:0 !important; gap:12px !important; grid-template-columns:repeat(3,minmax(0,1fr)) !important; }
+html body #workQueueView #workQueueMain .workq-task-section .workq-task-row.is-compact > .workq-task-card{ background:#fff !important; border:1px solid #DFE8F3 !important; border-radius:10px !important; padding:14px 16px !important; min-height:72px; }
+/* 목록 줄 구분선은 세미나 업무 흐름 표와 같은 얇은 선 */
+html body #workQueueView .workq-table tbody tr{ border-bottom:1px solid #EEF2F7 !important; }
+/* 7-3. MOU 진행상황: 세미나 화면처럼 왼쪽 세로 탭 메뉴 (필터 칩을 왼쪽 목록으로, 본문은 오른쪽)
+ * 좁은 화면(900px 이하)에서는 예전처럼 한 줄로 쌓는다. */
+html body #workQueueView #workQueueMain{ display:grid !important; grid-template-columns:184px minmax(0,1fr) !important; column-gap:16px !important; row-gap:12px !important; align-items:start !important; }
+html body #workQueueView #workQueueMain > .workq-filter-row{ grid-column:1 !important; grid-row:1 / span 4 !important; display:flex !important; flex-direction:column !important; flex-wrap:nowrap !important; align-items:stretch !important; gap:2px !important; background:#fff !important; border:1px solid #DFE8F3 !important; border-radius:10px !important; padding:8px !important; }
+html body #workQueueView #workQueueMain > .workq-filter-row > *{ width:100% !important; justify-content:flex-start !important; text-align:left !important; }
+html body #workQueueView #workQueueMain > .workq-filter-row .list-filter-chip{ height:auto !important; min-height:34px !important; padding:7px 10px !important; border:0 !important; background:transparent !important; color:#5D6676 !important; font-size:13.5px !important; }
+html body #workQueueView #workQueueMain > .workq-filter-row .list-filter-chip.is-active{ background:#E1EEFB !important; color:#14284B !important; font-weight:700 !important; }
+html body #workQueueView #workQueueMain > .workq-task-section{ grid-column:2 !important; grid-row:1 !important; }
+html body #workQueueView #workQueueMain > .workq-search-row{ grid-column:2 !important; grid-row:2 !important; }
+html body #workQueueView #workQueueMain > .workq-results-scroll{ grid-column:2 !important; grid-row:3 !important; }
+@media (max-width:900px){
+  html body #workQueueView #workQueueMain{ display:block !important; }
+  html body #workQueueView #workQueueMain > .workq-filter-row{ display:flex !important; flex-direction:row !important; flex-wrap:wrap !important; border:0 !important; background:transparent !important; padding:0 !important; }
+  html body #workQueueView #workQueueMain > .workq-filter-row > *{ width:auto !important; }
+  html body #workQueueView #workQueueMain > .workq-filter-row .list-filter-chip{ background:initial !important; border:1px solid #DFE8F3 !important; }
+}
+
+/* 8. 왼쪽 세로 메뉴 배치 통일: 고객관리(KPI 칸), 타공법 비교(필터), 계약서 발송(칩)
+ * 메일 설정·MOU 진행상황(6·7 항목)과 같은 자리: 왼쪽 184px 메뉴, 오른쪽 본문. 좁은 화면(900px 이하)은 한 줄로 쌓는다. */
+/* 8-1. 타공법 비교: 필터 바를 왼쪽 목록으로 */
+html body #bidCompareView .bu-sec{ display:grid !important; grid-template-columns:184px minmax(0,1fr) !important; column-gap:16px !important; row-gap:10px !important; align-items:start !important; }
+html body #bidCompareView .bu-sec > .bu-title{ grid-column:1 / -1 !important; }
+html body #bidCompareView .bu-sec > .mg-filter{ grid-column:1 !important; grid-row:2 / span 2 !important; display:flex !important; flex-direction:column !important; flex-wrap:nowrap !important; gap:2px !important; background:#fff !important; border:1px solid #DFE8F3 !important; border-radius:10px !important; padding:8px !important; }
+html body #bidCompareView .bu-sec > .mg-filter > button{ width:100% !important; text-align:left !important; border:0 !important; background:transparent !important; color:#5D6676 !important; border-radius:6px !important; padding:7px 10px !important; font-size:13.5px !important; }
+html body #bidCompareView .bu-sec > .mg-filter > button[style*="background:#14284B"]{ background:#E1EEFB !important; color:#14284B !important; font-weight:700 !important; }
+html body #bidCompareView .bu-sec > div[style*="overflow-x"]{ grid-column:2 !important; grid-row:2 !important; min-width:0 !important; }
+html body #bidCompareView .bu-sec > .bu-note{ grid-column:2 !important; grid-row:3 !important; }
+/* 8-2. 계약서 발송: 상태 칩을 왼쪽 목록으로 */
+html body #cesignHistory .cesign-history-inner{ display:grid !important; grid-template-columns:184px minmax(0,1fr) !important; column-gap:16px !important; row-gap:12px !important; align-items:start !important; }
+html body #cesignHistory .cesign-history-head{ grid-column:1 / -1 !important; grid-row:1 !important; }
+html body #cesignHistory .cesign-history-chips{ grid-column:1 !important; grid-row:2 / span 3 !important; display:flex !important; flex-direction:column !important; flex-wrap:nowrap !important; gap:2px !important; background:#fff !important; border:1px solid #DFE8F3 !important; border-radius:10px !important; padding:8px !important; }
+html body #cesignHistory .cesign-hchip{ width:100% !important; justify-content:space-between !important; text-align:left !important; border:0 !important; background:transparent !important; border-radius:6px !important; padding:7px 10px !important; font-size:13.5px !important; color:#5D6676 !important; }
+html body #cesignHistory .cesign-hchip.is-on{ background:#E1EEFB !important; color:#14284B !important; font-weight:700 !important; }
+html body #cesignHistory .cesign-history-search{ grid-column:2 !important; grid-row:2 !important; }
+html body #cesignHistory .cesign-history-table{ grid-column:2 !important; grid-row:3 !important; min-width:0 !important; }
+@media (max-width:900px){
+  html body #bidCompareView .bu-sec, html body #cesignHistory .cesign-history-inner{ display:block !important; }
+  html body #bidCompareView .bu-sec > .mg-filter{ flex-direction:row !important; flex-wrap:wrap !important; border:0 !important; background:transparent !important; padding:0 !important; }
+  html body #bidCompareView .bu-sec > .mg-filter > button{ width:auto !important; border:1px solid #DFE8F3 !important; }
+  html body #cesignHistory .cesign-history-chips{ flex-direction:row !important; flex-wrap:wrap !important; border:0 !important; background:transparent !important; padding:0 !important; }
+  html body #cesignHistory .cesign-hchip{ width:auto !important; }
+}
