@@ -50,3 +50,12 @@ html body #cesignHistory .cesign-history-search{ border-radius:6px !important; h
 /* MOU 진행상황: 카드 모서리를 세미나 기준 10px로 */
 html body #workQueueView .workq-task-row, html body #workQueueView .workq-results-scroll{ border-radius:10px !important; border-color:#DFE8F3 !important; }
 html body #workQueueView .workq-table{ border-radius:10px !important; }
+
+/* 7. MOU 진행상황: 찾아가는 세미나 화면과 같은 카드·입력칸·칩 모양
+ * 기준(세미나 화면 측정): 카드 흰색·테두리 #DFE8F3·모서리 10px, 입력칸 28px·모서리 6px, 머리글 연한 파랑 #EFF5FC. */
+html body #workQueueView .workq-search-row{ background:#fff !important; border:1px solid #DFE8F3 !important; border-radius:10px !important; }
+html body #workQueueView .workq-search-row input{ height:28px !important; border:1px solid #DFE8F3 !important; border-radius:6px !important; background:#fff !important; }
+html body #workQueueView .workq-filter-row .list-filter-chip{ height:30px !important; border-radius:6px !important; border-color:#DFE8F3 !important; }
+html body #workQueueView .workq-filter-row .list-filter-chip.is-active{ background:#14284B !important; border-color:#14284B !important; }
+html body #workQueueView .workq-table thead th{ background:#EFF5FC !important; color:#14284B !important; }
+html body #workQueueView .workq-table th, html body #workQueueView .workq-table td{ border-color:#DFE8F3 !important; }
