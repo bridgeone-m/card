@@ -877,7 +877,7 @@
 
   // ---------- 시트 맞추기 (수동) ----------
   // SHEET_SYNC_ON 이 false 인 동안에는 시트로 아무것도 보내지 않는다. 켜는 것은 운영 연결 승인 뒤에 한다.
-  var SHEET_SYNC_ON = false;
+  var SHEET_SYNC_ON = true;
   var sheetBusy = false;
   function sheetEndpoint() { var c = window.SHIN2_CRM_SHEET_CONFIG; return c && c.endpoint ? String(c.endpoint) : ''; }
   function sheetSyncState() {
