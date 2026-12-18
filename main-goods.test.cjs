@@ -5,16 +5,16 @@ const M = require('./main-goods.js');
 
 const norm = (s) => B.normalizeName(s);
 
-test('메인자재: 써밋 페인트·우레탄·에폭시만 메인이고 엠보·라이닝·바인더·코트·코팅·시트는 제외', () => {
+test('메인자재: 품목명에 써밋 페인트·우레탄·에폭시가 들어가면 메인. 이름에 해당 제품명이 없는 엠보·라이닝·바인더·시트는 제외', () => {
   assert.ok(M.isMainProduct('POUR 써밋페인트플러스 GR1070 [18LT]'));
   assert.ok(M.isMainProduct('써밋우레탄 3'));
   assert.ok(M.isMainProduct('써밋에폭시 610'));
-  assert.ok(!M.isMainProduct('POUR 써밋 엠보 라이닝 회색(D) [24kg]'));
-  assert.ok(!M.isMainProduct('POUR 써밋바인더 [18kg]'));
-  assert.ok(M.isMainProduct('POUR 써밋 에폭시 상도 코팅 GR1089 [16KG]'), '써밋에폭시는 코팅이어도 메인');
-  assert.ok(M.isMainProduct('POUR 써밋 에폭시 상도 엠보 회색 [16kg]'), '써밋에폭시는 엠보여도 메인');
-  assert.ok(!M.isMainProduct('POUR 써밋우레탄 상도 코팅 [15kg]'), '우레탄 코팅은 제외');
-  assert.ok(!M.isMainProduct('써밋 시트'));
+  assert.ok(M.isMainProduct('POUR 써밋 에폭시 상도 코팅 GR1089 [16KG]'), '에폭시 상도 코팅도 메인');
+  assert.ok(M.isMainProduct('POUR 써밋 에폭시 상도 엠보 회색 [16kg]'), '에폭시 엠보도 메인');
+  assert.ok(M.isMainProduct('POUR 써밋우레탄 상도 코팅 [15kg]'), '우레탄 코팅도 메인');
+  assert.ok(!M.isMainProduct('POUR 써밋 엠보 라이닝 회색(D) [24kg]'), '이름에 제품명이 없는 엠보 라이닝은 제외');
+  assert.ok(!M.isMainProduct('POUR 써밋바인더 [18kg]'), '바인더 제외');
+  assert.ok(!M.isMainProduct('써밋 시트'), '시트 제외');
   assert.ok(!M.isMainProduct('힐스테이트'), '브랜드 이름만 있으면 메인이 아니다');
 });
 
