@@ -875,11 +875,61 @@
       (rows.length > 300 ? '<p class="sem-hint">최근 300건만 보입니다.</p>' : '');
   }
 
+  // ---------- 시트 맞추기 (수동) ----------
+  // SHEET_SYNC_ON 이 false 인 동안에는 시트로 아무것도 보내지 않는다. 켜는 것은 운영 연결 승인 뒤에 한다.
+  var SHEET_SYNC_ON = false;
+  var sheetBusy = false;
+  function sheetEndpoint() { var c = window.SHIN2_CRM_SHEET_CONFIG; return c && c.endpoint ? String(c.endpoint) : ''; }
+  function sheetSyncState() {
+    if (!SHEET_SYNC_ON || !sheetEndpoint() || !window.SeminarSheetSync) {
+      return { label: '연결 대기', note: '고객관리카드 통합 시트 주소를 받은 뒤 세미나 전용 탭으로 연결합니다. 지금은 어떤 시트도 읽거나 쓰지 않습니다.' };
+    }
+    return { label: '수동 맞추기', note: '버튼을 누를 때만 세미나 4개 탭(기획·대상업체·참여인원·변경이력)과 맞춥니다. 방문·후속조치·메일 기록은 보내지 않습니다. 다른 사람이 먼저 고친 기록은 저장되지 않고 충돌로 알려 드립니다.' };
+  }
+  function sheetPanelHtml() {
+    if (!SHEET_SYNC_ON) return '<p class="sem-hint">시트 맞추기는 아직 꺼져 있습니다. 운영 연결을 승인받은 뒤에 켭니다.</p>';
+    return '<div class="sem-actions"><button type="button" class="sem-primary" data-act="sheet-sync"' + (sheetBusy ? ' disabled' : '') + '>시트와 맞추기</button></div>' +
+      '<p class="sem-hint">' + esc(sheetSyncState().note) + '</p>';
+  }
+  function sheetResultText(res) {
+    var r = res.report || {};
+    if (res.ok) return '시트와 맞췄습니다. 보낸 행 ' + (r.pushed || 0) + '건, 가져온 행 ' + ((r.pulled && (r.pulled.added + r.pulled.updated)) || 0) + '건.';
+    if (res.code === 'CONFLICT') return '다른 사람이 먼저 저장한 기록 ' + (r.conflicts || []).length + '건은 저장하지 않았습니다. 화면을 새로 열어 최신 내용을 확인한 뒤 다시 고쳐 주세요.';
+    if (res.code === 'NOT_CONNECTED') return '시트 주소가 없어 보내지 않았습니다.';
+    return '시트와 맞추지 못했습니다(' + (res.code || 'ERROR') + '). ' + (res.message || '잠시 뒤 다시 시도하세요.');
+  }
+  function runSheetSync() {
+    if (!SHEET_SYNC_ON || sheetBusy) return;
+    var auth = window.SHIN2_CONTRACT_AUTH;
+    if (!window.SeminarSheetSync || !sheetEndpoint()) { setMsg('시트 주소가 없어 맞추지 못했습니다.', 'err'); return render(); }
+    if (!auth || typeof auth.sharedToken !== 'function') { setMsg('카드 로그인 후에 다시 눌러 주세요.', 'err'); return render(); }
+    var runner = window.SeminarSheetSync.createRunner({
+      storage: localStorage,
+      endpoint: sheetEndpoint(),
+      getToken: function () { return auth.sharedToken(); }
+    });
+    // 저장용과 같은 가림 처리를 거친 자료를 보낸다. 업체명은 명단에서 다시 채운다.
+    var view = Privacy.hydrateCore(Privacy.persistCore(store), companiesForHydrate());
+    sheetBusy = true;
+    setMsg('시트와 맞추는 중입니다.', 'ok');
+    render();
+    runner.run(view).then(function (res) {
+      sheetBusy = false;
+      if (res.store) { store = res.store; saveStore(); }
+      setMsg(sheetResultText(res), res.ok ? 'ok' : 'err');
+      render();
+    }, function () {
+      sheetBusy = false;
+      setMsg('시트와 맞추지 못했습니다. 잠시 뒤 다시 시도하세요.', 'err');
+      render();
+    });
+  }
+
   // 운영 설정: 저장 방식과 연결 상태를 그대로 보여 준다. 연결되지 않은 것은 연결 대기로 표시한다.
   function dataHtml(sem) {
     var rows = [
       ['이 브라우저 임시 저장', '사용 중 (테스트·검증용)', '협약사 이름은 저장하지 않고 명단에서 다시 채웁니다. 수신 주소·사업자번호·연락처는 가려서 저장합니다. 메모·질문서 원문에 적은 연락처도 가립니다.'],
-      ['통합 구글시트 저장', '연결 대기', '고객관리카드 통합 시트 주소를 받은 뒤 세미나 전용 탭으로 연결합니다. 지금은 어떤 시트도 읽거나 쓰지 않습니다.'],
+      ['통합 구글시트 저장', sheetSyncState().label, sheetSyncState().note],
       ['외부 메일 발송 (EmailJS)', '실행 안 함', '별도 승인 전까지 외부로 보내지 않습니다. 테스트 발송은 기록만 남깁니다.'],
       ['잔디 알림', '연결 대기', '후속 조치 알림에 기존 기능을 재사용할 예정입니다. 외부 연동이라 아직 보내지 않습니다.'],
       ['카카오 지도 (동선)', '연결 대기', '기존 지도 설정을 재사용할 수 있으나, 업체 좌표 원천이 정해지지 않아 동선 화면은 아직 없습니다.'],
@@ -894,7 +944,7 @@
       snaps: snapStore ? snapStore.snapshots.length : 0
     };
     return '' +
-      '<div class="sem-panel"><h3>저장 방식과 연결 상태</h3>' + table +
+      '<div class="sem-panel"><h3>저장 방식과 연결 상태</h3>' + table + sheetPanelHtml() +
         '<p class="sem-hint">이 브라우저에 있는 기록: 발송 ' + count.mails + '건 · 질문서 응답 ' + count.intake + '건 · 성과 스냅샷 ' + count.snaps + '건. 원장(CSV)은 저장하지 않고 화면을 떠나면 사라집니다.</p>' +
       '</div>' +
       '<div class="sem-panel"><h3>연도 보관</h3><p>지난 연도 세미나는 삭제하지 않습니다. 위의 연도 선택에서 언제든 다시 열 수 있습니다. 연도별 기록 요약은 "연도별 아카이브" 메뉴에서 봅니다.</p></div>' +
@@ -1302,6 +1352,7 @@
     if (!el || el.tagName === 'SELECT' || el.tagName === 'INPUT') return;
     var act = el.dataset.act, sem = cur(), a = actor(), t = now();
     if (act === 'close') return close();
+    if (act === 'sheet-sync') return runSheetSync();
     if (act === 'mail-preview' && sem) {
       var fv = new FormData(el.form);
       var tplV = window.SeminarMail.listTemplates(mailStore, Number(sem['연도'])).filter(function (x) { return x.templateId === fv.get('templateId'); })[0];

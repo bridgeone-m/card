@@ -204,6 +204,30 @@
     };
   }
 
+  // 화면이 쓰는 실행기. 기준(base)은 저장소(localStorage 등)에 따로 둔다. 연결 주소가 없으면 아무것도 보내지 않는다.
+  // view 는 호출하는 쪽이 저장용 가림 처리와 이름 채우기를 마친 세미나 자료여야 한다.
+  function createRunner(opts) {
+    var o = opts || {};
+    var KEY = 'shin2-seminar-sheet-base-v1';
+    function loadBase() {
+      try {
+        var raw = o.storage ? o.storage.getItem(KEY) : null;
+        return raw ? ensureBase(JSON.parse(raw)) : emptyBase();
+      } catch (e) { return emptyBase(); }
+    }
+    function saveBase(b) {
+      try { if (o.storage) o.storage.setItem(KEY, JSON.stringify(b)); return true; } catch (e) { return false; }
+    }
+    async function run(view) {
+      if (!o.endpoint) return { ok: false, code: 'NOT_CONNECTED', message: '시트 주소가 없어 보내지 않았습니다.', store: view, base: loadBase(), report: { pulled: { added: 0, updated: 0 }, pushed: 0, conflicts: [] } };
+      var post = makeHttpPost(o.endpoint, o.getToken, o.fetchFn);
+      var res = await syncOnce({ post: post, store: view, base: loadBase() });
+      saveBase(res.base);
+      return res;
+    }
+    return { run: run, loadBase: loadBase, saveBase: saveBase, KEY: KEY };
+  }
+
   var api = {
     TAB_ORDER: TAB_ORDER,
     STAMP_FIELD: STAMP_FIELD,
@@ -214,6 +238,7 @@
     markPushed: markPushed,
     applyPull: applyPull,
     syncOnce: syncOnce,
+    createRunner: createRunner,
     makeHttpPost: makeHttpPost
   };
 

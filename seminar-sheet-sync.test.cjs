@@ -131,3 +131,46 @@ test('makeHttpPost: 토큰을 넣어 보내고, 응답이 JSON이 아니면 NOT_
   const html = Sync.makeHttpPost('https://example.invalid/exec', async () => 'T', async () => ({ text: async () => '<html>login</html>' }));
   assert.equal((await html('seminarReadRows', { tab: '세미나_기획' })).code, 'NOT_JSON');
 });
+
+test('실행기: 주소가 없으면 아무것도 보내지 않고 NOT_CONNECTED로 끝낸다', async () => {
+  let calls = 0;
+  const runner = Sync.createRunner({ storage: memStorage(), endpoint: '', getToken: async () => 'T', fetchFn: async () => { calls++; return { text: async () => '{}' }; } });
+  const res = await runner.run(store({ plans: [row('plan', 'P-1')] }));
+  assert.equal(res.code, 'NOT_CONNECTED');
+  assert.equal(calls, 0);
+});
+
+test('실행기: 주소가 있으면 맞추고 기준을 저장소에 남긴다. 다음 실행에서는 바뀐 행만 보낸다', async () => {
+  const storage = memStorage();
+  const seen = [];
+  const sheetRows = { plans: [] };
+  const fetchFn = async (url, opts) => {
+    const body = JSON.parse(opts.body);
+    seen.push(body.action + ':' + (body.rows ? body.rows.length : 0));
+    let json;
+    if (body.action === 'seminarEnsureTabs') json = { ok: true, created: [], existing: [], mismatch: [] };
+    else if (body.action === 'seminarReadRows') json = { ok: true, rows: body.tab === '세미나_기획' ? sheetRows.plans : [], truncated: false };
+    else if (body.action === 'seminarUpsertRows') {
+      body.rows.forEach((r) => { const clean = {}; H('plan').forEach((h) => { clean[h] = r[h] === undefined ? '' : String(r[h]); }); sheetRows.plans = sheetRows.plans.filter((x) => x['기록ID'] !== r['기록ID']).concat([clean]); });
+      json = { ok: true, inserted: body.rows.length, updated: 0, total: sheetRows.plans.length };
+    } else throw new Error('unexpected ' + body.action);
+    return { text: async () => JSON.stringify(json) };
+  };
+  const runner = Sync.createRunner({ storage, endpoint: 'https://example.invalid/exec', getToken: async () => 'T', fetchFn });
+  const s = store({ plans: [row('plan', 'P-1', { '세미나명': '처음', '수정일시': 'T1' })] });
+  let res = await runner.run(s);
+  assert.equal(res.ok, true);
+  assert.equal(res.report.pushed, 1);
+  assert.ok(storage.getItem(runner.KEY), 'base is saved');
+
+  seen.length = 0;
+  res = await runner.run(res.store);
+  assert.equal(res.ok, true);
+  assert.equal(res.report.pushed, 0, '바뀐 행이 없으니 보낸 행도 0건');
+  assert.equal(seen.some((x) => x.startsWith('seminarUpsertRows')), false, '쓰기 요청을 보내지 않는다');
+});
+
+function memStorage() {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); } };
+}
