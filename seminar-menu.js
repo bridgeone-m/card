@@ -105,30 +105,11 @@
   }
 
   // ---------- 화면 조각 ----------
-  // 연도별 요약 카드: 올해(26년)와 내년(27년)을 나란히 보여 주고, 누르면 그 해로 바꾼다.
-  function yearCardsHtml() {
-    var cy = now().getFullYear();
-    var years = Core.listYears(store);
-    [cy, cy + 1].forEach(function (y) { if (years.indexOf(y) < 0) years.push(y); });
-    years.sort(function (a, b) { return a - b; });
-    return '<p class="sem-hint">연도별 요약 · 일정 확정은 실제 날짜가 잡힌 업체만 셉니다. 원본 희망일은 확정이 아닙니다.</p>' +
-      '<div class="sem-year-cards">' + years.map(function (y) {
-        var s = Core.yearSummary(store, y);
-        var active = Number(ui.year) === y ? ' is-active' : '';
-        var body = s.seminars
-          ? '<span>세미나 ' + s.seminars + '개 · 대상 ' + s.targets + '곳</span>' +
-            '<span>일정 확정 ' + s.confirmed + '곳</span>'
-          : '<span>아직 없음</span><span>누르면 새 세미나를 만듭니다</span>';
-        return '<button type="button" class="sem-year-card' + active + '" data-act="year-card" data-year="' + y + '">' +
-          '<strong>' + y + '년</strong>' + body + '</button>';
-      }).join('') + '</div>';
-  }
   function headHtml() {
     var years = Core.listYears(store);
     var list = ui.year !== null ? seminarsOf(ui.year) : [];
     return '' +
       '<div class="sem-title">찾아가는 세미나 통합관리</div>' +
-      yearCardsHtml() +
       '<label class="sem-inline">연도 <select data-act="year">' + (years.length ? opt(years, ui.year) : '<option value="">없음</option>') + '</select></label>' +
       '<label class="sem-inline">세미나 <select data-act="pick">' + (list.length ? list.map(function (p) {
         return '<option value="' + esc(p['세미나ID']) + '"' + (p['세미나ID'] === ui.seminarId ? ' selected' : '') + '>' + esc(p['세미나명']) + '</option>';

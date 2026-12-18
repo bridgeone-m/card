@@ -76,8 +76,3 @@ body.sem-on { overflow: hidden; }
 #seminarView details summary { cursor: pointer; color: var(--primary-navy); font-size: 12px; }
 
 /* 연도별 요약 카드 (2026년·2027년을 나란히 보기) */
-#seminarView .sem-year-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 6px 0 12px; }
-#seminarView .sem-year-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-soft-2); cursor: pointer; font: inherit; color: inherit; }
-#seminarView .sem-year-card strong { font-size: 18px; }
-#seminarView .sem-year-card span { font-size: 14px; }
-#seminarView .sem-year-card.is-active { border-color: #2b6cb0; box-shadow: 0 0 0 2px rgba(43, 108, 176, 0.25); }
