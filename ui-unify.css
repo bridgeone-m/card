@@ -1,0 +1,77 @@
+/* ==========================================================================
+   전체 화면 디자인 통일 (ui-unify.css) — 모든 상단 탭이 같은 틀을 쓰도록 맞춘다.
+   기준: 좌우 여백 24px · 좌측 메뉴 200px · 메뉴와 본문 간격 16px · 카드 모서리 12px
+         · 카드 안쪽 여백 20px · 기본 요소 간격 12~16px
+   글꼴: Pretendard. 제목 22px/700, 섹션 17px/700, 본문 14px, 표 본문 13px, 표 제목 12.5px/600, 보조 12px.
+   이 파일은 tab-standard.css 다음에 읽히며, 화면별 세부 규칙을 덮어쓰지 않고
+   "모든 탭에 공통으로 걸리는 값"만 정한다.
+   ========================================================================== */
+:root{
+  --ui-gutter: 24px;
+  --ui-sidebar: 200px;
+  --ui-gap: 16px;
+  --ui-radius: 12px;
+  --ui-card-pad: 20px;
+  --ui-border: #DFE8F3;
+  --ui-navy: #14284B;
+  --ui-font-title: 22px;
+  --ui-font-section: 17px;
+  --ui-font-body: 14px;
+  --ui-font-table: 13px;
+  --ui-font-caption: 12px;
+}
+
+/* 1) 상단 탭 본문 틀: 탭마다 여백·시작 위치가 달랐던 것을 한 값으로 */
+html body #listView,
+html body #workQueueView,
+html body #mailSettingsView,
+html body #bidCompareView,
+html body #mapTabView{
+  box-sizing:border-box !important;
+  width:100% !important;
+  max-width:none !important;
+  margin-left:0 !important;
+  margin-right:0 !important;
+  padding-left:var(--ui-gutter) !important;
+  padding-right:var(--ui-gutter) !important;
+}
+
+/* 2) 글꼴: 화면 어디서나 Pretendard, 본문 크기 통일 */
+html body,
+html body button,
+html body input,
+html body select,
+html body textarea{
+  font-family:"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+
+/* 3) 버튼·검색창·드롭다운 높이 한 줄로 */
+html body #listView input[type="search"],
+html body #listView .crm-search input,
+html body #bidCompareView input[type="search"],
+html body #mailSettingsView input[type="search"],
+html body #workQueueView input[type="search"]{
+  height:36px;
+  border-radius:8px;
+  box-sizing:border-box;
+}
+html body #listView select,
+html body #bidCompareView select,
+html body #mailSettingsView select,
+html body #workQueueView select{
+  height:36px;
+  border-radius:8px;
+  box-sizing:border-box;
+}
+
+/* 4) 좁은 화면: 좌측 메뉴가 본문을 밀어내지 않도록 (900px 이하는 세로로 쌓는다 — tab-standard.css와 같은 기준) */
+@media (max-width:900px){
+  html body #listView,
+  html body #workQueueView,
+  html body #mailSettingsView,
+  html body #bidCompareView,
+  html body #mapTabView{
+    padding-left:14px !important;
+    padding-right:14px !important;
+  }
+}
