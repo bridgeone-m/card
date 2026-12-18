@@ -32,7 +32,7 @@
 #seminarView .sem-body { flex: 1; overflow: auto; padding: 14px 18px 40px; min-width: 0; }
 #seminarView .sem-msg { padding: 9px 12px; border-radius: 6px; margin-bottom: 12px; border: 1px solid transparent; }
 #seminarView .sem-msg-ok { background: #ecfdf3; border-color: #b7e4c7; color: #14532d; }
-#seminarView .sem-msg-err { background: var(--surface)1f2; border-color: #fecdd3; color: #9f1239; }
+#seminarView .sem-msg-err { background: #fff1f2; border-color: #fecdd3; color: #9f1239; }
 #seminarView .sem-msg-info { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
 #seminarView .sem-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
 #seminarView .sem-panel h3 { margin: 0 0 10px; font-size: 14px; color: var(--navy); }
