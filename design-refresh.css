@@ -1145,8 +1145,12 @@ html body #gateScreen #gateEnterBtn.gate-enter-btn:focus-visible{ box-shadow:0 0
 /* 휴대폰·좁은 화면 — 분할을 풀고 로그인 영역만 가운데 */
 @media (max-width:860px){
   #gateScreen{ grid-template-columns:minmax(0,1fr); align-content:center; }
-  #gateScreen .gate-hero{ display:none; }
-  #gateScreen .gate-card{ grid-column:1; width:min(420px, calc(100% - 40px)) !important; margin:40px 0; }
+  /* 휴대폰: 소개 문구·그림은 숨기고, 바로가기(협력사 지도·월말실적정리)만 로그인 아래에 남긴다 */
+  #gateScreen .gate-hero{ display:flex; grid-column:1; grid-row:2; align-self:start; height:auto; min-height:0; padding:8px 20px 28px; gap:0; justify-content:flex-start; }
+  #gateScreen .gate-hero-top, #gateScreen .gate-hero-art, #gateScreen .gate-hero-foot, #gateScreen .gate-hero-eyebrow, #gateScreen .gate-hero-title{ display:none; }
+  #gateScreen .gate-hero-body{ width:100%; max-width:420px; margin:0 auto; }
+  #gateScreen .gate-shortcuts{ margin-top:0; max-width:none; width:100%; }
+  #gateScreen .gate-card{ grid-column:1; grid-row:1; width:min(420px, calc(100% - 40px)) !important; margin:40px 0 24px; }
   #gateScreen .gate-logo-wrap{ display:flex; align-self:flex-start !important; margin:0 0 22px !important; }
   #gateScreen .gate-logo{ height:52px !important; }
   #gateScreen .gate-brand{ font-size:26px !important; }
